@@ -29,3 +29,11 @@ describe('CORS origin list', () => {
     expect(res.headers.get('Vary')).toBe('Origin');
   });
 });
+
+describe('CORS preflight for supabase-js', () => {
+  it('allows every header functions.invoke sends (apikey, x-client-info), or the browser blocks the call', async () => {
+    const { corsHeaders } = await import('../src/shared/http.ts');
+    const allowed = corsHeaders('http://localhost:3000')['Access-Control-Allow-Headers'].toLowerCase().split(/\s*,\s*/);
+    for (const h of ['authorization', 'content-type', 'apikey', 'x-client-info']) expect(allowed).toContain(h);
+  });
+});

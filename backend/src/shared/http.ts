@@ -18,7 +18,9 @@ export function corsHeaders(origin: string | null = null): Record<string, string
   return {
     'Access-Control-Allow-Origin': pickOrigin(origin),
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    // supabase-js functions.invoke also sends apikey + x-client-info (and may send x-supabase-api-version):
+    // a header missing here makes the browser block the call ("You seem to be offline", found 2026-11-29).
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey, x-client-info, x-supabase-api-version',
     Vary: 'Origin',
   };
 }

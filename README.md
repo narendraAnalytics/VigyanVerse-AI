@@ -2,7 +2,7 @@
 
 **A multilingual AI learning platform for Class 10 Science, in English and Telugu.**
 
-**Live:** [vigyanverseai.live](https://vigyanverseai.live) (fallback: [vigyanverseai.vercel.app](https://vigyanverseai.vercel.app); frontend on Vercel, backend on InsForge; real (live) Razorpay payments since 2026-11-23)
+**Live:** [vigyanverseai.live](https://vigyanverseai.live) (fallback: [vigyanverseai.vercel.app](https://vigyanverseai.vercel.app); frontend on Vercel, backend on Supabase (moved from InsForge, November 2026); real (live) Razorpay payments since 2026-11-23)
 
 VigyanVerse AI helps Class 10 students understand Physics, Chemistry and Biology, not just memorise
 answers. It combines a textbook-grounded AI tutor, Socratic questioning, quizzes with verified
@@ -15,15 +15,21 @@ is built for CBSE and Andhra Pradesh SSC students.
 
 ## Status
 
-**In production.** The backend runs on InsForge and the frontend (Next.js, in `frontend/`) on Vercel at
-[https://vigyanverseai.live](https://vigyanverseai.live). Students pay per AI task from a rupee
+**In production.** The backend runs on Supabase (`supabase-backend/`, with the agent code in `backend/`) and the
+frontend (Next.js, in `frontend/`) on Vercel at [https://vigyanverseai.live](https://vigyanverseai.live).
+
+> **Backend move (November 2026):** InsForge is closing, so the backend moved to Supabase (Free plan first).
+> The schema (30 migrations ported 1:1 plus Supabase-specific ones), Auth (email codes, Google, GitHub), Storage,
+> all Edge Functions and the Razorpay flow were rebuilt and checked on Supabase; student data, wallets (to the
+> paisa) and files were copied with their original ids. The site switches over when the `supabase-migration`
+> branch is merged after a final data re-sync. Students pay per AI task from a rupee
 credits wallet topped up through Razorpay, with real (live) payments since 2026-11-23. The owner tested every
 logged-in flow on the live site on 2026-11-17 (top-up, tutor, quiz, photo questions, voice). The student-facing app is English only
 for now; Telugu support stays in the backend and returns later.
 
 | Area | State |
 |---|---|
-| InsForge backend project (Nano compute) | ✅ Deployed: 30 migrations, 9 Edge Functions |
+| Supabase backend project (Free plan, region ap-southeast-1) | ✅ Deployed: 34 migrations, 11 Edge Functions, security advisor clean |
 | Knowledge base (13 NCERT chapters, 360 chunks, keyword search) | ✅ Recall@5 100%, Recall@1 87%, MRR 0.93 |
 | Tutor, Socratic mode, maths reasoning (LangGraph.js) | ✅ Live-evaluated |
 | Quizzes: generate → validate → grade → mistake feedback | ✅ Live-evaluated |
@@ -37,7 +43,7 @@ for now; Telugu support stays in the backend and returns later.
 | Credit checks before every paid action (locks, low-credit notes, top-up prompt) | ✅ Tested live 2026-11-17 |
 | Policy pages (About, Contact, Pricing, Terms, Privacy, Refunds) | ✅ Live on vigyanverseai.live (2026-11-21) |
 | Razorpay live mode | ✅ Live since 2026-11-23 (new Razorpay account for vigyanverseai.live, live keys + live webhook, a real ₹10 top-up credited once). The DPDP review is still advised before a public launch |
-| Videos: home intro (2:10), Physics / Chemistry / Biology / sign-in explainers, LinkedIn demo (2:11) | ✅ Made with Remotion in `remotionvideos/`; site videos on InsForge Storage (CDN), the demo kept local |
+| Videos: home intro (2:10), Physics / Chemistry / Biology / sign-in explainers, LinkedIn demo (2:11) | ✅ Made with Remotion in `remotionvideos/`; site videos in the public Supabase Storage bucket `explainers`, the demo kept local |
 | AP SSC curriculum, Telugu chapter titles | ⏳ Waiting for official sources |
 | NCERT usage permission | ⏳ Launch blocker |
 
@@ -63,7 +69,8 @@ owner's machine and not in this repository.
 - **Pay per task, never for a failure.** Each AI task takes a small price from the student's credits
   *before* the model runs and gives it back if the AI fails. Credits are added only when Razorpay's
   verified webhook confirms the exact pack price; the browser can never add money.
-- **Small and fast.** Runs on InsForge Nano; every request finishes inside the 30 s Edge Function limit.
+- **Small and fast.** Runs on the Supabase Free plan; every AI request is built to finish within 30 s, and
+  Edge Functions verify the caller themselves (Supabase Auth) before any work.
 
 ## The agents
 
@@ -95,6 +102,8 @@ owner's machine and not in this repository.
 | `voice-transcribe` | Speech to text (Telugu / English) |
 | `voice-speak` | Text to speech |
 | `verify-science` | Deterministic unit conversion, calculation and equation-balance checks |
+| `topup-create-order` | Make the Razorpay order for the student's own pending top-up (amount from the database) |
+| `razorpay-webhook` | Razorpay's signed webhook (`/test`, `/live`): verifies the signature, then credits once |
 
 Paid functions (`tutor-chat`, `quiz-generate`, `document-process`, `document-ask`, `voice-transcribe`,
 `voice-speak`) charge the student's credits first and return the new balance.
@@ -117,13 +126,14 @@ Paid functions (`tutor-chat`, `quiz-generate`, `document-process`, `document-ask
 
 Top-up packs: ₹10, ₹50, ₹100 (you get ₹110), ₹200 (you get ₹230).
 
-Flow: `start_topup` (amount from the pack table) → InsForge creates the Razorpay order → Razorpay
-Checkout in the app → Razorpay webhook to InsForge → a database trigger credits the wallet once per
-payment, only if the paid amount equals the pack price and the payment environment is the current one
-(`wallet_settings`). Students can read but never write their wallet, history or top-ups.
+Flow: `start_topup` (amount from the pack table) → the `topup-create-order` Edge Function creates the
+Razorpay order → Razorpay Checkout in the app → Razorpay's signed webhook to `razorpay-webhook` → the
+signature is checked, then `credit_topup()` credits the wallet once per payment, only if the paid amount
+equals the pack price and the payment environment is the current one (`wallet_settings`). Students can
+read but never write their wallet, history or top-ups.
 
 Sign-in is required to pay (email + password, Google or GitHub, then the bookplate): credits belong
-to one student account. Razorpay keys stay in InsForge only; test and live keys are separate pairs.
+to one student account. Razorpay keys and webhook secrets stay in Supabase Edge Function secrets only.
 Payments are live since 2026-11-23: a real ₹10 UPI top-up was credited once by the live webhook.
 `wallet_settings.payment_environment` = 'live' (set it to 'test' to go back to test money). The top-up
 window and the Pricing page explain safe payments: Razorpay's secure window (UPI, cards, net banking),
@@ -143,16 +153,16 @@ read the photo but leave nothing to ask about it. The server still checks and ch
 
 | Layer | Technology |
 |---|---|
-| Backend platform | [InsForge](https://insforge.dev): Postgres, Auth, Storage, Edge Functions (Deno), Realtime |
-| Compute | InsForge Nano (2 vCPU, 0.5 GB), scaled up only on real demand |
+| Backend platform | [Supabase](https://supabase.com): Postgres 17, Auth, Storage, Edge Functions (Deno); moved from InsForge in November 2026 |
+| Plan | Supabase Free (a GitHub Actions keep-alive pings it every 2 days); Pro before traffic grows |
 | Database | PostgreSQL with row-level security; full-text search with IDF weighting |
 | AI | [Sarvam](https://docs.sarvam.ai): Token Factory chat models, Saaras (speech-to-text), Bulbul (text-to-speech). One API key covers all |
 | Agents | LangGraph.js StateGraph, TypeScript |
 | Validation & verification | zod, mathjs, custom chemical equation balancer |
-| Testing | vitest (343 unit tests), live per-agent evals with pass bars set before the run, rolled-back SQL checks |
-| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, React Three Fiber, GSAP, Motion |
-| Hosting | Vercel (frontend), InsForge (backend) |
-| Payments | Razorpay (Orders + Checkout.js) through InsForge's built-in payments module |
+| Testing | vitest (347 unit tests), live per-agent evals with pass bars set before the run, auth + RLS isolation test (local Supabase), cloud smoke tests |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, React Three Fiber, GSAP, Motion, `@supabase/ssr` |
+| Hosting | Vercel (frontend), Supabase (backend) |
+| Payments | Razorpay (Orders API + Checkout.js) through our own Edge Functions and a signed webhook |
 | Videos | Remotion 4 (three.js style kits and flat SVG scenes), Edge TTS narration, synthesized music |
 
 ## Repository structure
@@ -164,53 +174,67 @@ vigyanverseai/
 ├── projectOverview.txt        product vision (kept locally; some parts outdated)
 ├── frontend/                  Next.js web app (see below)
 ├── remotionvideos/            explainer, intro and LinkedIn demo videos (Remotion; see "Videos")
+├── supabase-backend/          the Supabase project
+│   ├── supabase/
+│   │   ├── config.jsonc       auth (email codes, Google, GitHub), functions (verify_jwt off), local stack
+│   │   ├── migrations/        SQL migrations: schema, RLS, grants, storage buckets, seed data
+│   │   ├── templates/         6-digit code emails (sign-up, password reset)
+│   │   └── functions/         generated Edge Function bundles (gitignored; built from backend/src)
+│   └── scripts/               auth/RLS test, function + payment smoke tests, InsForge import, video upload
 └── backend/
-    ├── migrations/            SQL migrations (schema, RLS, seed data)
+    ├── migrations/            the original InsForge migrations (history)
     ├── src/
     │   ├── agents/            the agents, the LangGraph turn, the agent kit
     │   ├── functions/         Edge Functions, one folder per endpoint
-    │   ├── shared/            env, HTTP/auth, model registry, LLM + speech clients, retrieval
+    │   ├── shared/            env, HTTP/auth, Supabase clients, model registry, LLM + speech clients, retrieval, Razorpay
     │   └── verify/            deterministic numeric + chemistry verification
-    ├── scripts/               bundler/deployer, ingestion, live evals, SQL checks
+    ├── scripts/               function bundler, ingestion, live evals
     ├── data/eval/             eval datasets, fixtures and saved results
     └── tests/                 unit tests
 ```
 
 ## Getting started (backend)
 
-Prerequisites: Node.js 22+, an InsForge account, and a Sarvam API key.
+Prerequisites: Node.js 22+, a Supabase account, Docker Desktop (for the local stack) and a Sarvam API key.
 
 ```bash
-cd backend
-npm install
+# Agent code, tests and the function bundler
+cd backend && npm install
 
-# Log in and link the InsForge project
-npx -y @insforge/cli login
-npx -y @insforge/cli link --project-id <your-project-id>
+# The Supabase project
+cd ../supabase-backend && npm install
+cp .env.example .env              # then fill in the project URL, keys and DB password (never commit .env)
+npx supabase login                # once, opens the browser
+npx supabase link --project-ref <project-ref>
 
-# Local secrets for scripts
-cp .env.example .env              # then set SARVAM_API_KEY
+# Database schema (hosted project; this machine has no IPv6, so use the Session pooler URL)
+npx supabase db push --remote="$SUPABASE_POOLER_URL"
 
-# Secrets for deployed Edge Functions
-npx -y @insforge/cli secrets add SARVAM_API_KEY <key>
+# Edge Functions: bundle from backend/src, then deploy all
+(cd ../backend && npm run fn:build:sb)
+npx supabase functions deploy --yes
 
-# Apply the database schema
-npm run db:up
+# Function secrets (from a file, never typed into a terminal)
+npx supabase secrets set --env-file <file> --yes   # SARVAM_API_KEY, ALLOWED_ORIGIN, RAZORPAY_LIVE_KEY_ID/SECRET, RAZORPAY_*_WEBHOOK_SECRET
 ```
 
 Optional secrets `TTS_SPEAKER_EN` and `TTS_SPEAKER_TE` change the spoken voice without a code change.
+The hosted project does not auto-grant API roles on new objects: every new table or function needs its own GRANT
+(the local stack is set the same way, `auto_expose_new_tables: false`).
 
 ### Common commands
 
-| Command | Purpose |
-|---|---|
-| `npm run typecheck` | TypeScript check |
-| `npm test` | Unit tests (no AI tokens) |
-| `npm run eval:agent -- <agent>` | Small live check of one agent (router, retrieval, tutor, socratic, math, turn, quiz, validator, quizflow, mistake, advice, document, docqa) |
-| `npm run fn:deploy -- <slug>` | Build and deploy one Edge Function |
-| `npm run db:new -- <name>` | Create a new migration |
-| `npm run db:up` | Apply pending migrations |
-| `npm run advisor` | InsForge security / performance advisor findings |
+| Command | Where | Purpose |
+|---|---|---|
+| `npm run typecheck` / `npm test` | `backend/` | TypeScript check / unit tests (no AI tokens) |
+| `npm run eval:agent -- <agent>` | `backend/` | Small live check of one agent (router, retrieval, tutor, socratic, math, turn, quiz, validator, quizflow, mistake, advice, document, docqa) |
+| `npm run fn:build:sb [-- <slug>]` | `backend/` | Bundle Edge Functions for Supabase |
+| `npx supabase functions deploy [<slug>] --yes` | `supabase-backend/` | Deploy Edge Functions |
+| `npx supabase migration new <name>` | `supabase-backend/` | Create a new migration |
+| `npm run local:start` / `npm run test:auth:local` | `supabase-backend/` | Local stack (Docker) / auth + RLS isolation test |
+| `npx tsx scripts/smoke-functions-local.ts --cloud [--paid]` | `supabase-backend/` | Cloud smoke test of the functions (`--paid`: one tutor question) |
+| `npx tsx scripts/smoke-payments-cloud.ts <webhook secret file> live` | `supabase-backend/` | Payment checks without moving money |
+| `npx supabase db advisors --remote="$SUPABASE_POOLER_URL"` | `supabase-backend/` | Security / performance advisor |
 
 ## Running the frontend
 
@@ -219,7 +243,7 @@ A step-by-step guide is in [`frontend/README.md`](frontend/README.md) (kept loca
 ```bash
 cd frontend
 npm install
-# create .env.local: NEXT_PUBLIC_INSFORGE_URL, NEXT_PUBLIC_INSFORGE_ANON_KEY, NEXT_PUBLIC_APP_URL
+# create .env.local: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, NEXT_PUBLIC_VIDEO_BASE_URL, NEXT_PUBLIC_APP_URL
 npm run dev          # http://localhost:3000
 ```
 
@@ -231,24 +255,26 @@ turns the page. AI Tutor and My Learning appear in the navbar only after sign-in
 | Part | Where | Notes |
 |---|---|---|
 | Frontend | Vercel: [vigyanverseai.live](https://vigyanverseai.live) (custom domain from Hostinger; www and vigyanverseai.vercel.app redirect / still work) | Root directory `frontend`, framework Next.js, deployed manually |
-| Backend | InsForge (`https://r2f4a6w6.ap-southeast.insforge.app`) | Migrations with `npm run db:up`, functions with `npm run fn:deploy -- <slug>` |
-| Payments | Razorpay LIVE via InsForge (since 2026-11-23) | Live webhook: `https://r2f4a6w6.ap-southeast.insforge.app/api/webhooks/razorpay/live` (events `payment.captured`, `payment.failed`, `order.paid`); the test webhook ends in `/test` |
+| Backend | Supabase (`https://puuihdpavxjrbenjwnnb.supabase.co`, ap-southeast-1) | Migrations with `npx supabase db push`, functions with `npm run fn:build:sb` + `npx supabase functions deploy` |
+| Payments | Razorpay LIVE (since 2026-11-23) | Live webhook: `https://puuihdpavxjrbenjwnnb.supabase.co/functions/v1/razorpay-webhook/live` (events `payment.captured`, `payment.failed`, `order.paid`); `/test` for test mode |
+| Keep-alive | GitHub Actions `.github/workflows/supabase-keepalive.yml` | Every 2 days (Free projects pause after a week idle); needs the repo secret `SUPABASE_PUBLISHABLE_KEY` |
 
-**Vercel environment variables (only these three):**
+**Vercel environment variables:**
 
 | Name | Value |
 |---|---|
-| `NEXT_PUBLIC_INSFORGE_URL` | the InsForge API URL |
-| `NEXT_PUBLIC_INSFORGE_ANON_KEY` | the InsForge anon key |
+| `NEXT_PUBLIC_SUPABASE_URL` | the Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the publishable key (`sb_publishable_…`, safe in the browser) |
+| `NEXT_PUBLIC_VIDEO_BASE_URL` | `<project URL>/storage/v1/object/public/explainers` |
 | `NEXT_PUBLIC_APP_URL` | `https://vigyanverseai.live` (used for sign-up, reset and OAuth redirects) |
 
-Razorpay keys, the Sarvam key and the InsForge API key live only in InsForge, never in Vercel.
+The secret key, database password, Razorpay keys and the Sarvam key live only in Supabase, never in Vercel.
 `NEXT_PUBLIC_` values are fixed at build time: redeploy after changing them.
 
-**Backend settings that name the site:** the function secret `ALLOWED_ORIGIN` is a comma-separated
-list (`http://localhost:3000,https://vigyanverseai.vercel.app,https://vigyanverseai.live,https://www.vigyanverseai.live`), and `backend/insforge.toml`
-`allowed_redirect_urls` lists `/api/auth/callback`, `/sign-in` and `/reset-password` for both sites
-(apply with `npx -y @insforge/cli config apply`). A new domain needs both updated.
+**Settings that name the site:** the function secret `ALLOWED_ORIGIN` is a comma-separated list
+(`http://localhost:3000,https://vigyanverseai.live,https://www.vigyanverseai.live,https://vigyanverseai.vercel.app`),
+and Supabase → Authentication → URL Configuration lists the site URL and redirect URLs (`https://vigyanverseai.live/**`
+and the others). A new domain needs both updated. Email sign-up codes need a custom SMTP sender (Resend) on Supabase.
 
 ## Videos
 
@@ -263,7 +289,8 @@ Narration is Edge TTS (Indian English voices, no API key); music and sound effec
 | Welcome to VigyanVerse (15 s) | Sign-in page | Two students, Google / GitHub sign-in |
 | LinkedIn demo (2:11, mid-century cartoon + the real site) | LinkedIn post (not on the site) | Two mothers talk while the owner's screen recording shows the tutor, photo questions, quizzes, Bindu, credits and safe payments; ends with "Work with us" and vigyanverseai.live. The recording and the rendered file stay local |
 
-Site videos live in the public InsForge Storage bucket `explainers` (served by the CDN); they load only when played.
+Site videos live in the public Supabase Storage bucket `explainers` (uploaded with `supabase-backend/scripts/upload-explainers.ts`);
+they load only when played. Every play counts toward the plan's monthly egress.
 
 ## Curriculum scope
 
@@ -294,7 +321,9 @@ database). Mastery is tracked per chapter for now; topic-level tracking needs an
 10. ✅ **Production:** frontend on Vercel, backend on InsForge, payments wired end to end
 11. ✅ **Live payments:** Razorpay live mode on vigyanverseai.live (2026-11-23)
 12. ✅ **Videos:** home intro, subject and sign-in explainers, LinkedIn demo video (2026-11-24)
-13. ⏳ **Public launch:** NCERT usage permission, legal review of student consent and payments by minors
+13. ✅ **Backend move to Supabase:** schema, auth, storage, functions, payments and data rebuilt and checked
+    (November 2026); the live switch-over follows a final data re-sync
+14. ⏳ **Public launch:** NCERT usage permission, legal review of student consent and payments by minors
     (see Privacy), native Telugu review, AP SSC chapters, pilot study
 
 Learning-outcome claims will come only from a consented pre-test / post-test pilot, never from
