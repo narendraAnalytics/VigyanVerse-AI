@@ -2,16 +2,26 @@
 //   npx supabase start; npx supabase functions serve --env-file supabase/functions/.env
 //   npx tsx scripts/smoke-functions-local.ts           free checks only (no model call)
 //   npx tsx scripts/smoke-functions-local.ts --paid    + ONE tutor question (one Sarvam call, ~Rs 0.04)
+//   add --cloud to run against the hosted project (.env); the cloud wallet must be in test mode
 // Calls the functions like the app does (supabase.functions.invoke with the student's session).
 // The test user is deleted at the end.
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
-const raw = execSync('npx supabase status -o json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-const s = JSON.parse(raw.slice(raw.indexOf('{')));
-const url: string = s.API_URL;
-const publishable: string = s.PUBLISHABLE_KEY ?? s.ANON_KEY;
-const secret: string = s.SECRET_KEY ?? s.SERVICE_ROLE_KEY;
+// --cloud: the hosted project (URL + keys from .env) instead of the local stack.
+const cloud = process.argv.includes('--cloud');
+let url: string, publishable: string, secret: string;
+if (cloud) {
+  const env = readFileSync(new URL('../.env', import.meta.url), 'utf8');
+  const get = (k: string) => env.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]?.trim() ?? '';
+  [url, publishable, secret] = [get('SUPABASE_URL'), get('SUPABASE_PUBLISHABLE_KEY'), get('SUPABASE_SECRET_KEY')];
+} else {
+  const raw = execSync('npx supabase status -o json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const s = JSON.parse(raw.slice(raw.indexOf('{')));
+  [url, publishable, secret] = [s.API_URL, s.PUBLISHABLE_KEY ?? s.ANON_KEY, s.SECRET_KEY ?? s.SERVICE_ROLE_KEY];
+}
+const allowedOrigin = cloud ? 'https://vigyanverseai.live' : 'http://localhost:3000';
 const paid = process.argv.includes('--paid');
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, secret, opts);
@@ -47,8 +57,8 @@ try {
   const noAuth = await anon.functions.invoke('verify-science', { body: { kind: 'balance', equation: 'H2 + O2 -> H2O' } });
   const na = await errorBody(noAuth.error);
   check('no sign-in -> 401', na.status === 401, na);
-  const pre = await fetch(`${url}/functions/v1/tutor-chat`, { method: 'OPTIONS', headers: { Origin: 'http://localhost:3000', 'Access-Control-Request-Method': 'POST' } });
-  check('CORS echoes http://localhost:3000', pre.headers.get('access-control-allow-origin') === 'http://localhost:3000', pre.headers.get('access-control-allow-origin'));
+  const pre = await fetch(`${url}/functions/v1/tutor-chat`, { method: 'OPTIONS', headers: { Origin: allowedOrigin, 'Access-Control-Request-Method': 'POST' } });
+  check(`CORS echoes ${allowedOrigin}`, pre.headers.get('access-control-allow-origin') === allowedOrigin, pre.headers.get('access-control-allow-origin'));
 
   console.log('\nverify-science (code only, free)');
   const bal = await db.functions.invoke('verify-science', { body: { kind: 'balance', equation: 'H2 + O2 -> H2O' } });
