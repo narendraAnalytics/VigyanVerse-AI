@@ -1,5 +1,5 @@
-import { createClient } from '@insforge/sdk';
-import { readEnv, requireEnv } from './env.ts';
+import { userBackend } from './backend.ts';
+import { readEnv } from './env.ts';
 
 /**
  * ALLOWED_ORIGIN is a comma-separated list of site origins (e.g.
@@ -60,8 +60,9 @@ export function withCors(handler: (req: Request) => Promise<Response>): (req: Re
 export async function authenticate(req: Request) {
   const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return null;
-  const client = createClient({ baseUrl: requireEnv('INSFORGE_BASE_URL'), accessToken: token });
-  const { data } = await client.auth.getCurrentUser();
-  const userId = data?.user?.id;
+  const client = userBackend(token);
+  // getUser(token) asks Supabase Auth to verify the token (signature, expiry, not signed out).
+  const { data, error } = await client.database.auth.getUser(token);
+  const userId = error ? undefined : data?.user?.id;
   return userId ? { userId, client } : null;
 }

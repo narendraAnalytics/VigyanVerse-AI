@@ -6,8 +6,7 @@
 //   if (!charge.ok) return chargeFailed(charge);
 //   ... AI work ...  on failure: await refundCharge(charge);
 //   success: json({ ..., balancePaise: charge.balancePaise })
-import { createAdminClient } from '@insforge/sdk';
-import { requireEnv } from './env.ts';
+import { adminBackend } from './backend.ts';
 import { json } from './http.ts';
 
 /** Task codes in public.task_prices (prices live in the database, not here). */
@@ -43,7 +42,7 @@ export function chargeFailed(charge: Exclude<Charge, { ok: true }>): Response {
 
 let adminDb: RpcDb | null = null;
 function admin(): RpcDb {
-  adminDb ??= createAdminClient({ baseUrl: requireEnv('INSFORGE_BASE_URL'), apiKey: requireEnv('API_KEY') }).database;
+  adminDb ??= adminBackend().database;
   return adminDb;
 }
 

@@ -9,11 +9,10 @@
 //
 // One submission per assessment (the database refuses a second one), so no separate request
 // limit: quizzes themselves are limited by reserve_quiz in quiz-generate.
-import { createAdminClient } from '@insforge/sdk';
+import { adminBackend } from '../../shared/backend.ts';
 import { z } from 'zod';
 import { evaluateSubmission, MAX_ANSWERS, answerProblem, type EvalQuestion } from '../../agents/evaluate.ts';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
-import { requireEnv } from '../../shared/env.ts';
 import { timing } from '../../shared/quiz-timer.ts';
 
 const FUNCTION_SLUG = 'answer-evaluate';
@@ -67,7 +66,7 @@ export default withCors(async function (req: Request): Promise<Response> {
   const ids = linkRows.map((l) => l.question_id);
   const questionsRes = await db.from('questions').select('id, type, stem, options').in('id', ids);
   if (questionsRes.error) return json({ error: 'questions_failed' }, 500);
-  const admin = createAdminClient({ baseUrl: requireEnv('INSFORGE_BASE_URL'), apiKey: requireEnv('API_KEY') });
+  const admin = adminBackend();
   const keysRes = await admin.database.from('question_keys').select('question_id, answer_index, answer, explanation, work').in('question_id', ids);
   if (keysRes.error) return json({ error: 'questions_failed' }, 500);
 

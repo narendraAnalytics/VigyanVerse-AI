@@ -48,3 +48,6 @@ QrCode.jpeg
 
 # owner's screen recording for the LinkedIn demo (73 MB; shows phone + email at 6:00): never commit
 demovideo.mp4
+
+# Supabase Edge Function bundles: generated from backend/src/functions (npm run fn:build:sb), rebuilt before deploy
+supabase-backend/supabase/functions/*/index.ts

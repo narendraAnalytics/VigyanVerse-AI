@@ -14,8 +14,7 @@
 import { z } from 'zod';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
 import { chargeFailed, chargeTask, refundCharge } from '../../shared/wallet.ts';
-import { createAdminClient } from '@insforge/sdk';
-import { requireEnv } from '../../shared/env.ts';
+import { adminBackend } from '../../shared/backend.ts';
 import { checkLessonTarget, saveLesson, type LessonDb, type LessonStorage } from '../../shared/lesson-audio.ts';
 import { MAX_LESSON_SPEAK_CHARS, MAX_SPEAK_CHARS, speak, speakableText, speakTask, TTS_MODEL } from '../../shared/speech.ts';
 
@@ -35,8 +34,7 @@ const Body = z.object({
   }).optional(),
 });
 
-let adminClient: ReturnType<typeof createAdminClient> | null = null;
-const admin = () => (adminClient ??= createAdminClient({ baseUrl: requireEnv('INSFORGE_BASE_URL'), apiKey: requireEnv('API_KEY') }));
+const admin = adminBackend;
 
 export default withCors(async function (req: Request): Promise<Response> {
   const early = preflight(req);

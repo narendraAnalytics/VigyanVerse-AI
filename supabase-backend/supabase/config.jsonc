@@ -501,6 +501,21 @@
     // },
   },
 
+  // VigyanVerse Edge Functions (bundled from backend/src/functions by `npm run fn:build:sb` in backend/).
+  // verify_jwt is off on purpose: every function verifies the caller itself (authenticate() -> auth.getUser),
+  // and the gateway's legacy JWT check does not understand the new publishable / secret keys.
+  "functions": {
+    "tutor-chat": { "verify_jwt": false },
+    "quiz-generate": { "verify_jwt": false },
+    "answer-evaluate": { "verify_jwt": false },
+    "learning-advice": { "verify_jwt": false },
+    "document-process": { "verify_jwt": false },
+    "document-ask": { "verify_jwt": false },
+    "voice-transcribe": { "verify_jwt": false },
+    "voice-speak": { "verify_jwt": false },
+    "verify-science": { "verify_jwt": false }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,
