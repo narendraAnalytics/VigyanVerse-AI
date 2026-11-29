@@ -169,6 +169,26 @@ async function main() {
   const keys = await a.db.from('question_keys').select('*');
   check('answer keys are hidden from students', !!keys.error || keys.data?.length === 0);
 
+  // Quiz: a question belongs to ONE assessment (else a 2nd quiz could leak the 1st quiz's answer key).
+  console.log('\nQuiz');
+  const chapter = await admin.from('chapters').select('id').eq('number', 12).single();
+  const q = await admin.from('questions').insert({
+    chapter_id: chapter.data?.id, type: 'mcq', language: 'en', stem: 'Which law relates V, I and R in a conductor?',
+    options: ["Ohm's law", "Snell's law", "Joule's law", "Faraday's law"], source_chunk_ids: [crypto.randomUUID()],
+  }).select('id').single();
+  await admin.from('question_keys').insert({ question_id: q.data?.id, answer_index: 0, answer: "Ohm's law" });
+  const quiz1 = await a.db.from('assessments').insert({ chapter_id: chapter.data?.id }).select('id').single();
+  const link1 = await a.db.from('assessment_questions').insert({ assessment_id: quiz1.data?.id, question_id: q.data?.id, position: 1 });
+  check('A links a fresh question to her quiz', !link1.error, link1.error?.message);
+  const seen = await a.db.from('questions').select('id, stem');
+  check('A reads that question (no key columns)', seen.data?.length === 1, seen.error?.message ?? seen.data);
+  const quiz2 = await a.db.from('assessments').insert({ chapter_id: chapter.data?.id }).select('id').single();
+  const link2 = await a.db.from('assessment_questions').insert({ assessment_id: quiz2.data?.id, question_id: q.data?.id, position: 1 });
+  check('the same question cannot join a 2nd quiz (answer-key leak closed)', !!link2.error);
+  const early = await a.db.rpc('quiz_review', { p_assessment: quiz1.data?.id });
+  check('quiz_review refuses an open quiz', !!early.error);
+  await admin.from('questions').delete().eq('id', q.data?.id);
+
   // 6. Storage
   console.log('\nStorage');
   const png = new Blob([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: 'image/png' });
