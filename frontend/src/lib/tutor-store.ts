@@ -2,7 +2,7 @@
 
 import { createStore } from './store';
 import { api, ApiError, type Citation, type Diagram, type Lang, type Subject } from './api';
-import { insforge } from './insforge';
+import { supabase } from './supabase';
 import { docName, docs } from './docs-store';
 import { hasCredits } from './wallet-store';
 import { savedLessonIds } from './lessons';
@@ -108,11 +108,11 @@ const shownLabel = (label: string | null | undefined): string | null =>
   label && !OLD_OUT_OF_BOOK.test(label.trim()) ? label : null;
 
 export async function loadConversations() {
-  const { data } = await insforge().database.from('conversations')
+  const { data } = await supabase().from('conversations')
     .select('id, title, mode, updated_at, document_id').order('updated_at', { ascending: false }).limit(20);
   chat.set({ conversations: (data as Conversation[] | null) ?? [] });
   // Which of them have a saved Bindu lesson (lesson_audio -> messages.conversation_id; RLS: own rows only).
-  const lessons = await insforge().database.from('lesson_audio').select('messages(conversation_id)').limit(500);
+  const lessons = await supabase().from('lesson_audio').select('messages(conversation_id)').limit(500);
   if (lessons.error) return;
   const rows = (lessons.data as { messages: { conversation_id: string } | { conversation_id: string }[] | null }[] | null) ?? [];
   const ids = rows.flatMap((r) => (Array.isArray(r.messages) ? r.messages : r.messages ? [r.messages] : []).map((x) => x.conversation_id));
@@ -121,7 +121,7 @@ export async function loadConversations() {
 
 export async function openConversation(c: Conversation) {
   chat.set({ conversationId: c.id, mode: c.mode, messages: [], notesDocId: null, loadingConv: true, convError: null, openingId: c.id, socraticOpen: false, reading: c });
-  const { data, error } = await insforge().database.from('messages')
+  const { data, error } = await supabase().from('messages')
     .select('id, role, content, citations, meta, agent').eq('conversation_id', c.id).order('id', { ascending: true }).limit(100);
   // The student may have opened another conversation while this one was loading.
   if (chat.get().openingId !== c.id) return;
@@ -151,7 +151,7 @@ const toMessage = (r: MessageRow): ChatMessage => ({
  */
 export async function openImage(docId: string) {
   chat.set({ notesDocId: docId, conversationId: null, messages: [], reading: null, socraticOpen: false, draft: '', convError: null, loadingConv: true, openingId: docId });
-  const db = insforge().database;
+  const db = supabase();
   const conv = await db.from('conversations').select('id').eq('document_id', docId).limit(1);
   const id = (conv.data as { id: string }[] | null)?.[0]?.id;
   if (chat.get().openingId !== docId) return;

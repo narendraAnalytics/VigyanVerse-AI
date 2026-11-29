@@ -1,17 +1,14 @@
-// OAuth return: exchange the code on the server so the refresh token stays httpOnly.
+// OAuth return (Google / GitHub, Supabase PKCE): exchange the ?code for a session on the server.
 import { NextResponse, type NextRequest } from 'next/server';
-import { createAuthActions } from '@insforge/sdk/ssr';
+import { serverClient } from '@/lib/supabase-server';
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get('insforge_code');
-  const verifier = request.cookies.get('insforge_code_verifier')?.value;
-  if (!code || !verifier) return NextResponse.redirect(new URL('/sign-in?error=oauth_failed', request.url));
+  const code = request.nextUrl.searchParams.get('code');
+  if (!code) return NextResponse.redirect(new URL('/sign-in?error=oauth_failed', request.url));
 
   // The home page shows a "finish your bookplate" button for accounts that have no profile yet.
   const response = NextResponse.redirect(new URL('/', request.url));
-  const auth = createAuthActions({ requestCookies: request.cookies, responseCookies: response.cookies });
-  const { data, error } = await auth.exchangeOAuthCode(code, verifier);
-  if (error || !data?.user) return NextResponse.redirect(new URL('/sign-in?error=oauth_failed', request.url));
-  response.cookies.delete('insforge_code_verifier');
+  const { data, error } = await serverClient(request, response).auth.exchangeCodeForSession(code);
+  if (error || !data.user) return NextResponse.redirect(new URL('/sign-in?error=oauth_failed', request.url));
   return response;
 }

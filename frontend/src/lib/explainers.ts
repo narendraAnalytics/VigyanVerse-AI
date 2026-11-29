@@ -1,9 +1,8 @@
 // Short narrated explainer videos (made in ../remotionvideos with Remotion, Soft Clay style).
-// Files live in the PUBLIC InsForge bucket `explainers`. The public link answers with a tiny redirect and
-// the bytes come from InsForge's CDN (range requests work, so students can seek), so the Nano server
-// does not carry the video traffic. Videos load only when the student presses play (5 GB/month free bandwidth).
+// Files live in the PUBLIC InsForge bucket `explainers` until they move (Supabase step 7, e.g. Cloudflare R2:
+// set NEXT_PUBLIC_VIDEO_BASE_URL). The InsForge link redirects to its CDN (range requests work, so students can
+// seek). Videos load only when the student presses play.
 import type { Subject } from './api';
-import { publicClient } from './insforge';
 
 export interface Explainer {
   title: string;
@@ -58,7 +57,12 @@ export const SIGNIN_EXPLAINER: Explainer = {
   poster: 'signin/signin-poster.jpg',
 };
 
+/**
+ * Public video / poster link (plain string, no network call). NEXT_PUBLIC_VIDEO_BASE_URL = the folder that
+ * holds the explainers files once they move; until then the same link the InsForge SDK built.
+ */
 export function explainerUrl(key: string): string {
-  // pure string construction in the SDK (no network call); data is never null here
-  return publicClient().storage.from('explainers').getPublicUrl(key).data?.publicUrl ?? '';
+  const base = process.env.NEXT_PUBLIC_VIDEO_BASE_URL;
+  if (base) return base.replace(/\/+$/, '') + '/' + key.split('/').map(encodeURIComponent).join('/');
+  return (process.env.NEXT_PUBLIC_INSFORGE_URL ?? '') + '/api/storage/buckets/explainers/objects/' + encodeURIComponent(key);
 }

@@ -1,9 +1,9 @@
-// Auth mutations run on the server so the refresh token lands in an httpOnly cookie.
+// Auth mutations run on the server (Supabase Auth since 2026-11-29; same actions and replies as the
+// InsForge version, so the pages did not change). The session lands in the sb-<ref>-auth-token cookies.
 // POST /api/auth/sign-in | sign-up | verify | resend | sign-out | forgot | reset | oauth
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@insforge/sdk';
-import { createAuthActions } from '@insforge/sdk/ssr';
 import { z } from 'zod';
+import { serverClient } from '@/lib/supabase-server';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
@@ -28,8 +28,15 @@ function fail(message: string, status = 400, code = 'AUTH_ERROR') {
   return NextResponse.json({ error: code, message }, { status });
 }
 
-function errorOf(error: { message?: string; statusCode?: number; error?: string } | null | undefined, fallback: string) {
-  return fail(error?.message ?? fallback, error?.statusCode && error.statusCode >= 400 ? error.statusCode : 400, error?.error ?? 'AUTH_ERROR');
+/** Supabase AuthError -> the app's { error, message } reply. */
+function errorOf(error: { message?: string; status?: number; code?: string } | null | undefined, fallback: string) {
+  const status = error?.status && error.status >= 400 && error.status < 500 ? error.status : 400;
+  const message = error?.code === 'weak_password'
+    ? 'Use at least 8 characters with a number.'
+    : error?.code === 'over_email_send_rate_limit'
+      ? 'Too many emails were sent. Wait a minute, then try again.'
+      : error?.message ?? fallback;
+  return fail(message, status, error?.code ?? 'AUTH_ERROR');
 }
 
 export async function POST(request: NextRequest, ctx: { params: Promise<{ action: string }> }) {
@@ -39,63 +46,70 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ action
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Check the form and try again.');
   const body = parsed.data as Record<string, string>;
 
+  // Cookies written by Supabase go on `response`; reply() copies them (and the no-cache headers).
   const response = NextResponse.json({ ok: true });
-  const auth = createAuthActions({ requestCookies: request.cookies, responseCookies: response.cookies });
-  const reply = (payload: unknown) => NextResponse.json(payload, { headers: response.headers });
+  const supabase = serverClient(request, response);
+  const reply = (payload: unknown, status = 200) => NextResponse.json(payload, { status, headers: response.headers });
 
   switch (action as Action) {
     case 'sign-in': {
-      const { data, error } = await auth.signInWithPassword({ email: body.email, password: body.password });
-      if (error || !data?.user) {
-        if (error?.statusCode === 403) return fail('Verify your email first. We sent you a 6-digit code.', 403, 'EMAIL_NOT_VERIFIED');
+      const { data, error } = await supabase.auth.signInWithPassword({ email: body.email, password: body.password });
+      if (error || !data.user) {
+        if (error?.code === 'email_not_confirmed') {
+          await supabase.auth.resend({ type: 'signup', email: body.email, options: { emailRedirectTo: `${APP_URL}/sign-in` } });
+          return fail('Verify your email first. We sent you a 6-digit code.', 403, 'EMAIL_NOT_VERIFIED');
+        }
+        if (error?.code === 'invalid_credentials') return fail('Email or password is not right.', 400, error.code);
         return errorOf(error, 'Email or password is not right.');
       }
       return reply({ user: { id: data.user.id, email: data.user.email } });
     }
     case 'sign-up': {
-      const { data, error } = await auth.signUp({ email: body.email, password: body.password, name: body.name, redirectTo: `${APP_URL}/sign-in` });
+      const { data, error } = await supabase.auth.signUp({
+        email: body.email,
+        password: body.password,
+        options: { data: { name: body.name }, emailRedirectTo: `${APP_URL}/sign-in` },
+      });
       if (error) return errorOf(error, 'Could not create the account.');
-      return reply({ requireEmailVerification: Boolean(data?.requireEmailVerification), user: data?.user ? { id: data.user.id } : null });
+      // No session yet = the 6-digit code was emailed and must be typed in first.
+      return reply({ requireEmailVerification: !data.session, user: data.user ? { id: data.user.id } : null });
     }
     case 'verify': {
-      const { data, error } = await auth.verifyEmail({ email: body.email, otp: body.otp });
-      if (error || !data?.user) return errorOf(error, 'That code is not right or has expired.');
+      const { data, error } = await supabase.auth.verifyOtp({ email: body.email, token: body.otp, type: 'signup' });
+      if (error || !data.user) return errorOf(error, 'That code is not right or has expired.');
       return reply({ user: { id: data.user.id, email: data.user.email } });
     }
     case 'resend': {
-      const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_INSFORGE_URL, anonKey: process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY });
-      await client.auth.resendVerificationEmail({ email: body.email, redirectTo: `${APP_URL}/sign-in` });
+      await supabase.auth.resend({ type: 'signup', email: body.email, options: { emailRedirectTo: `${APP_URL}/sign-in` } });
       // Same answer whether or not the email exists.
       return reply({ ok: true });
     }
     case 'sign-out': {
-      await auth.signOut();
+      await supabase.auth.signOut();
       return reply({ ok: true });
     }
     case 'forgot': {
-      const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_INSFORGE_URL, anonKey: process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY });
-      await client.auth.sendResetPasswordEmail({ email: body.email, redirectTo: `${APP_URL}/reset-password` });
+      await supabase.auth.resetPasswordForEmail(body.email, { redirectTo: `${APP_URL}/reset-password` });
       return reply({ ok: true });
     }
     case 'reset': {
-      const client = createClient({ baseUrl: process.env.NEXT_PUBLIC_INSFORGE_URL, anonKey: process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY });
-      const exchanged = await client.auth.exchangeResetPasswordToken({ email: body.email, code: body.code });
-      if (exchanged.error || !exchanged.data?.token) return errorOf(exchanged.error, 'That code is not right or has expired.');
-      const done = await client.auth.resetPassword({ newPassword: body.newPassword, otp: exchanged.data.token });
+      // The 6-digit recovery code signs the user in for this request only; change the password, then sign out
+      // so they sign in with the new password (same as before).
+      const verified = await supabase.auth.verifyOtp({ email: body.email, token: body.code, type: 'recovery' });
+      if (verified.error || !verified.data.session) return errorOf(verified.error, 'That code is not right or has expired.');
+      const done = await supabase.auth.updateUser({ password: body.newPassword });
       if (done.error) return errorOf(done.error, 'Could not change the password.');
+      await supabase.auth.signOut();
       return reply({ ok: true });
     }
     case 'oauth': {
-      const { data, error } = await auth.signInWithOAuth(body.provider as 'google' | 'github', {
-        redirectTo: `${APP_URL}/api/auth/callback`,
-        skipBrowserRedirect: true,
+      // PKCE: the code verifier goes into a cookie through serverClient(); /api/auth/callback finishes it.
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: body.provider as 'google' | 'github',
+        options: { redirectTo: `${APP_URL}/api/auth/callback`, skipBrowserRedirect: true },
       });
-      if (error || !data?.url || !data.codeVerifier) return errorOf(error, 'Could not start sign-in.');
-      const res = reply({ url: data.url });
-      res.cookies.set('insforge_code_verifier', data.codeVerifier, {
-        httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 600,
-      });
-      return res;
+      if (error || !data.url) return errorOf(error, 'Could not start sign-in.');
+      return reply({ url: data.url });
     }
   }
 }

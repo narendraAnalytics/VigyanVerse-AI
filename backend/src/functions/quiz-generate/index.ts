@@ -15,13 +15,12 @@
 // The student's identity, consent, limits and own rows all use the user-scoped client (RLS).
 // Only two writes use the project admin client: `questions` and `question_keys`, because no
 // student may insert a question or read an answer key. Both happen after the checks above.
-import { createAdminClient } from '@insforge/sdk';
+import { adminBackend } from '../../shared/backend.ts';
 import { z } from 'zod';
 import { generateValidatedQuiz, publicQuestion, toQuestionRows } from '../../agents/quiz-pipeline.ts';
 import { BATCH_ANGLES, MAX_QUESTIONS } from '../../agents/quiz.ts';
 import { samplePassages, topicPassages } from '../../shared/chapter-passages.ts';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
-import { requireEnv } from '../../shared/env.ts';
 import { chargeFailed, chargeTask, refundCharge } from '../../shared/wallet.ts';
 
 const FUNCTION_SLUG = 'quiz-generate';
@@ -168,7 +167,7 @@ export default withCors(async function (req: Request): Promise<Response> {
     chapterId: chapter.id, language, generatedBy: result.models.generated, validatedBy: result.models.validated,
     newId: () => crypto.randomUUID(),
   });
-  const admin = createAdminClient({ baseUrl: requireEnv('INSFORGE_BASE_URL'), apiKey: requireEnv('API_KEY') });
+  const admin = adminBackend();
   const savedQuestions = await admin.database.from('questions').insert(rows.map((r) => r.question));
   if (savedQuestions.error) { console.error(`${FUNCTION_SLUG}: questions save failed`); return refund({ error: 'save_failed' }, 500); }
   const savedKeys = await admin.database.from('question_keys').insert(rows.map((r) => r.key));

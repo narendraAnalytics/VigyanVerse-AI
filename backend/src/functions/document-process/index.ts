@@ -9,12 +9,11 @@
 //
 // The student never writes the extracted text: only this function does. The image itself is
 // never logged; only counts and costs go to model_usage.
-import { createAdminClient } from '@insforge/sdk';
+import { adminBackend } from '../../shared/backend.ts';
 import { z } from 'zod';
 import { runDocumentReader } from '../../agents/document.ts';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
 import { chargeFailed, chargeTask, refundCharge } from '../../shared/wallet.ts';
-import { requireEnv } from '../../shared/env.ts';
 import { signatureMatches, toBase64 } from '../../shared/image.ts';
 
 const FUNCTION_SLUG = 'document-process';
@@ -79,7 +78,7 @@ export default withCors(async function (req: Request): Promise<Response> {
   if (!charge.ok) return chargeFailed(charge);
 
   // 4. Claim it (one reader at a time). Only this function can change status/text (admin client).
-  const admin = createAdminClient({ baseUrl: requireEnv('INSFORGE_BASE_URL'), apiKey: requireEnv('API_KEY') });
+  const admin = adminBackend();
   // Compare-and-set on (status, processed_at): of two parallel calls only one can match.
   const base = admin.database.from('uploaded_documents').update({ status: 'processing', processed_at: new Date().toISOString() })
     .eq('id', doc.id).eq('owner_id', user.userId).eq('status', doc.status);

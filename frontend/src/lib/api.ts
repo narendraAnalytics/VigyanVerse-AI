@@ -2,7 +2,7 @@
 
 // Typed calls to the nine deployed Edge Functions and the database. The backend decides
 // identity from the session token, consent, limits and grading; the app only displays results.
-import { insforge, publicClient } from './insforge';
+import { supabase, publicClient } from './supabase';
 import { askTopUp, noteBalance, rupees } from './wallet-store';
 
 export type Lang = 'en' | 'te';
@@ -203,9 +203,22 @@ function toApiError(error: unknown): ApiError {
   return new ApiError(code, friendly(code, e?.message && e.message.length < 140 ? e.message : undefined), e?.statusCode ?? 0);
 }
 
+/** Supabase puts a non-2xx function reply in error.context (a Response): read our { error, message, ... } body. */
+async function functionError(error: Error & { context?: unknown }): Promise<unknown> {
+  const ctx = error.context;
+  if (ctx instanceof Response) {
+    const body = (await ctx.clone().json().catch(() => ({}))) as Record<string, unknown>;
+    return { ...body, statusCode: ctx.status, message: body.message ?? error.message };
+  }
+  // No reply at all: offline, blocked, or our 40 s timeout.
+  const timedOut = /abort|timeout/i.test(error.name + ' ' + error.message);
+  return { code: timedOut ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR', message: error.message };
+}
+
 async function call<T>(slug: string, body: unknown): Promise<T> {
-  const { data, error } = await insforge().functions.invoke<T>(slug, { body });
-  if (error) throw toApiError(error);
+  // Edge Functions may take up to their time limit: give the request a little longer.
+  const { data, error } = await supabase().functions.invoke<T>(slug, { body: body as Record<string, unknown>, timeout: 40_000 });
+  if (error) throw toApiError(await functionError(error));
   noteBalance((data as { balancePaise?: unknown } | null)?.balancePaise);
   return data as T;
 }
@@ -242,7 +255,7 @@ export interface Chapter {
 }
 
 export async function fetchChapters(): Promise<Chapter[]> {
-  const { data, error } = await publicClient().database.from('chapters')
+  const { data, error } = await publicClient().from('chapters')
     .select('id, subject_code, number, title_en, title_te, assessment_scope, sort_order')
     .eq('board_code', 'CBSE').order('sort_order', { ascending: true }).limit(60);
   if (error) throw toApiError(error);
@@ -259,14 +272,14 @@ export interface MasteryRow {
 }
 
 export async function fetchMastery(): Promise<MasteryRow[]> {
-  const { data, error } = await insforge().database.from('chapter_mastery')
+  const { data, error } = await supabase().from('chapter_mastery')
     .select('chapter_id, state, score, attempts, correct, last_practiced_at').limit(60);
   if (error) throw toApiError(error);
   return ((data as MasteryRow[] | null) ?? []).map((r) => ({ ...r, score: Number(r.score) }));
 }
 
 export async function fetchRevisions(): Promise<{ chapter_id: string; due_at: string; interval_days: number }[]> {
-  const { data, error } = await insforge().database.from('revision_schedule')
+  const { data, error } = await supabase().from('revision_schedule')
     .select('chapter_id, due_at, interval_days').order('due_at', { ascending: true }).limit(60);
   if (error) throw toApiError(error);
   return (data as { chapter_id: string; due_at: string; interval_days: number }[] | null) ?? [];
@@ -274,7 +287,7 @@ export async function fetchRevisions(): Promise<{ chapter_id: string; due_at: st
 
 /** Create the quiz row first (RLS "create own"); quiz-generate then fills it batch by batch. */
 export async function createQuiz(input: { chapterId: string; language: Lang; topic: string | null; planned: number; timed: boolean }): Promise<string> {
-  const { data, error } = await insforge().database.from('assessments')
+  const { data, error } = await supabase().from('assessments')
     .insert([{ kind: 'practice', chapter_id: input.chapterId, language: input.language, topic: input.topic, planned_questions: input.planned, timed: input.timed }])
     .select('id');
   if (error) throw toApiError(error);
@@ -285,11 +298,11 @@ export async function createQuiz(input: { chapterId: string; language: Lang; top
 
 /** Remove a quiz that could not be made (no questions); a student may delete their own. */
 export async function deleteQuiz(id: string): Promise<void> {
-  await insforge().database.from('assessments').delete().eq('id', id);
+  await supabase().from('assessments').delete().eq('id', id);
 }
 
 export async function fetchQuizHistory(): Promise<QuizHistoryRow[]> {
-  const { data, error } = await insforge().database.from('assessments')
+  const { data, error } = await supabase().from('assessments')
     .select('id, chapter_id, topic, submitted_at, score, max_score, timed, overtime')
     .not('submitted_at', 'is', null).order('submitted_at', { ascending: false }).limit(20);
   if (error) throw toApiError(error);
@@ -311,7 +324,7 @@ export interface TopicHit {
 export async function searchTopic(topic: string): Promise<TopicHit[]> {
   const words = [...new Set(topic.toLowerCase().split(/[^a-z0-9-]+/).map((w) => w.replace(/^-+|-+$/g, '')).filter((w) => w.length >= 2 && w.length <= 40))].slice(0, 10);
   if (!words.length) return [];
-  const { data, error } = await insforge().database.rpc('match_chunks_weighted', {
+  const { data, error } = await supabase().rpc('match_chunks_weighted', {
     p_query: words.join(' '), p_board: 'CBSE', p_subject: null, p_chapter: null, p_language: 'en', p_match_count: 10,
   });
   if (error) throw toApiError(error);
@@ -319,7 +332,7 @@ export async function searchTopic(topic: string): Promise<TopicHit[]> {
 }
 
 export async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await insforge().database.rpc(name, args);
+  const { data, error } = await supabase().rpc(name, args);
   if (error) throw toApiError(error);
   return data as T;
 }

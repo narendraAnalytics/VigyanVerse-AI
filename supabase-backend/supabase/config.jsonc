@@ -25,7 +25,8 @@
     // `postgres` are reachable through the Data API roles (`anon`, `authenticated`, `service_role`)
     // without explicit GRANTs, matching the cloud default. Set to `false` to require explicit GRANTs
     // instead. Left unset, a fresh project falls back to `true`.
-    // "auto_expose_new_tables": true,
+    // VigyanVerse: false, to match the HOSTED project (no auto-grants there): local tests must catch a missing GRANT.
+    "auto_expose_new_tables": false,
 
     "tls": {
       // Enable HTTPS endpoints locally using a self-signed certificate.
@@ -499,6 +500,25 @@
     // "secrets": {
     //   "secret_key": "env(SECRET_VALUE)"
     // },
+  },
+
+  // VigyanVerse Edge Functions (bundled from backend/src/functions by `npm run fn:build:sb` in backend/).
+  // verify_jwt is off on purpose: every function verifies the caller itself (authenticate() -> auth.getUser),
+  // and the gateway's legacy JWT check does not understand the new publishable / secret keys.
+  "functions": {
+    "tutor-chat": { "verify_jwt": false },
+    "quiz-generate": { "verify_jwt": false },
+    "answer-evaluate": { "verify_jwt": false },
+    "learning-advice": { "verify_jwt": false },
+    "document-process": { "verify_jwt": false },
+    "document-ask": { "verify_jwt": false },
+    "voice-transcribe": { "verify_jwt": false },
+    "voice-speak": { "verify_jwt": false },
+    "verify-science": { "verify_jwt": false },
+    // Step 7 payments: the order function checks the student itself; the webhook is called by Razorpay (no user
+    // token) and is authenticated by the X-Razorpay-Signature HMAC instead.
+    "topup-create-order": { "verify_jwt": false },
+    "razorpay-webhook": { "verify_jwt": false }
   },
 
   "analytics": {

@@ -17,7 +17,8 @@
     "ingest": "tsx scripts/ingest.ts",
     "smoke:retrieval": "tsx scripts/smoke-retrieval.ts",
     "eval:retrieval": "tsx scripts/eval-retrieval.ts",
-    "eval:agent": "tsx scripts/eval-agent.ts"
+    "eval:agent": "tsx scripts/eval-agent.ts",
+    "fn:build:sb": "node scripts/build-functions.mjs --supabase"
   },
   "license": "UNLICENSED",
   "private": true,

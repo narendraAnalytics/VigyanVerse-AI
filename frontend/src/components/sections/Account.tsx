@@ -5,7 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { authPost, useAuth } from '@/lib/auth';
-import { insforge } from '@/lib/insforge';
+import { supabase } from '@/lib/supabase';
 import { Bindu, Speech } from '@/components/mascot/Bindu';
 import { Cover } from '@/components/book/Cover';
 import { ExplainerVideo } from '@/components/labs/ExplainerVideo';
@@ -111,7 +111,6 @@ export function SignInForm() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    if (q.get('insforge_status') === 'success') setNotice('Email verified. Sign in with your email and password.');
     if (q.get('error')) setError('Signing in with that provider did not work. Try again or use your email.');
   }, []);
 
@@ -122,7 +121,7 @@ export function SignInForm() {
       await authPost('sign-in', { email, password });
       await refresh();
       // A new account has no bookplate yet: go there first, otherwise to the book.
-      const { data } = await insforge().database.from('students').select('onboarding_completed_at').limit(1);
+      const { data } = await supabase().from('students').select('onboarding_completed_at').limit(1);
       const done = (data as { onboarding_completed_at: string | null }[] | null)?.[0]?.onboarding_completed_at;
       router.push(done ? '/learning' : '/onboarding');
     } catch (err) {
@@ -172,9 +171,9 @@ export function SignUpForm() {
 
   const finish = async () => {
     // The profile row: role and display name. Students then fill in their bookplate.
-    const { data } = await insforge().auth.getCurrentUser();
+    const { data } = await supabase().auth.getUser();
     if (data?.user) {
-      await insforge().database.from('profiles').insert([{ id: data.user.id, role, display_name: name.trim(), preferred_language: 'en' }]);
+      await supabase().from('profiles').insert([{ id: data.user.id, role, display_name: name.trim(), preferred_language: 'en' }]);
     }
     try { sessionStorage.removeItem(ROLE_KEY); } catch { /* ignore */ }
     await refresh();

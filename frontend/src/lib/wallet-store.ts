@@ -2,10 +2,10 @@
 
 // The student's rupee wallet (1 credit = Rs 1, stored in paise) and the Razorpay top-up flow.
 // The backend owns every number here: Edge Functions charge `task_prices` before AI work and
-// refund failures; a top-up is credited only by the verified Razorpay webhook (database trigger),
-// never by this file. The app shows the balance, the packs and the prices, and opens Checkout.
+// refund failures; a top-up is credited only by the verified Razorpay webhook (Edge Function ->
+// credit_topup()), never by this file. The app shows the balance, the packs and the prices, and opens Checkout.
 import { createStore } from './store';
-import { insforge, publicClient } from './insforge';
+import { supabase, publicClient } from './supabase';
 
 export interface Pack { code: string; price_paise: number; credit_paise: number; label: string; highlight: boolean }
 export interface TaskPrice { task: string; price_paise: number; label: string }
@@ -67,7 +67,7 @@ let catalogue: Promise<void> | null = null;
 /** Packs and prices are public: read once per page load. */
 export function loadCatalogue(): Promise<void> {
   catalogue ??= (async () => {
-    const db = publicClient().database;
+    const db = publicClient();
     const [packs, prices] = await Promise.all([
       db.from('topup_packs').select('code, price_paise, credit_paise, label, highlight').order('sort'),
       db.from('task_prices').select('task, price_paise, label').order('sort'),
@@ -79,13 +79,13 @@ export function loadCatalogue(): Promise<void> {
 }
 
 export async function refreshBalance(): Promise<void> {
-  const { data, error } = await insforge().database.from('wallets').select('balance_paise').limit(1);
+  const { data, error } = await supabase().from('wallets').select('balance_paise').limit(1);
   if (error) return;
   wallet.set({ balancePaise: (data as { balance_paise: number }[] | null)?.[0]?.balance_paise ?? 0 });
 }
 
 export async function loadActivity(): Promise<void> {
-  const { data, error } = await insforge().database.from('wallet_ledger')
+  const { data, error } = await supabase().from('wallet_ledger')
     .select('id, kind, delta_paise, balance_after_paise, task, created_at')
     .order('created_at', { ascending: false }).limit(20);
   if (!error) wallet.set({ activity: (data as LedgerRow[]) ?? [], activityLoaded: true });
@@ -192,7 +192,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Wait for the webhook to credit the top-up (usually a few seconds). */
 async function waitForCredit(topupId: string): Promise<'paid' | 'failed' | 'slow'> {
-  const db = insforge().database;
+  const db = supabase();
   for (let i = 0; i < 20; i++) {
     await sleep(i < 5 ? 1500 : 3000);
     const { data } = await db.from('topups').select('status').eq('id', topupId).limit(1);
@@ -211,24 +211,21 @@ export async function buyPack(user: { id: string; email?: string | null; name?: 
   wallet.set({ phase: 'starting', payError: null });
 
   try {
-    const client = insforge();
-    const started = await client.database.rpc('start_topup', { p_pack: pack.code });
+    const client = supabase();
+    const started = await client.rpc('start_topup', { p_pack: pack.code });
     if (started.error || !started.data) {
       const msg = (started.error as { message?: string } | null)?.message ?? '';
       throw new Error(msg.includes('too_many') ? 'too_many' : msg.includes('students only') ? 'bookplate' : 'start');
     }
     const t = started.data as { topup_id: string; amount_paise: number; credit_paise: number; environment: 'test' | 'live' };
 
-    const order = await client.payments.razorpay.createOrder(t.environment, {
-      amount: t.amount_paise,
-      currency: 'INR',
-      subject: { type: 'user', id: user.id },
-      description: `VigyanVerse AI credits: ${rupees(t.credit_paise)}`,
-      customerEmail: user.email ?? null,
-      customerName: user.name ?? null,
-      notes: { topup_id: t.topup_id },
+    // Our Edge Function makes the Razorpay order (step 7 of the Supabase move): the amount comes from the top-up
+    // row on the server, never from here, and the key secret never leaves Supabase. It returns Checkout options
+    // ({ key, order_id, amount, currency }).
+    const order = await client.functions.invoke<{ checkoutOptions: Record<string, unknown> }>('topup-create-order', {
+      body: { topupId: t.topup_id, customerEmail: user.email ?? null, customerName: user.name ?? null },
     });
-    if (order.error || !order.data) throw new Error('order');
+    if (order.error || !order.data?.checkoutOptions) throw new Error('order');
 
     const Razorpay = await loadCheckout();
     wallet.set({ phase: 'paying' });
@@ -241,11 +238,10 @@ export async function buyPack(user: { id: string; email?: string | null; name?: 
         image: `${window.location.origin}/logo.png`,
         notes: { topup_id: t.topup_id },
         theme: { color: '#1f5f5b', backdrop_color: 'rgba(16, 43, 41, 0.72)' },
-        handler: async (r: RazorpaySuccess) => {
+        handler: async (_r: RazorpaySuccess) => {
           settled = true;
           wallet.set({ phase: 'confirming' });
-          // Signature check (authentic callback). The money itself is added by the webhook.
-          await client.payments.razorpay.verifyOrder(t.environment, { orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }).catch(() => null);
+          // The money is added only by the signed Razorpay webhook (razorpay-webhook -> credit_topup()): wait for it.
           const result = await waitForCredit(t.topup_id);
           await Promise.all([refreshBalance(), loadActivity()]);
           if (result === 'paid') wallet.set({ phase: 'done', lastCreditPaise: t.credit_paise, need: null });

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, Loader2, Unlink } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { insforge } from '@/lib/insforge';
+import { supabase } from '@/lib/supabase';
 import { CONSENT_TYPES, rpc, type ConsentType } from '@/lib/api';
 import { createStore, useStore } from '@/lib/store';
 import { usePreview } from '@/components/book/page-context';
@@ -17,7 +17,7 @@ interface Child { id: string; name: string; consent: Record<ConsentType, boolean
 const family = createStore({ children: [] as Child[], loaded: false });
 
 async function loadChildren() {
-  const db = insforge().database;
+  const db = supabase();
   const { data } = await db.from('parent_student_links').select('student_id').eq('status', 'active').limit(10);
   const ids = ((data as { student_id: string }[] | null) ?? []).map((r) => r.student_id);
   if (!ids.length) { family.set({ children: [], loaded: true }); return; }

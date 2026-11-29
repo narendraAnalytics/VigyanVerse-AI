@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { insforge } from '@/lib/insforge';
+import { supabase } from '@/lib/supabase';
 import type { ConsentType } from '@/lib/api';
 import { Bindu, Speech } from '@/components/mascot/Bindu';
 
@@ -76,7 +76,7 @@ export function BookplateLeft() {
       return;
     }
     setBusy(true); setError(null); setSaved(false);
-    const db = insforge().database;
+    const db = supabase();
     try {
       const userId = auth.user!.id;
       if (!auth.profile) {
