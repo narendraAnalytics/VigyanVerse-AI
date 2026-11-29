@@ -514,7 +514,11 @@
     "document-ask": { "verify_jwt": false },
     "voice-transcribe": { "verify_jwt": false },
     "voice-speak": { "verify_jwt": false },
-    "verify-science": { "verify_jwt": false }
+    "verify-science": { "verify_jwt": false },
+    // Step 7 payments: the order function checks the student itself; the webhook is called by Razorpay (no user
+    // token) and is authenticated by the X-Razorpay-Signature HMAC instead.
+    "topup-create-order": { "verify_jwt": false },
+    "razorpay-webhook": { "verify_jwt": false }
   },
 
   "analytics": {
