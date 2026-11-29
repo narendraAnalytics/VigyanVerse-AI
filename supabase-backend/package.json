@@ -1,0 +1,28 @@
+{
+  "name": "vigyanverse-supabase-backend",
+  "version": "1.0.0",
+  "description": "VigyanVerse AI backend on Supabase: migrations, Edge Functions, auth config and test scripts",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "sb": "supabase",
+    "local:start": "supabase start",
+    "local:stop": "supabase stop",
+    "local:reset": "supabase db reset",
+    "test:auth:local": "tsx scripts/test-auth-rls.ts",
+    "advisors:local": "supabase db advisors --local"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2"
+  },
+  "devDependencies": {
+    "dotenv": "18.0.10",
+    "supabase": "3.4.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
