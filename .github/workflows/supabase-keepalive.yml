@@ -1,0 +1,32 @@
+# Keeps the Supabase Free project awake: Free projects pause after about a week without activity, and a paused
+# project misses Razorpay webhooks (a student pays and gets no credits). Every 2 days this reads one public chapter
+# row through the Data API (a real database request). Remove it once the project is on Pro.
+#
+# Needs the repository secret SUPABASE_PUBLISHABLE_KEY (the sb_publishable_ key: public by design, the same one the
+# website ships). GitHub turns off scheduled workflows after 60 days without repository activity: re-enable it in
+# the Actions tab if that happens, or push a commit now and then.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 3 */2 * *'   # 03:17 UTC every 2nd day (08:47 IST)
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read one chapter row
+        env:
+          SUPABASE_URL: https://puuihdpavxjrbenjwnnb.supabase.co
+          KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "Missing secret SUPABASE_PUBLISHABLE_KEY"; exit 1; fi
+          code=$(curl -s -o /tmp/out.json -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/chapters?select=id&limit=1" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "HTTP $code"
+          test "$code" = "200"
