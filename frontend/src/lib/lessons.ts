@@ -4,7 +4,7 @@
 // private `lesson-audio` bucket (the student's own folder) with a `lesson_audio` row per tutor answer.
 // Watching a saved lesson again, on any device, is free: the audio comes from storage, the board is redrawn
 // from the saved answer text. RLS lets a student read only their own rows and files.
-import { insforge } from './insforge';
+import { supabase } from './supabase';
 
 export interface LessonMedia { src: string; spokenText: string; title: string; greeting: string }
 
@@ -15,7 +15,7 @@ export const savedMessageId = (id: string): number | null => (/^\d+$/.test(id) ?
 export async function savedLessonIds(messageIds: string[]): Promise<Set<string>> {
   const ids = messageIds.map(savedMessageId).filter((x): x is number => x !== null);
   if (!ids.length) return new Set();
-  const { data, error } = await insforge().database.from('lesson_audio').select('message_id').in('message_id', ids);
+  const { data, error } = await supabase().from('lesson_audio').select('message_id').in('message_id', ids);
   if (error) return new Set();
   return new Set(((data as { message_id: number }[] | null) ?? []).map((r) => String(r.message_id)));
 }
@@ -24,8 +24,8 @@ export async function savedLessonIds(messageIds: string[]): Promise<Set<string>>
 export async function loadSavedLesson(messageId: string): Promise<LessonMedia | null> {
   const id = savedMessageId(messageId);
   if (id === null) return null;
-  const client = insforge();
-  const { data, error } = await client.database.from('lesson_audio')
+  const client = supabase();
+  const { data, error } = await client.from('lesson_audio')
     .select('storage_key, mime, title, greeting, spoken_text').eq('message_id', id).limit(1);
   const row = (data as { storage_key: string; mime: string; title: string; greeting: string; spoken_text: string }[] | null)?.[0];
   if (error || !row) return null;

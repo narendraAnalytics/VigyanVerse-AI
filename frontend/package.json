@@ -9,7 +9,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
-    "@insforge/sdk": "^1.5.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@supabase/ssr": "^0.12.7",

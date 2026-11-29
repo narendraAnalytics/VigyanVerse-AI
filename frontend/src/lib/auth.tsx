@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { insforge } from './insforge';
+import { supabase } from './supabase';
 import type { Lang } from './api';
 
 export interface Profile {
@@ -42,42 +42,13 @@ export async function authPost<T = Record<string, unknown>>(action: string, body
   return data as T;
 }
 
-interface SessionUser { id: string; email: string; name?: string }
-
-function cookieValue(name: string): string | null {
-  const m = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`));
-  return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
-}
-
-function jwtUser(token: string | null): SessionUser | null {
-  if (!token) return null;
-  try {
-    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const p = JSON.parse(decodeURIComponent(escape(atob(part)))) as { sub?: string; email?: string; exp?: number; profile?: { name?: string } };
-    if (!p.sub || (p.exp && p.exp * 1000 < Date.now() + 15_000)) return null;
-    return { id: p.sub, email: p.email ?? '', name: p.profile?.name };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The signed-in user. The SDK's browser client does not read its own login cookie in
- * getCurrentUser(), so read the short-lived access-token cookie directly and, if it is missing
- * or about to expire, renew it through the app's refresh route (which holds the httpOnly cookie).
- */
-async function readSession(): Promise<SessionUser | null> {
-  const fromCookie = jwtUser(cookieValue('insforge_access_token'));
-  if (fromCookie) return fromCookie;
-  try {
-    const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' } });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { user?: { id: string; email: string; profile?: { name?: string } } };
-    if (!body.user) return null;
-    return { id: body.user.id, email: body.user.email, name: body.user.profile?.name };
-  } catch {
-    return null;
-  }
+/** The signed-in user, verified by Supabase Auth (getUser() asks the server, so a stale cookie is not trusted). */
+async function readSession(): Promise<{ id: string; email: string; name?: string } | null> {
+  const { data, error } = await supabase().auth.getUser();
+  const u = data.user;
+  if (error || !u) return null;
+  const meta = (u.user_metadata ?? {}) as { name?: string; full_name?: string };
+  return { id: u.id, email: u.email ?? "", name: meta.name ?? meta.full_name };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -88,20 +59,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [language, setLang] = useState<Lang>('en');
 
   const refresh = useCallback(async () => {
-    const client = insforge();
+    const client = supabase();
     const u = await readSession();
     if (!u) {
       setUser(null); setProfile(null); setStudent(null); setLoading(false);
       return;
     }
     const name = u.name;
-    // The client was built before this login: hand it the fresh token from the cookie.
-    const fresh = cookieValue('insforge_access_token');
-    if (fresh) client.setAccessToken(fresh);
     setUser({ id: u.id, email: u.email, name });
     const [p, s] = await Promise.all([
-      client.database.from('profiles').select('id, role, display_name, preferred_language').eq('id', u.id).limit(1),
-      client.database.from('students').select('profile_id, board_code, grade, birth_year, onboarding_completed_at').eq('profile_id', u.id).limit(1),
+      client.from('profiles').select('id, role, display_name, preferred_language').eq('id', u.id).limit(1),
+      client.from('students').select('profile_id, board_code, grade, birth_year, onboarding_completed_at').eq('profile_id', u.id).limit(1),
     ]);
     const prof = (p.data as Profile[] | null)?.[0] ?? null;
     setProfile(prof);
@@ -116,12 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await authPost('sign-out', {}).catch(() => {});
+    // The server cleared the cookies; drop the copy this tab holds in memory too.
+    await supabase().auth.signOut({ scope: 'local' }).catch(() => {});
     setUser(null); setProfile(null); setStudent(null);
   }, []);
 
   const setLanguage = useCallback((lang: Lang) => {
     setLang(lang);
-    if (profile) void insforge().database.from('profiles').update({ preferred_language: lang }).eq('id', profile.id);
+    if (profile) void supabase().from('profiles').update({ preferred_language: lang }).eq('id', profile.id);
   }, [profile]);
 
   const value = useMemo(
