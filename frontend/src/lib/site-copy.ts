@@ -30,11 +30,20 @@ export const HOME_PROMISES = [
 export const NCII_STATEMENT =
   'VigyanVerse AI does not use Google APIs or Google user data for AI-generated non-consensual intimate imagery (NCII).';
 
-export const HOME_NOTICE =
-  'VigyanVerse AI is an AI study helper for CBSE Class 10 Science. It uses Google Sign-In only to log you in (your name, ' +
-  'email and profile picture). Our AI writes text explanations only: it never creates or edits images of people. ' + NCII_STATEMENT;
+/**
+ * Top of Home, first screen (owner 2026-12-01: short). One line + three badges; the full Google sentence (name, email,
+ * picture + NCII_STATEMENT) is in FOOTER_NOTICE, which is on screen on every page including Home (the body never
+ * scrolls), and in HOME_ABOUT on the Home Contents page and the Privacy Policy. Keep all three true.
+ */
+export const HOME_NOTICE = 'VigyanVerse AI is an AI study helper for CBSE Class 10 Science.';
+export const HOME_BADGES = [
+  { icon: 'signin', text: 'Google Sign-In only to log in' },
+  { icon: 'text', text: 'Text-only AI answers' },
+  { icon: 'noimage', text: 'No AI images of people' },
+] as const;
 
-export const FOOTER_NOTICE = 'Text-only AI tutor · Google Sign-In used only to log in · No AI images of people, no NCII';
+export const FOOTER_NOTICE =
+  'Google Sign-In is used only to log you in (name, email, profile picture). Our AI writes text only. ' + NCII_STATEMENT;
 
 /**
  * What the app is and how Google sign-in data is used, shown on Home (Google's brand verification asks the home page

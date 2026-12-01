@@ -345,9 +345,12 @@ function SiteFooter({ current }: { current: SectionId }) {
       <span aria-hidden className="hidden h-3 w-px bg-gold/40 sm:block" />
       {/* brand only; the legal business name stays on About, Contact and the policy pages (Razorpay checks those) */}
       <span className="text-gold/75">© 2026 VigyanVerse AI</span>
-      {/* Google brand verification asks for the AI / Google data statement on every page */}
-      <p className="w-full text-center text-[0.66rem] text-gold/70 sm:text-[0.7rem]">
-        {FOOTER_NOTICE} · <Link href="/privacy" className="underline underline-offset-2 hover:text-paper">details</Link>
+      {/* Google brand verification: the full Google-data + NCII statement, on screen on every page (Home included) */}
+      <p className="w-full text-center text-[0.62rem] leading-snug text-gold/70 sm:text-[0.68rem]">
+        {FOOTER_NOTICE}{' '}
+        <Link href="/privacy" className="whitespace-nowrap text-gold/90 underline underline-offset-2 hover:text-paper">
+          Privacy Policy
+        </Link>
       </p>
     </footer>
   );

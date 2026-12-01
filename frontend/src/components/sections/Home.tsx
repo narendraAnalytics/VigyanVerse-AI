@@ -6,10 +6,12 @@ import { HOME_EXPLAINER } from '@/lib/explainers';
 import { Bindu, Speech } from '@/components/mascot/Bindu';
 import { useAuth, nextSetupStep } from '@/lib/auth';
 import { usePageLayout, usePreview } from '@/components/book/page-context';
-import { RotateCcw } from 'lucide-react';
+import { ImageOff, LogIn, PenLine, RotateCcw } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { INTRO_VIDEO, introVideo, playIntroAgain } from '@/lib/intro-video';
-import { HOME_ABOUT, HOME_CONTENTS as CONTENTS, HOME_HEADING, HOME_INTRO, HOME_NOTICE, HOME_PROMISES as PROMISES } from '@/lib/site-copy';
+import { HOME_ABOUT, HOME_BADGES, HOME_CONTENTS as CONTENTS, HOME_HEADING, HOME_INTRO, HOME_NOTICE, HOME_PROMISES as PROMISES } from '@/lib/site-copy';
+
+const BADGE_ICONS = { signin: LogIn, text: PenLine, noimage: ImageOff } as const;
 
 export function HomeLeft() {
   const layout = usePageLayout();
@@ -21,10 +23,34 @@ export function HomeLeft() {
         {HOME_HEADING}
       </h1>
       <p className="mt-2 max-w-[46ch] text-ink-soft">{HOME_INTRO}</p>
-      {/* Google brand verification: purpose + Google data use + the NCII sentence, visible without scrolling */}
-      <p className="mt-2 max-w-[60ch] border-l-2 border-emerald/60 pl-3 text-[0.8rem] leading-snug text-ink-soft">
-        {HOME_NOTICE} <Link href="/privacy" className="text-emerald underline underline-offset-2">Privacy Policy</Link>
-      </p>
+      {/* Google brand verification: purpose + how Google sign-in is used, on the first screen. The full NCII sentence is
+          in the footer (always on screen) and in "What VigyanVerse AI is" on the right page. */}
+      <div className="mt-3 max-w-[62ch]">
+        <p className="text-[0.85rem] leading-snug text-ink">
+          {HOME_NOTICE}{' '}
+          <Link
+            href="/privacy"
+            tabIndex={preview ? -1 : undefined}
+            className="whitespace-nowrap text-[0.78rem] text-ink-soft underline decoration-emerald/50 underline-offset-2 hover:text-emerald"
+          >
+            Privacy Policy
+          </Link>
+        </p>
+        <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="How VigyanVerse AI uses AI and your Google account">
+          {HOME_BADGES.map((b) => {
+            const Icon = BADGE_ICONS[b.icon];
+            return (
+              <li
+                key={b.icon}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald/35 bg-emerald/[0.06] px-2.5 py-0.5 text-[0.72rem] leading-5 text-emerald"
+              >
+                <Icon className="h-3 w-3 shrink-0" aria-hidden />
+                {b.text}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
       {/* the welcome video (was the 3D hero): plays only when the student presses play */}
       <div className={layout === 'single' ? 'relative mt-4' : 'relative mt-4 flex-1'}>
         <ExplainerVideo explainer={HOME_EXPLAINER} color="var(--emerald)" />
