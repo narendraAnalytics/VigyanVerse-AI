@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { Check, Circle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { authPost, useAuth } from '@/lib/auth';
+import { PASSWORD_HINT, PASSWORD_RULES, passwordStrongEnough } from '@/lib/password-rules';
 import { supabase } from '@/lib/supabase';
 import { Bindu, Speech } from '@/components/mascot/Bindu';
 import { Cover } from '@/components/book/Cover';
@@ -60,6 +61,47 @@ function Field({ label, hint, ...props }: React.InputHTMLAttributes<HTMLInputEle
       <label htmlFor={id} className="block text-sm font-semibold text-ink-soft">{label}</label>
       <input id={id} className="field text-lg" aria-describedby={hint ? `${id}-h` : undefined} {...props} />
       {hint && <p id={`${id}-h`} className="mt-1 text-xs text-ink-faint">{hint}</p>}
+    </div>
+  );
+}
+
+/** Password box with an eye button (show / hide, hidden by default). `rules` adds the live checklist. */
+function PasswordField({ label, hint, rules, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; hint?: string; rules?: boolean }) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  const value = typeof props.value === 'string' ? props.value : '';
+  const described = [hint && `${id}-h`, rules && `${id}-r`].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="mb-5">
+      <label htmlFor={id} className="block text-sm font-semibold text-ink-soft">{label}</label>
+      <div className="relative">
+        <input id={id} type={shown ? 'text' : 'password'} className="field pr-10 text-lg" aria-describedby={described} autoCapitalize="none" autoCorrect="off" spellCheck={false} {...props} />
+        <button
+          type="button"
+          onClick={() => setShown((s) => !s)}
+          aria-label={shown ? 'Hide password' : 'Show password'}
+          aria-pressed={shown}
+          aria-controls={id}
+          title={shown ? 'Hide password' : 'Show password'}
+          className="absolute right-0 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink-faint transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-emerald"
+        >
+          {shown ? <EyeOff aria-hidden className="h-5 w-5" /> : <Eye aria-hidden className="h-5 w-5" />}
+        </button>
+      </div>
+      {hint && <p id={`${id}-h`} className="mt-1 text-xs text-ink-faint">{hint}</p>}
+      {rules && (
+        <ul id={`${id}-r`} className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+          {PASSWORD_RULES.map((r) => {
+            const ok = r.test(value);
+            return (
+              <li key={r.label} className={`flex items-center gap-1.5 ${ok ? 'text-emerald-deep' : 'text-ink-faint'}`}>
+                {ok ? <Check aria-hidden className="h-3.5 w-3.5 shrink-0" /> : <Circle aria-hidden className="h-3 w-3 shrink-0" />}
+                <span>{r.label}<span className="sr-only">{ok ? ': done' : ': not yet'}</span></span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -140,7 +182,7 @@ export function SignInForm() {
       {notice && <p className="mb-4 text-sm text-emerald">{notice}</p>}
       <form onSubmit={submit} noValidate>
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap items-center gap-4">
           <button className="ink-button" disabled={busy || !email || !password}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} Sign in</button>
@@ -167,7 +209,7 @@ export function SignUpForm() {
   const [error, setError] = useState<string | null>(null);
   const [stage, setStage] = useState<'form' | 'code'>('form');
 
-  const passwordOk = password.length >= 8 && /\d/.test(password);
+  const passwordOk = passwordStrongEnough(password);
 
   const finish = async () => {
     // The profile row: role and display name. Students then fill in their bookplate.
@@ -202,7 +244,7 @@ export function SignUpForm() {
       <form onSubmit={submit} noValidate>
         <Field label="Your first name" hint="Only your first name. We do not ask for your full name, phone or address." autoComplete="given-name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Field label="Password" type="password" autoComplete="new-password" hint="At least 8 characters, including a number." value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Password" autoComplete="new-password" hint={PASSWORD_HINT} rules value={password} onChange={(e) => setPassword(e.target.value)} />
         <ErrorText>{error}</ErrorText>
         <button className="ink-button" disabled={busy || !name.trim() || !email || !passwordOk}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} Create account</button>
       </form>
@@ -272,9 +314,9 @@ export function ResetForm() {
         <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await authPost('reset', { email, code, newPassword: password }); setStage('done'); }); }}>
           <p className="mb-5 text-ink-soft">If an account uses <strong className="text-ink">{email}</strong>, a 6-digit code is on its way.</p>
           <Field label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-          <Field label="New password" type="password" autoComplete="new-password" hint="At least 8 characters, including a number." value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordField label="New password" autoComplete="new-password" hint={PASSWORD_HINT} rules value={password} onChange={(e) => setPassword(e.target.value)} />
           <ErrorText>{error}</ErrorText>
-          <button className="ink-button" disabled={busy || code.length !== 6 || password.length < 8 || !/\d/.test(password)}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} Change password</button>
+          <button className="ink-button" disabled={busy || code.length !== 6 || !passwordStrongEnough(password)}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} Change password</button>
         </form>
       )}
       {stage === 'done' && (

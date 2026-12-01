@@ -4,6 +4,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { serverClient } from '@/lib/supabase-server';
+import { PASSWORD_HINT } from '@/lib/password-rules';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 
@@ -32,7 +33,7 @@ function fail(message: string, status = 400, code = 'AUTH_ERROR') {
 function errorOf(error: { message?: string; status?: number; code?: string } | null | undefined, fallback: string) {
   const status = error?.status && error.status >= 400 && error.status < 500 ? error.status : 400;
   const message = error?.code === 'weak_password'
-    ? 'Use at least 8 characters with a number.'
+    ? PASSWORD_HINT
     : error?.code === 'over_email_send_rate_limit'
       ? 'Too many emails were sent. Wait a minute, then try again.'
       : error?.message ?? fallback;
