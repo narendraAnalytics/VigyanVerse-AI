@@ -110,6 +110,31 @@ function ErrorText({ children }: { children: ReactNode }) {
   return children ? <p role="alert" className="mb-4 text-sm text-pencil">{children}</p> : null;
 }
 
+/**
+ * Shown when Supabase says invalid_credentials. It never says whether the email has an account
+ * (minors: nobody should be able to check if a classmate uses VigyanVerse), so it helps with both:
+ * new here -> create an account; have one -> typo, reset, or Google / GitHub (no password there).
+ */
+function NoMatchNote() {
+  return (
+    <div role="alert" className="pencil-note mb-5 mt-1 px-4 pb-3 pt-4">
+      <div className="flex items-start gap-3">
+        <Bindu size={52} mood="thinking" className="-mt-1 shrink-0" />
+        <div className="text-[1.05rem] leading-snug">
+          <p className="text-xl font-bold leading-tight">Hmm, that didn&apos;t open the book!</p>
+          <p className="mt-1.5">
+            <b>New here?</b> <Link href="/sign-up" className="font-bold text-emerald-deep underline decoration-2 underline-offset-4">Create your account</Link> first. It takes a minute.
+          </p>
+          <p className="mt-1">
+            <b>Already have one?</b> Check your email and password for a small typo, or <Link href="/reset-password" className="font-bold text-emerald-deep underline decoration-2 underline-offset-4">reset your password</Link>.
+          </p>
+          <p className="mt-1 text-[0.95rem]">Joined with Google or GitHub? Use those buttons below.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OAuthButtons() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -150,6 +175,7 @@ export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [needsCode, setNeedsCode] = useState(false);
+  const [noMatch, setNoMatch] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -158,7 +184,7 @@ export function SignInForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setNoMatch(false);
     try {
       await authPost('sign-in', { email, password });
       await refresh();
@@ -169,7 +195,8 @@ export function SignInForm() {
     } catch (err) {
       const e2 = err as Error & { code?: string };
       if (e2.code === 'EMAIL_NOT_VERIFIED') setNeedsCode(true);
-      setError(e2.message);
+      if (e2.code === 'invalid_credentials') setNoMatch(true);
+      else setError(e2.message);
     } finally {
       setBusy(false);
     }
@@ -181,8 +208,9 @@ export function SignInForm() {
     <Card title="Sign in">
       {notice && <p className="mb-4 text-sm text-emerald">{notice}</p>}
       <form onSubmit={submit} noValidate>
-        <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <PasswordField label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => { setEmail(e.target.value); setNoMatch(false); }} />
+        <PasswordField label="Password" autoComplete="current-password" required value={password} onChange={(e) => { setPassword(e.target.value); setNoMatch(false); }} />
+        {noMatch && <NoMatchNote />}
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap items-center gap-4">
           <button className="ink-button" disabled={busy || !email || !password}>{busy && <Loader2 aria-hidden className="h-4 w-4 animate-spin" />} Sign in</button>
