@@ -33,7 +33,9 @@ export type Block =
   /** Questions and answers, each opening on a click (FAQ). */
   | { qa: [string, string][] }
   | { rows: [string, string][]; caption?: string; kind?: 'packs' | 'prices' }
-  | { contact: true };
+  | { contact: true }
+  /** A button to the partnership enquiry form (/partner). */
+  | { partner: true };
 
 export interface PolicySection { heading: string; blocks: Block[] }
 
@@ -252,8 +254,15 @@ export const POLICIES: PolicyDoc[] = [
             'Write from the email address you use to sign in.',
             'For a payment problem, add the Razorpay payment ID (it starts with "pay_") and the date and amount.',
             'For a privacy request (see, correct or delete your data), say which one you want.',
-            'For partnerships (startups, founders, schools, educators), put "Partnership" in the subject.',
+            'For partnerships (startups, founders, schools, educators), use the partnership form below, or put "Partnership" in the subject.',
           ] },
+        ],
+      },
+      {
+        heading: 'Partnerships',
+        blocks: [
+          { p: 'Startups, founders, schools and educators: fill in our short partnership form and it reaches our desk by email.' },
+          { partner: true },
         ],
       },
     ],
@@ -407,6 +416,7 @@ export const POLICIES: PolicyDoc[] = [
             'Credits: your balance, top-ups and what each task cost. Razorpay handles card, UPI and bank details; we never see them.',
           ] },
           { p: 'Voice questions are turned into text and the recording is thrown away straight away: we never store your voice.' },
+          { p: 'Partnership form: what you type is emailed to us and not stored on the website. To stop spam we keep a scrambled (hashed) form of your internet address, with the time, for one day.' },
         ],
       },
       {
@@ -420,7 +430,7 @@ export const POLICIES: PolicyDoc[] = [
         blocks: [
           { rows: [
             ['Supabase', 'Our database, file storage, sign-in and server code (servers in Singapore)'],
-            ['Resend', 'Sends the 6-digit sign-up and password reset codes to your email'],
+            ['Resend', 'Sends the 6-digit sign-up and password reset codes to your email, and partnership form messages to our inbox'],
             ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, and the voice features'],
             ['Vercel', 'Hosts the website'],
             ['Razorpay', 'Processes payments'],

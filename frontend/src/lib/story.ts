@@ -59,7 +59,7 @@ export const STORY = {
   work: {
     heading: 'Work with us',
     text: 'Are you a startup, founder, school or educator? We are open to partnerships: school pilots, learning content, tools that work with VigyanVerse AI, or support to grow.',
-    ask: 'Write to us with “Partnership” in the subject.',
+    ask: 'Or email us with “Partnership” in the subject:',
     subject: 'Partnership',
   },
   find: {

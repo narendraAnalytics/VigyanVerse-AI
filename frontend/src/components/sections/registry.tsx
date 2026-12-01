@@ -6,6 +6,7 @@ import { PageFrame } from '@/components/book/page-context';
 import { HomeLeft, HomeRight } from './Home';
 import { SubjectLeft, SubjectRight } from './Subject';
 import { StoryLeft, StoryRight } from './Story';
+import { PartnerLeft, PartnerRight } from './Partner';
 import { ImageBackdrop, TutorLeft, TutorRight, TutorRightHead } from './Tutor';
 import { LearningLeft, LearningRight } from './Learning';
 import { AccountArt, SignInForm, SignUpForm, ResetForm } from './Account';
@@ -60,6 +61,12 @@ const SPREADS: Record<SectionId, Spread> = {
     left: () => <StoryLeft />, right: () => <StoryRight />,
     leftFrame: { runningHead: head('Part IV', 'Our Story'), folio: '7' },
     rightFrame: { runningHead: head('Our Story', 'What’s next'), ruled: true, margin: true, folio: '8' },
+  },
+  partner: {
+    left: () => <PartnerLeft />, right: () => <PartnerRight />,
+    leftFrame: { runningHead: head('Our Story', 'Work with us'), ruled: true, margin: true },
+    rightFrame: { runningHead: head('The office', 'Form P-1') },
+    rightFirst: true,
   },
   tutor: {
     left: () => <TutorLeft />, right: () => <TutorRight />,

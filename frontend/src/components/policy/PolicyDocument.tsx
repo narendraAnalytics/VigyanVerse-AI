@@ -1,6 +1,7 @@
 // One policy page, printed like the back matter of a textbook. No hooks and no 'use client':
 // the same markup renders on a book page (client) and in the route's plain server HTML.
-import { Mail, MapPin, Phone, Store } from 'lucide-react';
+import Link from 'next/link';
+import { FileSignature, Mail, MapPin, Phone, Store } from 'lucide-react';
 import { BUSINESS, UPDATED, type Block, type PolicyDoc } from '@/lib/policies';
 
 interface Props {
@@ -82,7 +83,22 @@ function BlockView({ block, rowsFor }: { block: Block; rowsFor?: Props['rowsFor'
       </div>
     );
   }
+  if ('partner' in block) return <PartnerFormLink />;
   return <ContactCard />;
+}
+
+/** The button to the partnership form (Contact page). A plain link, so it works in the server copy too. */
+export function PartnerFormLink({ className = '' }: { className?: string }) {
+  return (
+    <Link
+      href="/partner"
+      className={`group inline-flex items-center gap-2 rounded-sm border border-emerald bg-emerald px-4 py-2 font-display text-[0.98rem] text-paper shadow-[0_2px_0_var(--emerald-deep)] transition hover:-translate-y-px hover:bg-emerald-deep active:translate-y-0 ${className}`}
+    >
+      <FileSignature aria-hidden className="h-4 w-4" />
+      Fill the partnership form
+      <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
+    </Link>
+  );
 }
 
 function ContactCard() {

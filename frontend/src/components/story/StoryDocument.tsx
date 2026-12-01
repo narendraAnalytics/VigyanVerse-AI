@@ -2,6 +2,7 @@
 // renders on the book pages (client) and in the /story route's plain server HTML. Text: src/lib/story.ts.
 import { ExternalLink, Globe, Handshake, Lightbulb, Mail } from 'lucide-react';
 import { STORY } from '@/lib/story';
+import { PartnerFormLink } from '@/components/policy/PolicyDocument';
 
 const C = 'var(--story)';
 
@@ -105,7 +106,8 @@ export function StoryNext({ bookHeading = false }: { bookHeading?: boolean }) {
           <Handshake aria-hidden className="h-5 w-5" /> {STORY.work.heading}
         </h2>
         <p className="mt-1.5 max-w-[56ch] text-[0.95rem] leading-snug text-ink-soft">{STORY.work.text}</p>
-        <p className="mt-2 text-[0.95rem]">
+        <PartnerFormLink className="mt-3" />
+        <p className="mt-2.5 text-[0.88rem] text-ink-soft">
           {STORY.work.ask}{' '}
           <a
             href={`mailto:${STORY.find.email}?subject=${encodeURIComponent(STORY.work.subject)}`}

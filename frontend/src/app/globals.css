@@ -524,3 +524,113 @@ body {
     }
   }
 }
+
+@layer components {
+  /* Partnership enquiry form (/partner, Partner.tsx, owner 2026-12-01): a printed school form on slightly whiter
+     stock, filled in by hand (Kalam, deep-green ink) and stamped RECEIVED in red ink when the email is accepted. */
+  .partner-sheet {
+    background:
+      linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.35)),
+      var(--paper);
+    border: 1px solid rgba(34, 30, 23, 0.55);
+    box-shadow:
+      inset 0 0 0 3px #fbf6ea,
+      inset 0 0 0 4px rgba(34, 30, 23, 0.35),
+      0 1px 0 rgba(34, 30, 23, 0.08),
+      2px 6px 14px -6px rgba(34, 30, 23, 0.35);
+  }
+  .form-label {
+    font-family: var(--font-display);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .form-num {
+    display: inline-block;
+    width: 1.4rem;
+    font-style: italic;
+    text-transform: none;
+    color: var(--story);
+  }
+  /* what the visitor types: handwriting in ink on a dotted line */
+  .form-ink {
+    font-family: var(--font-hand);
+    font-size: 1.12rem;
+    line-height: 1.75rem;
+    color: var(--emerald-deep);
+    background: transparent;
+    border: 0;
+    border-bottom: 1.5px dotted rgba(34, 30, 23, 0.45);
+    border-radius: 0;
+    padding: 0 0.25rem;
+    outline: none;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+  .form-ink:focus-visible {
+    border-bottom: 1.5px solid var(--emerald);
+    background-color: rgba(31, 95, 91, 0.06);
+  }
+  .form-ink:disabled { opacity: 0.85; cursor: default; }
+  .form-ink::placeholder { color: var(--ink-faint); opacity: 0.75; font-size: 0.95rem; }
+  /* the message box: ruled lines that scroll with the text */
+  .form-lines {
+    border: 1px solid rgba(34, 30, 23, 0.3);
+    border-bottom-width: 1px;
+    padding: 0 0.6rem;
+    min-height: calc(1.75rem * 6 + 2px);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(1.75rem - 1px),
+      rgba(70, 110, 140, 0.28) calc(1.75rem - 1px),
+      rgba(70, 110, 140, 0.28) 1.75rem
+    );
+    background-attachment: local;
+  }
+  .form-lines:focus-visible { border: 1px solid var(--emerald); }
+  .form-bad .form-ink, .form-ink.form-bad, .form-ink[aria-invalid="true"] { border-bottom-color: var(--pencil); }
+  .form-lines[aria-invalid="true"] { border-color: var(--pencil); }
+  /* tick boxes for the radio group (the real radio is visually hidden, so arrow keys still work) */
+  .tick-box {
+    display: inline-flex;
+    width: 1.05rem;
+    height: 1.05rem;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid rgba(34, 30, 23, 0.65);
+    background: #fbf6ea;
+    overflow: visible;
+  }
+  .peer:focus-visible + .tick-box { outline: 2px solid var(--emerald); outline-offset: 2px; }
+  /* RECEIVED rubber stamp */
+  .received-stamp {
+    position: absolute;
+    right: -0.5rem;
+    top: -1.35rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.05rem;
+    padding: 0.25rem 0.55rem 0.3rem;
+    border: 2.5px double rgba(184, 67, 47, 0.85);
+    border-radius: 0.3rem;
+    color: rgba(184, 67, 47, 0.88);
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.05;
+    background: rgba(251, 246, 234, 0.35);
+    mix-blend-mode: multiply;
+    transform: rotate(-11deg);
+    animation: stamp-down 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+    pointer-events: none;
+  }
+  @keyframes stamp-down {
+    0% { opacity: 0; transform: rotate(-4deg) scale(1.9); }
+    60% { opacity: 1; transform: rotate(-12deg) scale(0.94); }
+    100% { opacity: 1; transform: rotate(-11deg) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .received-stamp { animation: none; }
+  }
+}

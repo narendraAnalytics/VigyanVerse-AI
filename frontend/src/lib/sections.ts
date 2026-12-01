@@ -3,7 +3,7 @@
 // (account, bookplate, parent permission slip) reached by links.
 
 export type SectionId =
-  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'tutor' | 'learning'
+  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'learning'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
 
@@ -28,6 +28,8 @@ export const SECTIONS: Section[] = [
   { id: 'chemistry', path: '/chemistry', label: 'Chemistry', order: 2, color: 'var(--chemistry)', main: true },
   { id: 'biology', path: '/biology', label: 'Biology', order: 3, color: 'var(--biology)', main: true },
   { id: 'story', path: '/story', label: 'Our Story', order: 4, color: 'var(--story)', main: true },
+  // Reached from "Work with us" on Our Story and the Contact page (owner 2026-12-01).
+  { id: 'partner', path: '/partner', label: 'Work with us', order: 4.5, color: 'var(--story)', main: false },
   { id: 'tutor', path: '/tutor', label: 'AI Tutor', order: 5, color: 'var(--tutor)', main: true },
   { id: 'learning', path: '/learning', label: 'My Learning', order: 6, color: 'var(--learning)', main: true },
   // Back matter: reached from the balance pill and the account menu (signed in).
