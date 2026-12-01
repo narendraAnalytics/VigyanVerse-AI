@@ -3,7 +3,7 @@
 // there for search engines and readers without JavaScript, like PolicyPlainCopy for the policy pages.
 import Link from 'next/link';
 import type { Subject } from '@/lib/api';
-import { HOME_CONTENTS, HOME_HEADING, HOME_INTRO, HOME_PROMISES, SUBJECT_INTRO, SYLLABUS } from '@/lib/site-copy';
+import { HOME_ABOUT, HOME_CONTENTS, HOME_HEADING, HOME_INTRO, HOME_PROMISES, SUBJECT_INTRO, SYLLABUS } from '@/lib/site-copy';
 
 const SUBJECT_TITLE: Record<Subject, string> = { physics: 'Physics', chemistry: 'Chemistry', biology: 'Biology' };
 
@@ -24,6 +24,12 @@ export function HomePlainCopy() {
       <ul>
         {HOME_PROMISES.map((p) => <li key={p}>{p}</li>)}
       </ul>
+      <h3>{HOME_ABOUT.heading}</h3>
+      <p>{HOME_ABOUT.purpose}</p>
+      <h4>{HOME_ABOUT.googleHeading}</h4>
+      <p>{HOME_ABOUT.google}</p>
+      <p>{HOME_ABOUT.noImages}</p>
+      <p><Link href="/privacy">Privacy Policy</Link> · <Link href="/terms">Terms</Link></p>
       <p><Link href="/sign-in">Sign in</Link> to ask the AI tutor and take practice quizzes.</p>
     </div>
   );

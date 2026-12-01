@@ -7,7 +7,7 @@
 // stored, photos stay until the student deletes them, money is credited only by the
 // verified Razorpay webhook. Change a policy here and bump UPDATED.
 
-export const UPDATED = '23 November 2026';
+export const UPDATED = '1 December 2026';
 
 export const BUSINESS = {
   brand: 'VigyanVerse AI',
@@ -417,13 +417,28 @@ export const POLICIES: PolicyDoc[] = [
         heading: 'Who helps us run the service',
         blocks: [
           { rows: [
-            ['InsForge', 'Our database, file storage, sign-in and server code (servers in the Asia-Pacific region)'],
+            ['Supabase', 'Our database, file storage, sign-in and server code (servers in Singapore)'],
+            ['Resend', 'Sends the 6-digit sign-up and password reset codes to your email'],
             ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, and the voice features'],
             ['Vercel', 'Hosts the website'],
             ['Razorpay', 'Processes payments'],
             ['Google / GitHub', 'Sign-in, only if you choose it'],
           ] },
           { p: 'Each of them gets only what it needs for its job.' },
+        ],
+      },
+      {
+        heading: 'Signing in with Google',
+        blocks: [
+          { p: 'You can sign in with your Google account instead of a password. This is your choice; email sign-in works just as well.' },
+          { list: [
+            'What we receive: only your name, email address and profile picture (Google’s basic “openid, email, profile” sign-in). We do not ask for your contacts, Drive, Gmail, calendar, photos or any other Google data.',
+            'How we use it: only to create your account, sign you in and greet you by name. Nothing else.',
+            'How we store it: with your account in our sign-in system (Supabase), protected like the rest of your data.',
+            'Sharing: we never sell it, never share it with anyone, never use it for ads and never use it to train or improve AI models.',
+            'Deleting it: deleting your account (see "Your choices and rights") deletes it. You can also remove VigyanVerse AI from your Google account at any time at myaccount.google.com/permissions.',
+          ] },
+          { p: 'VigyanVerse AI’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. VigyanVerse AI does not create images of people: the AI only writes science explanations.' },
         ],
       },
       {

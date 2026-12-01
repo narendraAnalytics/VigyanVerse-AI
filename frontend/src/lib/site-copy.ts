@@ -23,6 +23,24 @@ export const HOME_PROMISES = [
   'Your photos stay private to you, and voice recordings are never stored.',
 ];
 
+/**
+ * What the app is and how Google sign-in data is used, shown on Home (Google's brand verification asks the home page
+ * to state the app's purpose and its use of Google user data, and that it does not make AI images of people).
+ * Keep it true to the product and in step with the Privacy Policy's "Google sign-in" section (src/lib/policies.ts).
+ */
+export const HOME_ABOUT = {
+  heading: 'What VigyanVerse AI is',
+  purpose:
+    'VigyanVerse AI is a study helper for Class 10 Science (CBSE, NCERT textbook). Students ask questions in words, by voice or ' +
+    'with a photo of their notes, get short answers that point to the textbook page, and practise with quizzes that are marked by code.',
+  googleHeading: 'Signing in with Google',
+  google:
+    'If you choose “Sign in with Google”, Google shares only your name, email address and profile picture with us. We use them only to ' +
+    'create your account, sign you in and greet you by name. We never sell or share them, never use them for ads, and never use them to train AI.',
+  noImages:
+    'VigyanVerse AI does not create pictures of people. The AI only writes science explanations; diagrams are drawn by code from textbook numbers.',
+};
+
 export const SUBJECT_INTRO: Record<Subject, string> = {
   physics: 'How light bends and reflects, how your eye sees colour, and how electric current and magnets behave.',
   chemistry: 'What happens in a chemical reaction, why some things are acids and others bases, and how metals and carbon compounds behave.',

@@ -9,7 +9,7 @@ import { usePageLayout, usePreview } from '@/components/book/page-context';
 import { RotateCcw } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { INTRO_VIDEO, introVideo, playIntroAgain } from '@/lib/intro-video';
-import { HOME_CONTENTS as CONTENTS, HOME_HEADING, HOME_INTRO, HOME_PROMISES as PROMISES } from '@/lib/site-copy';
+import { HOME_ABOUT, HOME_CONTENTS as CONTENTS, HOME_HEADING, HOME_INTRO, HOME_PROMISES as PROMISES } from '@/lib/site-copy';
 
 export function HomeLeft() {
   const layout = usePageLayout();
@@ -80,6 +80,19 @@ export function HomeRight() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="about-app" className="mt-9 border-l-2 border-emerald/60 pl-5">
+        <h3 id="about-app" className="font-display text-xl">{HOME_ABOUT.heading}</h3>
+        <p className="mt-2 text-[0.95rem] text-ink-soft">{HOME_ABOUT.purpose}</p>
+        <h4 className="mt-4 font-display text-lg">{HOME_ABOUT.googleHeading}</h4>
+        <p className="mt-1 text-[0.95rem] text-ink-soft">{HOME_ABOUT.google}</p>
+        <p className="mt-2 text-[0.95rem] text-ink-soft">{HOME_ABOUT.noImages}</p>
+        <p className="mt-2 text-[0.95rem]">
+          <Link href="/privacy" className="text-emerald underline underline-offset-4">Privacy Policy</Link>
+          <span aria-hidden className="text-ink-faint"> · </span>
+          <Link href="/terms" className="text-emerald underline underline-offset-4">Terms</Link>
+        </p>
       </section>
 
       <div className="relative mt-9 flex flex-wrap items-center gap-3">
