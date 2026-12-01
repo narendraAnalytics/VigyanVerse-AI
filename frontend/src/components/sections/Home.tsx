@@ -9,7 +9,7 @@ import { usePageLayout, usePreview } from '@/components/book/page-context';
 import { RotateCcw } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { INTRO_VIDEO, introVideo, playIntroAgain } from '@/lib/intro-video';
-import { HOME_ABOUT, HOME_CONTENTS as CONTENTS, HOME_HEADING, HOME_INTRO, HOME_PROMISES as PROMISES } from '@/lib/site-copy';
+import { HOME_ABOUT, HOME_CONTENTS as CONTENTS, HOME_HEADING, HOME_INTRO, HOME_NOTICE, HOME_PROMISES as PROMISES } from '@/lib/site-copy';
 
 export function HomeLeft() {
   const layout = usePageLayout();
@@ -21,6 +21,10 @@ export function HomeLeft() {
         {HOME_HEADING}
       </h1>
       <p className="mt-2 max-w-[46ch] text-ink-soft">{HOME_INTRO}</p>
+      {/* Google brand verification: purpose + Google data use + the NCII sentence, visible without scrolling */}
+      <p className="mt-2 max-w-[60ch] border-l-2 border-emerald/60 pl-3 text-[0.8rem] leading-snug text-ink-soft">
+        {HOME_NOTICE} <Link href="/privacy" className="text-emerald underline underline-offset-2">Privacy Policy</Link>
+      </p>
       {/* the welcome video (was the 3D hero): plays only when the student presses play */}
       <div className={layout === 'single' ? 'relative mt-4' : 'relative mt-4 flex-1'}>
         <ExplainerVideo explainer={HOME_EXPLAINER} color="var(--emerald)" />

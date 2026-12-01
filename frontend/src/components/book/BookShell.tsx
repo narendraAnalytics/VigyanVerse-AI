@@ -18,6 +18,7 @@ import { SectionPage } from '@/components/sections/registry';
 import { Header } from './Header';
 import { AddMoneySheet, TopUpPrompt } from '@/components/wallet/Wallet';
 import { POLICIES } from '@/lib/policies';
+import { FOOTER_NOTICE } from '@/lib/site-copy';
 import { linkCursor } from '@/lib/cursors';
 import { useStore } from '@/lib/store';
 import { decideIntroVideo, introVideo } from '@/lib/intro-video';
@@ -344,6 +345,10 @@ function SiteFooter({ current }: { current: SectionId }) {
       <span aria-hidden className="hidden h-3 w-px bg-gold/40 sm:block" />
       {/* brand only; the legal business name stays on About, Contact and the policy pages (Razorpay checks those) */}
       <span className="text-gold/75">© 2026 VigyanVerse AI</span>
+      {/* Google brand verification asks for the AI / Google data statement on every page */}
+      <p className="w-full text-center text-[0.66rem] text-gold/70 sm:text-[0.7rem]">
+        {FOOTER_NOTICE} · <Link href="/privacy" className="underline underline-offset-2 hover:text-paper">details</Link>
+      </p>
     </footer>
   );
 }

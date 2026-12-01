@@ -24,6 +24,19 @@ export const HOME_PROMISES = [
 ];
 
 /**
+ * Google brand verification (2026-12-01, rejected twice for "AI NCII"): Google wants an explicit sentence, in its own
+ * words, on the home page itself (top, no scrolling) and ideally on every page. Same sentence in the Privacy Policy.
+ */
+export const NCII_STATEMENT =
+  'VigyanVerse AI does not use Google APIs or Google user data for AI-generated non-consensual intimate imagery (NCII).';
+
+export const HOME_NOTICE =
+  'VigyanVerse AI is an AI study helper for CBSE Class 10 Science. It uses Google Sign-In only to log you in (your name, ' +
+  'email and profile picture). Our AI writes text explanations only: it never creates or edits images of people. ' + NCII_STATEMENT;
+
+export const FOOTER_NOTICE = 'Text-only AI tutor · Google Sign-In used only to log in · No AI images of people, no NCII';
+
+/**
  * What the app is and how Google sign-in data is used, shown on Home (Google's brand verification asks the home page
  * to state the app's purpose and its use of Google user data, and that it does not make AI images of people).
  * Keep it true to the product and in step with the Privacy Policy's "Google sign-in" section (src/lib/policies.ts).
@@ -38,7 +51,8 @@ export const HOME_ABOUT = {
     'If you choose “Sign in with Google”, Google shares only your name, email address and profile picture with us. We use them only to ' +
     'create your account, sign you in and greet you by name. We never sell or share them, never use them for ads, and never use them to train AI.',
   noImages:
-    'VigyanVerse AI does not create pictures of people. The AI only writes science explanations; diagrams are drawn by code from textbook numbers.',
+    'VigyanVerse AI does not create or edit pictures of people. The AI only writes science explanations; diagrams are drawn by code from textbook numbers. ' +
+    NCII_STATEMENT,
 };
 
 export const SUBJECT_INTRO: Record<Subject, string> = {

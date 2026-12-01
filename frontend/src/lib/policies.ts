@@ -7,6 +7,8 @@
 // stored, photos stay until the student deletes them, money is credited only by the
 // verified Razorpay webhook. Change a policy here and bump UPDATED.
 
+import { NCII_STATEMENT } from './site-copy';
+
 export const UPDATED = '1 December 2026';
 
 export const BUSINESS = {
@@ -438,7 +440,7 @@ export const POLICIES: PolicyDoc[] = [
             'Sharing: we never sell it, never share it with anyone, never use it for ads and never use it to train or improve AI models.',
             'Deleting it: deleting your account (see "Your choices and rights") deletes it. You can also remove VigyanVerse AI from your Google account at any time at myaccount.google.com/permissions.',
           ] },
-          { p: 'VigyanVerse AI’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. VigyanVerse AI does not create images of people: the AI only writes science explanations.' },
+          { p: 'VigyanVerse AI’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. VigyanVerse AI does not create or edit images of people: the AI only writes science explanations. ' + NCII_STATEMENT },
         ],
       },
       {
