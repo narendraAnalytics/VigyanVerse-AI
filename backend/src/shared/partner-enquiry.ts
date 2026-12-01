@@ -44,6 +44,17 @@ export function looksLikeBot(e: Enquiry): boolean {
 const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** India time for the email (owner 2026-12-01): "01 Dec 2026, 12:16 pm IST". IST = UTC + 5:30, no daylight saving. */
+export function istTime(d: Date): string {
+  const t = new Date(d.getTime() + 330 * 60_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const h24 = t.getUTCHours();
+  const h12 = h24 % 12 || 12;
+  return `${p(t.getUTCDate())} ${MONTHS[t.getUTCMonth()]} ${t.getUTCFullYear()}, ${h12}:${p(t.getUTCMinutes())} ${h24 < 12 ? 'am' : 'pm'} IST`;
+}
+
 export interface EnquiryEmail {
   from: string;
   to: string[];
@@ -56,7 +67,7 @@ export interface EnquiryEmail {
 export function buildEnquiryEmail(e: Enquiry, to = ENQUIRY_TO, sentAt = new Date()): EnquiryEmail {
   const who = e.organisation ? `${e.name}, ${e.organisation}` : e.name;
   const role = ROLE_LABEL[e.role];
-  const when = sentAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  const when = istTime(sentAt);
   const rows: [string, string][] = [
     ['Name', e.name],
     ['Email', e.email],

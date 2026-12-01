@@ -21,11 +21,14 @@ export interface PartnerForm {
   error: string | null;
   badFields: string[];
   sentAt: string | null;
+  /** Shown in the thank-you after the fields are cleared (shared school computers: the next person sees an empty form). */
+  sentName: string;
+  sentEmail: string;
 }
 
 const EMPTY: PartnerForm = {
   name: '', email: '', organisation: '', role: '', message: '', website: '',
-  openedAt: null, status: 'idle', error: null, badFields: [], sentAt: null,
+  openedAt: null, status: 'idle', error: null, badFields: [], sentAt: null, sentName: '', sentEmail: '',
 };
 export const partnerForm = createStore<PartnerForm>(EMPTY);
 
@@ -36,11 +39,13 @@ export function startPartnerForm() {
 export function editPartnerForm(patch: Partial<Pick<PartnerForm, 'name' | 'email' | 'organisation' | 'role' | 'message' | 'website'>>) {
   const s = partnerForm.get();
   const fixed = s.badFields.filter((f) => !(f in patch));
-  partnerForm.set({ ...patch, badFields: fixed, error: s.status === 'error' ? null : s.error, status: s.status === 'error' ? 'idle' : s.status });
-}
-
-export function newPartnerForm() {
-  partnerForm.set({ ...EMPTY, openedAt: Date.now() });
+  // Typing after a send starts a new enquiry: the thank-you and the stamp go away (and the sender's details with them).
+  const after = s.status === 'sent' ? { status: 'idle' as const, sentAt: null, sentName: '', sentEmail: '', openedAt: Date.now() } : {};
+  partnerForm.set({
+    ...patch, ...after, badFields: fixed,
+    error: s.status === 'error' ? null : s.error,
+    ...(s.status === 'error' ? { status: 'idle' as const } : {}),
+  });
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -91,7 +96,11 @@ export async function sendPartnerForm(): Promise<void> {
     timeout: 30_000,
   });
   if (!error) {
-    partnerForm.set({ status: 'sent', sentAt: new Date().toISOString() });
+    // Clear every field at once; keep only what the thank-you note needs.
+    partnerForm.set({
+      ...EMPTY, openedAt: Date.now(), status: 'sent', sentAt: new Date().toISOString(),
+      sentName: f.name.trim().split(/\s+/)[0] ?? '', sentEmail: f.email.trim(),
+    });
     return;
   }
   const ctx = (error as { context?: unknown }).context;

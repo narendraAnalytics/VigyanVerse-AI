@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  ENQUIRY_TO, EnquiryBody, addressHash, buildEnquiryEmail, clientAddress, escapeHtml, looksLikeBot, sendWithResend,
+  ENQUIRY_TO, EnquiryBody, addressHash, buildEnquiryEmail, clientAddress, escapeHtml, istTime, looksLikeBot, sendWithResend,
 } from '../src/shared/partner-enquiry.ts';
 
 const good = {
@@ -72,6 +72,15 @@ describe('buildEnquiryEmail', () => {
   });
 
   it('escapeHtml covers quotes', () => expect(escapeHtml(`"a" & 'b'`)).toBe('&quot;a&quot; &amp; &#39;b&#39;'));
+
+  it('shows the time in IST', () => {
+    expect(istTime(new Date('2026-12-01T06:46:00Z'))).toBe('01 Dec 2026, 12:16 pm IST');
+    expect(istTime(new Date('2026-12-01T19:00:00Z'))).toBe('02 Dec 2026, 12:30 am IST'); // past midnight in India
+    expect(istTime(new Date('2026-12-01T00:05:00Z'))).toBe('01 Dec 2026, 5:35 am IST');
+    const mail = buildEnquiryEmail(EnquiryBody.parse(good), ENQUIRY_TO, new Date('2026-12-01T06:46:00Z'));
+    expect(mail.text).toContain('Sent: 01 Dec 2026, 12:16 pm IST');
+    expect(mail.html).not.toContain('UTC');
+  });
 });
 
 describe('address hashing', () => {

@@ -10,7 +10,7 @@ import { usePreview } from '@/components/book/page-context';
 import { useStore } from '@/lib/store';
 import { BUSINESS } from '@/lib/policies';
 import {
-  MESSAGE_MAX, MESSAGE_MIN, PARTNER_COPY as COPY, PARTNER_ROLES, editPartnerForm, newPartnerForm, partnerForm,
+  MESSAGE_MAX, MESSAGE_MIN, PARTNER_COPY as COPY, PARTNER_ROLES, editPartnerForm, partnerForm,
   sendPartnerForm, startPartnerForm, type PartnerRole,
 } from '@/lib/partner';
 
@@ -66,7 +66,7 @@ export function PartnerRight() {
   }, [preview]);
 
   const sent = f.status === 'sent';
-  const locked = sent || f.status === 'sending' || preview;
+  const locked = f.status === 'sending' || preview;
   const bad = (field: string) => f.badFields.includes(field);
   const tab = preview ? -1 : undefined;
   const msgLen = f.message.trim().length;
@@ -176,13 +176,11 @@ export function PartnerRight() {
           <div className="min-w-0">
             {sent ? (
               <div role="status" className="max-w-[30ch]">
-                <p className="font-hand text-xl leading-tight text-emerald">Thank you, {f.name.trim().split(/\s+/)[0]}!</p>
+                <p className="font-hand text-xl leading-tight text-emerald">Thank you{f.sentName ? `, ${f.sentName}` : ''}!</p>
                 <p className="mt-0.5 text-[0.85rem] text-ink-soft">
-                  Your form is on our desk. We reply to <span className="[overflow-wrap:anywhere]">{f.email.trim()}</span> {BUSINESS.replyTime}.
+                  Your form is on our desk. We reply to <span className="[overflow-wrap:anywhere]">{f.sentEmail}</span> {BUSINESS.replyTime}.
                 </p>
-                <button type="button" onClick={newPartnerForm} tabIndex={tab} className="mt-1.5 text-[0.82rem] text-emerald underline decoration-gold underline-offset-4 hover:text-emerald-deep">
-                  Fill in another form
-                </button>
+                <p className="mt-1 text-[0.78rem] italic text-ink-faint">The form is clear again for a new enquiry.</p>
               </div>
             ) : (
               <>
