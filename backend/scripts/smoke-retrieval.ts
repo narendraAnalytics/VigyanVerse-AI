@@ -3,15 +3,10 @@
 // Usage: npm run smoke:retrieval              (sample EN/TE questions)
 //        npm run smoke:retrieval -- "your question" [subject]
 import 'dotenv/config';
-import { readFileSync } from 'node:fs';
-import { createAdminClient } from '@insforge/sdk';
+import { adminClient } from './admin.ts';
 import { retrieve } from '../src/shared/retrieval.ts';
 
-const project = JSON.parse(readFileSync(new URL('../.insforge/project.json', import.meta.url), 'utf8'));
-const admin = createAdminClient({
-  baseUrl: process.env.INSFORGE_BASE_URL ?? project.oss_host,
-  apiKey: process.env.INSFORGE_API_KEY ?? project.api_key,
-});
+const admin = adminClient();
 
 const custom = process.argv[2];
 const QUESTIONS: [string, string | undefined, string][] = custom

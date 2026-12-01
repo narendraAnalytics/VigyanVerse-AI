@@ -11,7 +11,7 @@ export interface ChapterInfo { id: string; number: number | null; title_en: stri
 
 interface ChunkRow { id: string; chapter_id: string; page_start: number; page_end: number; section_path: string | null; content: string }
 
-/** The slice of the InsForge database client used here (keeps this testable). */
+/** The slice of the Supabase database client used here (keeps this testable). */
 export interface ChunkDb {
   database: { from(table: string): any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 }

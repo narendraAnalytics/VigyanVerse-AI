@@ -1,15 +1,6 @@
 // Shared helpers for live evals (scripts/eval-agent.ts, scripts/eval-retrieval.ts).
 import 'dotenv/config';
-import { readFileSync } from 'node:fs';
-import { createAdminClient } from '@insforge/sdk';
-
-export function adminClient() {
-  const project = JSON.parse(readFileSync(new URL('../../.insforge/project.json', import.meta.url), 'utf8'));
-  return createAdminClient({
-    baseUrl: process.env.INSFORGE_BASE_URL ?? project.oss_host,
-    apiKey: process.env.INSFORGE_API_KEY ?? project.api_key,
-  });
-}
+export { adminClient } from '../admin.ts';
 
 /**
  * Sarvam pay-as-you-go allows 50 req/min (gemma4 / glm5.3-flash / deepseek) and 60 req/min

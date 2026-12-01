@@ -7,7 +7,7 @@
 export const CONVERSATION_COLUMNS = 'id, mode, subject_code, socratic_topic, socratic_hints';
 export interface ConversationRow { id: string; mode: 'tutor' | 'socratic'; subject_code: string | null; socratic_topic: string | null; socratic_hints: number }
 
-/** The parts of the InsForge database client this needs (a query builder that is awaited). */
+/** The parts of the Supabase database client this needs (a query builder that is awaited). */
 // deno-lint-ignore no-explicit-any
 type Db = { from: (table: string) => any };
 

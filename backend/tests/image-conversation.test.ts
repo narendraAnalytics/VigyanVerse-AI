@@ -3,7 +3,7 @@ import { findOrCreateImageConversation, imageConversationTitle } from '../src/sh
 
 const ROW = { id: 'c1', mode: 'tutor', subject_code: null, socratic_topic: null, socratic_hints: 0 };
 
-/** A tiny stand-in for the InsForge query builder: scripted select results and insert results. */
+/** A tiny stand-in for the Supabase (PostgREST) query builder: scripted select results and insert results. */
 function fakeDb(opts: { selects: unknown[][]; insert?: { data: unknown[] | null; error: unknown } }) {
   const calls = { selects: 0, inserts: [] as unknown[] };
   const db = {

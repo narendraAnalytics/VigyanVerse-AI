@@ -1,30 +1,23 @@
 {
   "name": "vigyanverse-backend",
   "version": "1.0.0",
-  "description": "VigyanVerse AI backend: InsForge migrations, edge functions, ingestion & eval tooling",
+  "description": "VigyanVerse AI backend: Edge Function sources (bundled for Supabase), agents, ingestion & eval tooling",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "fn:build": "node scripts/build-functions.mjs",
-    "fn:deploy": "node scripts/deploy-function.mjs",
-    "db:new": "npx -y @insforge/cli db migrations new",
-    "db:up": "npx -y @insforge/cli db migrations up --all",
-    "db:list": "npx -y @insforge/cli db migrations list",
-    "advisor": "npx -y @insforge/cli diagnose advisor",
     "smoke:sarvam": "tsx scripts/smoke-sarvam.ts",
-    "e2e:consent": "tsx scripts/e2e-consent-flow.ts",
     "smoke:rewrite": "tsx scripts/smoke-rewrite.ts",
     "ingest": "tsx scripts/ingest.ts",
     "smoke:retrieval": "tsx scripts/smoke-retrieval.ts",
     "eval:retrieval": "tsx scripts/eval-retrieval.ts",
     "eval:agent": "tsx scripts/eval-agent.ts",
-    "fn:build:sb": "node scripts/build-functions.mjs --supabase"
+    "fn:build:sb": "node scripts/build-functions.mjs"
   },
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@insforge/sdk": "^1.5.2",
     "@langchain/core": "^1.4.0",
     "@langchain/langgraph": "^1.7.4",
     "@langchain/textsplitters": "^1.0.2",

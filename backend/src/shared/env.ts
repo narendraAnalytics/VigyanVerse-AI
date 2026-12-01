@@ -1,4 +1,4 @@
-// Runtime-agnostic env access: works in InsForge Edge Functions (Deno) and in
+// Runtime-agnostic env access: works in Supabase Edge Functions (Deno) and in
 // local Node scripts (ingestion, evals, tests).
 const g = globalThis as unknown as {
   Deno?: { env: { get(key: string): string | undefined } };

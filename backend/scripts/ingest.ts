@@ -7,13 +7,13 @@
 //
 // Manifest: data/ncert-cbse-10-science-2026-27.json (metadata + rights decision, no content).
 // PDFs: ../textbooks/<file> (gitignored; checksums verified against the manifest).
-// Runs locally with the project API key (admin, bypasses RLS). The database trigger still
+// Runs locally with the Supabase secret key (scripts/admin.ts: bypasses RLS). The database trigger still
 // refuses chunks unless the source's usage_rights = 'permitted'.
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { extractText, getDocumentProxy } from 'unpdf';
-import { createAdminClient } from '@insforge/sdk';
+import { adminClient } from './admin.ts';
 import { rebuildFormulaLines, type TextItem } from '../src/ingest/layout.ts';
 import { chunkTextbook, relocateFooterHeadings, type Chunk, type PageLine } from '../src/ingest/textbook.ts';
 
@@ -61,11 +61,7 @@ const manifestPath = new URL('../data/ncert-cbse-10-science-2026-27.json', impor
 const textbooksDir = new URL('../../textbooks/', import.meta.url);
 const manifest: Manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 
-const project = JSON.parse(readFileSync(new URL('../.insforge/project.json', import.meta.url), 'utf8'));
-const admin = dryRun ? null : createAdminClient({
-  baseUrl: process.env.INSFORGE_BASE_URL ?? project.oss_host,
-  apiKey: process.env.INSFORGE_API_KEY ?? project.api_key,
-});
+const admin = dryRun ? null : adminClient();
 
 function check<T>(label: string, res: { data: T; error: unknown }): T {
   if (res.error) throw new Error(`${label}: ${JSON.stringify(res.error)}`);
@@ -127,7 +123,8 @@ for (const ch of manifest.chapters) {
   if (chapter.length !== 1) throw new Error(`Expected one chapter row for Ch ${ch.number}, got ${chapter.length}`);
 
   const storageKey = `${manifest.storage_prefix}/${ch.file}`;
-  check('upload', await admin.storage.from('curriculum').upload(storageKey, new Blob([bytes], { type: 'application/pdf' })));
+  // Raw Supabase storage call with upsert: a re-run replaces the PDF (the Edge Function shim never overwrites).
+  check('upload', await db.storage.from('curriculum').upload(storageKey, new Blob([bytes], { type: 'application/pdf' }), { upsert: true, contentType: 'application/pdf' }));
 
   const sourceRow = {
     board_code: manifest.board_code, subject_code: ch.subject_code, grade: manifest.grade,

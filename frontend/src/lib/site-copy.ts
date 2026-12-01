@@ -62,7 +62,7 @@ export const SUBJECT_INTRO: Record<Subject, string> = {
 };
 
 // CBSE Class 10 Science 2026-27, the same rows as the seed migration
-// backend/migrations/20261112070415_seed-cbse-class10-science-2026-27.sql (the book loads them from the
+// supabase-backend/supabase/migrations/20261112070415_seed-cbse-class10-science-2026-27.sql (the book loads them from the
 // database; this copy is only for the server HTML). Keep the two in step.
 export const SYLLABUS: Record<Subject, { number: number | null; title: string; formativeOnly?: boolean }[]> = {
   chemistry: [

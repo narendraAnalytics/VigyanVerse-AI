@@ -175,7 +175,7 @@ export interface SearchOptions {
   limit?: number;
 }
 
-/** Minimal shape of the InsForge SDK database client used here (keeps this testable). */
+/** Minimal shape of the Supabase database client used here (keeps this testable). */
 export interface RpcClient {
   database: {
     rpc(fn: string, params: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>;

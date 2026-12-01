@@ -1,7 +1,7 @@
 // Short narrated explainer videos (made in ../remotionvideos with Remotion, Soft Clay style).
-// Files live in the PUBLIC InsForge bucket `explainers` until they move (Supabase step 7, e.g. Cloudflare R2:
-// set NEXT_PUBLIC_VIDEO_BASE_URL). The InsForge link redirects to its CDN (range requests work, so students can
-// seek). Videos load only when the student presses play.
+// Files live in the PUBLIC Supabase Storage bucket `explainers` (NEXT_PUBLIC_VIDEO_BASE_URL; a later move, e.g. to
+// Cloudflare R2, only changes that variable). Range requests work, so students can seek. Videos load only when the
+// student presses play.
 import type { Subject } from './api';
 
 export interface Explainer {
@@ -58,11 +58,11 @@ export const SIGNIN_EXPLAINER: Explainer = {
 };
 
 /**
- * Public video / poster link (plain string, no network call). NEXT_PUBLIC_VIDEO_BASE_URL = the folder that
- * holds the explainers files once they move; until then the same link the InsForge SDK built.
+ * Public video / poster link (plain string, no network call). NEXT_PUBLIC_VIDEO_BASE_URL = the folder that holds
+ * the explainers files; when it is not set, the same Supabase public-bucket folder built from NEXT_PUBLIC_SUPABASE_URL.
  */
 export function explainerUrl(key: string): string {
-  const base = process.env.NEXT_PUBLIC_VIDEO_BASE_URL;
-  if (base) return base.replace(/\/+$/, '') + '/' + key.split('/').map(encodeURIComponent).join('/');
-  return (process.env.NEXT_PUBLIC_INSFORGE_URL ?? '') + '/api/storage/buckets/explainers/objects/' + encodeURIComponent(key);
+  const base = process.env.NEXT_PUBLIC_VIDEO_BASE_URL
+    || (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '') + '/storage/v1/object/public/explainers';
+  return base.replace(/\/+$/, '') + '/' + key.split('/').map(encodeURIComponent).join('/');
 }

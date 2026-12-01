@@ -21,8 +21,8 @@ frontend (Next.js, in `frontend/`) on Vercel at [https://vigyanverseai.live](htt
 > **Backend move (November 2026):** InsForge is closing, so the backend moved to Supabase (Free plan first).
 > The schema (30 migrations ported 1:1 plus Supabase-specific ones), Auth (email codes, Google, GitHub), Storage,
 > all Edge Functions and the Razorpay flow were rebuilt and checked on Supabase; student data, wallets (to the
-> paisa) and files were copied with their original ids. The site switches over when the `supabase-migration`
-> branch is merged after a final data re-sync. Students pay per AI task from a rupee
+> paisa) and files were copied with their original ids. The live site switched over on 2026-11-29, and the
+> InsForge leftovers (SDK, CLI scripts, config) were removed on 2026-12-01. Students pay per AI task from a rupee
 credits wallet topped up through Razorpay, with real (live) payments since 2026-11-23. The owner tested every
 logged-in flow on the live site on 2026-11-17 (top-up, tutor, quiz, photo questions, voice). The student-facing app is English only
 for now; Telugu support stays in the backend and returns later.
@@ -182,7 +182,7 @@ vigyanverseai/
 │   │   └── functions/         generated Edge Function bundles (gitignored; built from backend/src)
 │   └── scripts/               auth/RLS test, function + payment smoke tests, InsForge import, video upload
 └── backend/
-    ├── migrations/            the original InsForge migrations (history)
+    ├── migrations-insforge/   the original InsForge migrations (history only; live ones are in supabase-backend)
     ├── src/
     │   ├── agents/            the agents, the LangGraph turn, the agent kit
     │   ├── functions/         Edge Functions, one folder per endpoint
@@ -318,11 +318,11 @@ database). Mastery is tracked per chapter for now; topic-level tracking needs an
 8. ✅ **Credits & payments:** rupee wallet, Razorpay top-ups (test mode), pay per AI task with refunds
 9. ✅ **Real-user testing:** logged-in end-to-end tests on the live site (top-up, tutor, quiz, photo, voice),
    credit checks and low-credit messages (2026-11-17)
-10. ✅ **Production:** frontend on Vercel, backend on InsForge, payments wired end to end
+10. ✅ **Production:** frontend on Vercel, backend on InsForge (until November 2026), payments wired end to end
 11. ✅ **Live payments:** Razorpay live mode on vigyanverseai.live (2026-11-23)
 12. ✅ **Videos:** home intro, subject and sign-in explainers, LinkedIn demo video (2026-11-24)
 13. ✅ **Backend move to Supabase:** schema, auth, storage, functions, payments and data rebuilt and checked
-    (November 2026); the live switch-over follows a final data re-sync
+    (November 2026); live on Supabase since 2026-11-29, InsForge leftovers removed 2026-12-01
 14. ⏳ **Public launch:** NCERT usage permission, legal review of student consent and payments by minors
     (see Privacy), native Telugu review, AP SSC chapters, pilot study
 

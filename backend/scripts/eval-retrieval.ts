@@ -15,7 +15,7 @@
 // throttled to 40/min (Sarvam pay-as-you-go: 50/min), so a full run takes about 4 minutes.
 import 'dotenv/config';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createAdminClient } from '@insforge/sdk';
+import { adminClient } from './admin.ts';
 import { needsRewrite, retrieve, type ChunkHit, type RewriteResult } from '../src/shared/retrieval.ts';
 
 interface EvalQuestion {
@@ -38,11 +38,7 @@ const rewriteMode: 'auto' | 'always' | 'never' = flag('--always-rewrite') ? 'alw
 const useSubject = !flag('--no-subject');
 const mode = [{ auto: 'rewrite-te', always: 'rewrite', never: 'norewrite' }[rewriteMode], useSubject ? 'subject' : 'nosubject'].join('-');
 
-const project = JSON.parse(readFileSync(new URL('../.insforge/project.json', import.meta.url), 'utf8'));
-const admin = createAdminClient({
-  baseUrl: process.env.INSFORGE_BASE_URL ?? project.oss_host,
-  apiKey: process.env.INSFORGE_API_KEY ?? project.api_key,
-});
+const admin = adminClient();
 
 /** "12.1" must match "12.1 Magnetic..." and "... > 12.1.2 ...", never "2.1" inside "12.1". */
 function matchesGold(sectionPath: string | null, gold: readonly string[]): boolean {

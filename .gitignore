@@ -26,7 +26,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# --- Agent tooling folders (installed by the InsForge CLI) ---
+# --- Agent tooling folders (once installed by the InsForge CLI) ---
 .agent/
 .agents/
 .augment/
