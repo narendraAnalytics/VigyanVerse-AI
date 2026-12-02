@@ -75,6 +75,14 @@ export const PRICE_LINES: { task: string; what: string; paise: number; after?: s
   { task: 'photo_read', what: 'Reading an uploaded photo of notes or a question', paise: 150 },
   { task: 'quiz_batch', what: 'A practice quiz, per 5 questions', paise: 200 },
   { task: 'bindu_explain', what: '"Bindu explains": an answer as a spoken whiteboard lesson', paise: 300, after: ' (replays free)' },
+  { task: 'class_doubt', what: 'Online Class: asking your teacher a doubt (answered in the teacher’s voice)', paise: 150, after: ', plus ₹0.50 if you speak it (₹2 in all). The teaching itself is free' },
+  { task: 'class_understood_voice', what: 'Online Class: your teacher checks what you understood (said aloud)', paise: 200, after: ', plus ₹1 for speaking it (₹3 in all)' },
+  { task: 'class_check_voice', what: 'Online Class: your teacher checks what you understood (typed) and speaks the feedback', paise: 250 },
+  { task: 'class_check', what: 'Online Class: the same check with the teacher muted (written feedback only)', paise: 200 },
+  { task: 'class_dictate', what: 'Online Class: speaking to your teacher (up to 30 seconds)', paise: 100 },
+  { task: 'class_answer_voice', what: 'Online Class: answering your teacher’s question (spoken reply)', paise: 150, after: ', plus ₹0.50 if you speak it (₹2 in all)' },
+  { task: 'class_exam_voice', what: 'Online Class: a 3- or 5-mark exam answer marked point by point (spoken feedback)', paise: 400, after: ' (₹3 with the teacher muted; speaking the answer ₹1 per 30 seconds)' },
+  { task: 'class_answer', what: 'Online Class: answering with the teacher muted', paise: 100 },
 ];
 
 export function packRows(packs: { price_paise: number; credit_paise: number }[]): [string, string][] {

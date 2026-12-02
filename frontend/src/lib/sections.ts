@@ -3,7 +3,7 @@
 // (account, bookplate, parent permission slip) reached by links.
 
 export type SectionId =
-  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'learning'
+  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
 
@@ -31,6 +31,8 @@ export const SECTIONS: Section[] = [
   // Reached from "Work with us" on Our Story and the Contact page (owner 2026-12-01).
   { id: 'partner', path: '/partner', label: 'Work with us', order: 4.5, color: 'var(--story)', main: false },
   { id: 'tutor', path: '/tutor', label: 'AI Tutor', order: 5, color: 'var(--tutor)', main: true },
+  // Bindu's Class (owner 2026-12-01): shown signed OUT too (a preview + "Sign in to join the class"); using it needs sign-in.
+  { id: 'class', path: '/class', label: 'Online Class', order: 5.5, color: 'var(--class)', main: true },
   { id: 'learning', path: '/learning', label: 'My Learning', order: 6, color: 'var(--learning)', main: true },
   // Back matter: reached from the balance pill and the account menu (signed in).
   { id: 'wallet', path: '/wallet', label: 'Credits', order: 7, color: 'var(--emerald)', main: false },

@@ -52,10 +52,19 @@ export function toneOf(paise: number): Tone {
 export const TASK_LABEL: Record<string, string> = {
   tutor_turn: 'Tutor question', photo_read: 'Photo read', photo_question: 'Photo question',
   voice_input: 'Voice question', voice_read: 'Answer read aloud', quiz_batch: 'Quiz (5 questions)',
+  class_check: 'Online Class check', class_check_voice: 'Online Class check (voice)', class_dictate: 'Online Class: speaking',
+  class_understood_voice: 'Online Class: what I understood', class_doubt: 'Online Class: a doubt',
+  class_answer: 'Online Class: a question', class_answer_voice: 'Online Class: a question (voice)',
+  class_exam: 'Online Class: exam answer marked', class_exam_voice: 'Online Class: exam answer marked (voice)',
 };
 
 /** Price of a task in paise (falls back to the published defaults until the table is read). */
-const DEFAULT_PRICES: Record<string, number> = { tutor_turn: 50, photo_read: 150, photo_question: 50, voice_input: 50, voice_read: 50, quiz_batch: 200 };
+const DEFAULT_PRICES: Record<string, number> = {
+  tutor_turn: 50, photo_read: 150, photo_question: 50, voice_input: 50, voice_read: 50, quiz_batch: 200,
+  class_check: 200, class_check_voice: 250, class_dictate: 100,
+  // Online Class (migration class-prices-up, owner 2026-12-02)
+  class_understood_voice: 200, class_doubt: 150, class_answer_voice: 150, class_answer: 100, class_exam_voice: 400, class_exam: 300,
+};
 export function priceOf(task: string): number {
   return wallet.get().prices.find((p) => p.task === task)?.price_paise ?? DEFAULT_PRICES[task] ?? 0;
 }

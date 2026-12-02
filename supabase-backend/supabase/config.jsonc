@@ -507,6 +507,7 @@
   // and the gateway's legacy JWT check does not understand the new publishable / secret keys.
   "functions": {
     "partner-enquiry": { "verify_jwt": false },
+    "class-check": { "verify_jwt": false },
     "tutor-chat": { "verify_jwt": false },
     "quiz-generate": { "verify_jwt": false },
     "answer-evaluate": { "verify_jwt": false },

@@ -1,5 +1,7 @@
 // Edge Function: speech to text (Phase 6d). Saaras v4.
-// POST { audioBase64, mime, seconds, language?: 'en' | 'te' | 'auto' }  (clip <= 30 s, <= 1 MB)
+// POST { audioBase64, mime, seconds, language?: 'en' | 'te' | 'auto', purpose?: 'question' | 'class' }  (clip <= 30 s, <= 1 MB)
+// purpose 'class' (Bindu's Class, 2026-12-01): Sarvam Dictate returns FINISHED text (fillers / repeats removed) for the
+// student's rough copy; charged class_dictate. 'question' (default) is unchanged: Saaras v4, voice_input.
 //
 //   authenticate -> zod -> consent (voice_recording) -> limit (reserve_ai_call) -> size / type
 //   checks -> Saaras -> { transcript, languageCode }.
@@ -9,7 +11,7 @@
 import { z } from 'zod';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
 import { chargeFailed, chargeTask, refundCharge } from '../../shared/wallet.ts';
-import { AUDIO_TYPES, decodeBase64, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, STT_MODEL, transcribe } from '../../shared/speech.ts';
+import { AUDIO_TYPES, decodeBase64, dictate, DICTATE_MODEL, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, STT_MODEL, transcribe } from '../../shared/speech.ts';
 
 const FUNCTION_SLUG = 'voice-transcribe';
 const MAX_PER_MINUTE = 6;
@@ -22,6 +24,7 @@ const Body = z.object({
   mime: z.string().refine((m) => m in AUDIO_TYPES, 'unsupported audio type'),
   seconds: z.number().min(0.3).max(MAX_AUDIO_SECONDS),
   language: z.enum(['en', 'te', 'auto']).default('auto'),
+  purpose: z.enum(['question', 'class']).default('question'),
 });
 
 export default withCors(async function (req: Request): Promise<Response> {
@@ -53,9 +56,27 @@ export default withCors(async function (req: Request): Promise<Response> {
   if (reserved.data === 'slow_down' || reserved.data === 'daily_limit') return json({ error: reserved.data }, 429);
   if (reserved.data !== 'ok') return json({ error: 'usage_failed' }, 500);
 
-  // Pay (Rs 0.50) before the speech model; refunded if nothing usable comes back.
-  const charge = await chargeTask(db, 'voice_input');
+  // Pay before the speech model; refunded if nothing usable comes back.
+  const charge = await chargeTask(db, body.purpose === 'class' ? 'class_dictate' : 'voice_input');
   if (!charge.ok) return chargeFailed(charge);
+
+  if (body.purpose === 'class') {
+    let d: Awaited<ReturnType<typeof dictate>>;
+    try {
+      d = await dictate(audio, body.mime, body.seconds);
+    } catch (e) {
+      console.error(`${FUNCTION_SLUG}: dictate failed ${e instanceof Error ? e.message : ''}`);
+      return json({ error: 'try_again', balancePaise: await refundCharge(charge) }, 503);
+    }
+    const logged = await db.from('model_usage').insert([{
+      function_slug: FUNCTION_SLUG, agent: 'dictate', model: DICTATE_MODEL, input_tokens: 0, output_tokens: 0,
+      cost_inr: Number(d.costInr.toFixed(5)), latency_ms: d.latencyMs, used_fallback: d.degraded !== null,
+      error: d.degraded ? `degraded: ${d.degraded}`.slice(0, 300) : null,
+    }]);
+    if (logged.error) console.error(`${FUNCTION_SLUG}: usage save failed`);
+    if (!d.text) return json({ error: 'no_speech', balancePaise: await refundCharge(charge) }, 422);
+    return json({ transcript: d.text, languageCode: 'en-IN', balancePaise: charge.balancePaise });
+  }
 
   let result: Awaited<ReturnType<typeof transcribe>>;
   try {

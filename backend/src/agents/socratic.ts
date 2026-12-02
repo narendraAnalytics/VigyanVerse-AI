@@ -200,7 +200,7 @@ function keyWords(text: string): Set<string> {
 }
 
 /** The reply without statements that restate the hidden answer; '' when nothing useful is left. */
-export function stripAnswerLeaks(reply: string, hiddenAnswer: string): string {
+export function stripAnswerLeaks(reply: string, hiddenAnswer: string, share = LEAK_SHARE): string {
   const answerWords = keyWords(hiddenAnswer);
   if (answerWords.size < 3) return reply;
   const leaks = (s: string) => {
@@ -208,7 +208,7 @@ export function stripAnswerLeaks(reply: string, hiddenAnswer: string): string {
     const words = keyWords(s);
     let hits = 0;
     for (const w of answerWords) if (words.has(w)) hits++;
-    return hits / answerWords.size >= LEAK_SHARE;
+    return hits / answerWords.size >= share;
   };
   const kept = splitSentences(reply).filter((s) => !leaks(s)).join('').trim();
   return kept.length >= 15 ? kept : '';

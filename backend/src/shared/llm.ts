@@ -60,7 +60,9 @@ export async function chat(
     : baseRoute;
   const candidates = route.fallback ? [route.model, route.fallback] : [route.model];
   const started = Date.now();
-  const total = Math.min(REQUEST_TIMEOUT_MS, overrides.budgetMs ?? REQUEST_TIMEOUT_MS);
+  // Offline routes (scripts on the dev machine, never an Edge Function) get their own timeout for EACH model.
+  const offlineMs = route.offline && route.timeoutMs ? route.timeoutMs : 0;
+  const total = offlineMs ? offlineMs * candidates.length : Math.min(REQUEST_TIMEOUT_MS, overrides.budgetMs ?? REQUEST_TIMEOUT_MS);
   if (total < 1_000) throw new Error('No time left for a model call in this turn');
   let lastError: unknown;
 
@@ -69,7 +71,7 @@ export async function chat(
       // The primary model gets the route's own timeout (if any) so a hung call still leaves
       // time for the fallback model; the fallback gets whatever is left of the total budget.
       const remaining = total - (Date.now() - started);
-      const timeout = i === 0 && route.fallback && route.timeoutMs ? Math.min(route.timeoutMs, remaining) : remaining;
+      const timeout = offlineMs ? offlineMs : i === 0 && route.fallback && route.timeoutMs ? Math.min(route.timeoutMs, remaining) : remaining;
       const response = await sarvamClient(route.api).chat.completions.create({
         model,
         messages,

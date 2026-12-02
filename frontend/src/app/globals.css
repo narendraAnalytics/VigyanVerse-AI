@@ -25,6 +25,7 @@
   --biology: #3d7a45;
   --tutor: #1f5f5b;
   --learning: #9b3a2a;
+  --class: #2e6b4f;
   --story: #8a5a1c;
   /* "Ask about an image" mode: indigo ink on blue graph paper, so it never looks like a tutor chat */
   --image: #3a4a8f;
@@ -54,6 +55,7 @@
   --color-chemistry: var(--chemistry);
   --color-biology: var(--biology);
   --color-tutor: var(--tutor);
+  --color-class: var(--class);
   --color-learning: var(--learning);
   --color-story: var(--story);
   --color-image: var(--image);
@@ -632,5 +634,154 @@ body {
   }
   @media (prefers-reduced-motion: reduce) {
     .received-stamp { animation: none; }
+  }
+}
+
+@layer components {
+  /* ---------------------------------------------------------------------------------------------------------------
+     Bindu's Class (owner 2026-12-01): a real classroom. Chalkboard (Bindu, the teacher) on the left page; the student's
+     notebook on the right: ruled paper with a red margin line, the student's writing in blue ink (Patrick Hand), the
+     teacher's marks in red pen (Kalam). Chalk is warm cream, never pure white.
+     --------------------------------------------------------------------------------------------------------------- */
+  .class-new-tag {
+    margin-left: -0.2rem; padding: 0 0.35rem; border-radius: 0.35rem; transform: rotate(-6deg) translateY(-0.45rem);
+    font-family: var(--font-hand); font-size: 0.68rem; line-height: 1.15rem; font-weight: 700;
+    color: #6b4a12; background: #fbe6a2; box-shadow: 0 0 0 1px #d9b24c inset;
+  }
+  .nav-link:hover .nav-anim-chalk, .nav-link:focus-visible .nav-anim-chalk { animation: nav-chalk 0.7s ease-in-out; }
+  @keyframes nav-chalk {
+    0%, 100% { transform: rotate(0) translateX(0); }
+    25% { transform: rotate(-7deg) translateX(-1px); }
+    60% { transform: rotate(6deg) translateX(1px); }
+  }
+
+  .chalkboard {
+    position: relative; border-radius: 0.6rem; padding: 1.1rem 1.2rem 1.3rem;
+    background:
+      radial-gradient(120% 80% at 20% 10%, rgba(255, 255, 255, 0.06), transparent 60%),
+      radial-gradient(90% 70% at 85% 90%, rgba(255, 255, 255, 0.05), transparent 60%),
+      linear-gradient(160deg, #2f5d46, #24493a 55%, #1f4033);
+    border: 0.55rem solid #8a5a33; outline: 2px solid #6b4424; outline-offset: -0.1rem;
+    box-shadow: inset 0 0 2.2rem rgba(0, 0, 0, 0.35), 0 0.5rem 1.2rem rgba(60, 35, 15, 0.25);
+  }
+  .chalkboard::after { /* the chalk ledge */
+    content: ''; position: absolute; left: 8%; right: 8%; bottom: -1.05rem; height: 0.45rem; border-radius: 0.2rem;
+    background: linear-gradient(#a06a3d, #7a4d29); box-shadow: 0 0.15rem 0.3rem rgba(0, 0, 0, 0.25);
+  }
+  .chalk { font-family: var(--font-hand); color: #f3ead0; text-shadow: 0 0 1px rgba(243, 234, 208, 0.55), 0 0 6px rgba(243, 234, 208, 0.12); }
+  .chalk-yellow { color: #f2d77e; }
+  .chalk-write { display: inline-block; clip-path: inset(0 100% 0 0); animation: chalk-write 1.1s ease-out forwards; }
+  @keyframes chalk-write { to { clip-path: inset(0 0 0 0); } }
+
+  .class-notebook {
+    position: relative; border-radius: 0.35rem; padding: 0.35rem 0.9rem 0.9rem 3.4rem; min-height: 15rem;
+    background-color: #fffdf6;
+    background-image:
+      linear-gradient(to right, transparent 2.85rem, rgba(200, 60, 50, 0.75) 2.85rem, rgba(200, 60, 50, 0.75) 2.95rem, transparent 2.95rem),
+      repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), rgba(110, 140, 190, 0.35) calc(2rem - 1px), rgba(110, 140, 190, 0.35) 2rem);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 0.35rem 0.9rem rgba(60, 40, 20, 0.12);
+  }
+  .ink-student { font-family: var(--font-board); color: #1f3c88; font-size: 1.22rem; line-height: 2rem; }
+  .class-notebook textarea.ink-student {
+    width: 100%; resize: none; background: transparent; border: 0; outline: none; padding: 0; min-height: 10rem;
+  }
+  .class-notebook textarea.ink-student::placeholder { color: rgba(31, 60, 136, 0.38); }
+  .pen-red { font-family: var(--font-hand); color: #b8322a; }
+  .class-mark {
+    position: absolute; left: -2.95rem; width: 1.9rem; text-align: center; font-family: var(--font-hand); font-weight: 700;
+    font-size: 1.35rem; line-height: 2rem; color: #b8322a; animation: mark-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  @keyframes mark-pop { from { opacity: 0; transform: scale(0.3) rotate(-25deg); } to { opacity: 1; transform: scale(1) rotate(-6deg); } }
+  .class-note { animation: note-in 0.4s ease-out both; }
+  @keyframes note-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  .gold-star {
+    display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 9999px;
+    background: radial-gradient(circle at 35% 30%, #ffe9a0, #e9b93c 60%, #c48f1c); color: #7a5208;
+    box-shadow: 0 0 0 3px #fff6d8, 0 0.25rem 0.5rem rgba(120, 80, 10, 0.35); transform: rotate(-10deg);
+    animation: star-stamp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  @keyframes star-stamp { from { opacity: 0; transform: scale(2.2) rotate(-40deg); } to { opacity: 1; transform: scale(1) rotate(-10deg); } }
+  .class-dots { letter-spacing: 0.12rem; color: #b8322a; font-size: 0.95rem; }
+
+  /* Chapter lessons (owner 2026-12-02). Progress circle: the arc draws itself and fills when a part gets 4 dots. */
+  .progress-ring { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; }
+  .progress-ring svg { position: absolute; inset: 0; }
+  .progress-ring-arc { transition: stroke-dashoffset 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
+  .progress-ring-count { position: relative; line-height: 1; }
+  .ring-pop { animation: ring-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes ring-pop { 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
+  .progress-ring-star {
+    position: absolute; right: -10%; top: -10%; width: 40%; height: 40%; color: #e9b93c;
+    filter: drop-shadow(0 1px 1px rgba(120, 80, 10, 0.45)); animation: star-stamp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  /* The chapter list: the contents page of a textbook, ruled, a big chapter number in the subject's ink. */
+  .contents-page { border-top: 2px solid var(--ink); }
+  .contents-row {
+    display: flex; width: 100%; align-items: center; gap: 0.9rem; padding: 0.65rem 0.35rem 0.65rem 0; text-align: left;
+    border-bottom: 1px dashed rgba(31, 60, 136, 0.22); transition: background-color 0.2s;
+  }
+  .contents-row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .contents-row:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .contents-no { width: 2.6rem; flex-shrink: 0; text-align: right; font-family: var(--font-display); font-size: 2.2rem; line-height: 1; color: var(--ink); }
+
+  /* A chapter's lesson path: a dotted trail down the notebook margin, one stop per part (sub-parts step in). */
+  .lesson-path { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  .lesson-path::before {
+    content: ''; position: absolute; top: 1.3rem; bottom: 1.3rem; left: calc(1.5rem - 1px);
+    border-left: 2px dotted color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+  .path-stop { position: relative; padding-left: calc(var(--depth, 0) * 1.15rem); }
+  .path-marker {
+    position: absolute; left: -2.65rem; top: 0.25rem; z-index: 1; display: grid; place-items: center;
+    width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: #fffdf6; border: 2px solid var(--ink); color: var(--ink);
+  }
+  .path-done .path-marker {
+    border-color: #c48f1c; color: #7a5208; background: radial-gradient(circle at 35% 30%, #ffe9a0, #e9b93c 60%, #c48f1c);
+  }
+  .path-here .path-marker { animation: path-pulse 2.4s ease-in-out infinite; }
+  .path-here .path-marker::after { content: ''; width: 0.55rem; height: 0.55rem; border-radius: 9999px; background: var(--ink); }
+  @keyframes path-pulse {
+    0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 20%, transparent); }
+    50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--ink) 6%, transparent); }
+  }
+  .path-locked .path-marker { border-style: dashed; border-color: rgba(90, 80, 70, 0.45); color: rgba(90, 80, 70, 0.7); }
+  .path-label {
+    display: flex; width: 100%; align-items: baseline; gap: 0.55rem; text-align: left;
+    font-family: var(--font-board); font-size: 1.12rem; line-height: 2rem; color: #1f3c88;
+  }
+  .path-label:hover .path-title, .path-label:focus-visible .path-title { text-decoration: underline dotted; text-underline-offset: 4px; }
+  .path-label:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 0.2rem; }
+  .path-no { min-width: 2.9rem; font-family: var(--font-hand); font-size: 0.95rem; color: var(--ink); }
+  .path-title { flex: 1; min-width: 0; }
+  .path-here .path-title { font-weight: 700; }
+  .path-locked .path-label { color: rgba(70, 70, 80, 0.55); cursor: not-allowed; }
+  .path-locked .path-no { color: rgba(70, 70, 80, 0.5); }
+  .path-tag {
+    display: block; margin: -0.35rem 0 0.15rem 3.45rem; line-height: 1.4rem;
+    font-family: var(--font-hand); font-size: 0.9rem; color: var(--pencil); transform: rotate(-1.5deg); transform-origin: left;
+  }
+  /* A new section turns in like a book page (owner 2026-12-02), forward from the spine or back from the edge. */
+  .page-turn-fwd { transform-origin: left center; animation: page-turn-fwd 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .page-turn-back { transform-origin: right center; animation: page-turn-back 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  @keyframes page-turn-fwd {
+    from { transform: perspective(1600px) rotateY(-70deg); opacity: 0.15; filter: brightness(0.92); }
+    to { transform: none; opacity: 1; filter: none; }
+  }
+  @keyframes page-turn-back {
+    from { transform: perspective(1600px) rotateY(70deg); opacity: 0.15; filter: brightness(0.92); }
+    to { transform: none; opacity: 1; filter: none; }
+  }
+  /* The big Speak button while the student is speaking (a calm red glow, like a recording light). */
+  .mic-live { background: #b8322a !important; box-shadow: 0 0 0 0 rgba(184, 50, 42, 0.5); animation: mic-live 1.4s ease-out infinite; }
+  @keyframes mic-live { to { box-shadow: 0 0 0 12px rgba(184, 50, 42, 0); } }
+  .board-stop { width: 0.55rem; height: 0.55rem; border-radius: 9999px; border: 1.5px solid rgba(243, 234, 208, 0.55); }
+  .board-stop-done { background: #f2d77e; border-color: #f2d77e; }
+  .board-stop-here { background: #f3ead0; border-color: #f3ead0; box-shadow: 0 0 0 3px rgba(243, 234, 208, 0.18); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chalk-write { clip-path: none; animation: none; }
+    .class-mark, .class-note, .gold-star, .nav-anim-chalk, .ring-pop, .progress-ring-star, .path-here .path-marker, .mic-live, .page-turn-fwd, .page-turn-back { animation: none !important; }
+    .progress-ring-arc { transition: none; }
   }
 }

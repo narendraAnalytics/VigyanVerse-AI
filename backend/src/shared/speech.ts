@@ -130,14 +130,14 @@ export async function transcribe(
 
 export async function speak(
   text: string, language: 'en' | 'te',
-  opts: { fetchFn?: FetchFn; timeoutMs?: number } = {},
+  opts: { fetchFn?: FetchFn; timeoutMs?: number; speaker?: string } = {},
 ): Promise<Speech> {
   const t0 = Date.now();
   const res = await post(opts.fetchFn ?? fetch, `${BASE}/text-to-speech`, () => ({
     method: 'POST',
     headers: { 'api-subscription-key': requireEnv('SARVAM_API_KEY'), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      text, language_code: TTS_LANGUAGE_CODE[language], speaker: speakerFor(language), model: TTS_MODEL,
+      text, language_code: TTS_LANGUAGE_CODE[language], speaker: opts.speaker && SPEAKER_ID.test(opts.speaker) ? opts.speaker : speakerFor(language), model: TTS_MODEL,
       pace: 1.0, output_audio_codec: 'mp3', speech_sample_rate: 22050,
     }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000),
@@ -147,4 +147,61 @@ export async function speak(
   const audioBase64 = body.audios?.[0];
   if (!audioBase64) throw new Error('sarvam speech: no audio returned');
   return { audioBase64, mime: 'audio/mpeg', chars: text.length, latencyMs: Date.now() - t0, costInr: ttsCostInr(text.length) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sarvam Dictate (Bindu's Class, 2026-12-01): speech -> FINISHED text (Saaras v4 + a dictation-tuned Sarvam 105B:
+// fillers, repeats and false starts removed). POST /v2/dictate, multipart: file, language_code, style (JSON),
+// vocabulary (JSON list of {word}). Clip <= 30 s. Live test 2026-12-01 on the owner's key: works ("um, so Ohm's law
+// says the current is, the current is ..." -> "So Ohm's law says the current is ..."). Rs 0.50 per minute; failed or
+// degraded calls are not billed by Sarvam. Audio is never stored.
+export const DICTATE_MODEL = 'dictate-v1';
+export const DICTATE_INR_PER_MINUTE = 0.5;
+export const MAX_DICTATE_CHARS = 1000;
+export const dictateCostInr = (seconds: number) => (Math.max(0, seconds) / 60) * DICTATE_INR_PER_MINUTE;
+
+/** English Class 10 Science words Dictate should spell right (vocabulary hints, <= 1000 allowed; we send few). */
+export const SCIENCE_VOCAB_EN: readonly string[] = [
+  "Ohm's law", 'potential difference', 'resistance', 'resistivity', 'ammeter', 'voltmeter', 'refraction', 'reflection',
+  'refractive index', 'concave', 'convex', 'focal length', 'dispersion', 'spectrum', 'magnetic field', 'solenoid',
+  'combination reaction', 'decomposition', 'displacement', 'double displacement', 'precipitate', 'oxidation', 'reduction',
+  'exothermic', 'endothermic', 'corrosion', 'rancidity', 'calcium oxide', 'calcium hydroxide', 'slaked lime', 'quick lime',
+  'pH', 'indicator', 'phenolphthalein', 'litmus', 'neutralisation', 'baking soda', 'bleaching powder', 'plaster of Paris',
+  'covalent bond', 'hydrocarbon', 'alkane', 'alkene', 'ethanol', 'ethanoic acid', 'esterification', 'saponification',
+  'photosynthesis', 'chlorophyll', 'stomata', 'respiration', 'aerobic', 'anaerobic', 'pyruvate', 'xylem', 'phloem',
+  'transpiration', 'nephron', 'haemoglobin', 'neuron', 'synapse', 'reflex arc', 'hormone', 'auxin', 'gibberellin',
+  'pollination', 'fertilisation', 'zygote', 'DNA', 'chromosome', 'heredity', 'dominant', 'recessive', 'ecosystem',
+  'food chain', 'trophic level', 'decomposers', 'ozone', 'biodegradable',
+];
+
+export interface Dictation { text: string; transcript: string; degraded: string | null; latencyMs: number; costInr: number }
+
+export async function dictate(
+  audio: Uint8Array, mime: string, seconds: number,
+  opts: { fetchFn?: FetchFn; timeoutMs?: number; vocabulary?: readonly string[] } = {},
+): Promise<Dictation> {
+  const ext = AUDIO_TYPES[mime] ?? 'wav';
+  const vocab = [...new Set((opts.vocabulary ?? SCIENCE_VOCAB_EN).map((w) => w.trim()).filter((w) => w && w.length <= 64))].slice(0, 200);
+  const form = () => {
+    const f = new FormData();
+    f.append('file', new Blob([audio.slice().buffer as ArrayBuffer], { type: mime }), `speech.${ext}`);
+    f.append('language_code', 'en-IN');
+    f.append('style', JSON.stringify({ preset: 'clean' }));
+    if (vocab.length) f.append('vocabulary', JSON.stringify(vocab.map((word) => ({ word }))));
+    return f;
+  };
+  const t0 = Date.now();
+  const res = await post(opts.fetchFn ?? fetch, `${BASE}/v2/dictate`, () => ({
+    method: 'POST', headers: { 'api-subscription-key': requireEnv('SARVAM_API_KEY') }, body: form(),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
+  }));
+  if (!res.ok) throw await sarvamError(res);
+  const body = (await res.json()) as { text?: string; transcript?: string; degraded?: string | null };
+  const transcript = (body.transcript ?? '').trim();
+  // degraded: the editing step failed and `text` is the raw transcript (Sarvam does not bill it).
+  const text = ((body.text ?? '').trim() || transcript).slice(0, MAX_DICTATE_CHARS);
+  return {
+    text, transcript: transcript.slice(0, MAX_DICTATE_CHARS), degraded: body.degraded ?? null,
+    latencyMs: Date.now() - t0, costInr: body.degraded ? 0 : dictateCostInr(seconds),
+  };
 }

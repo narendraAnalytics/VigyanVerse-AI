@@ -154,6 +154,29 @@ export interface DocAnswer {
   saved: boolean;
 }
 
+// Bindu's Class (class-check Edge Function)
+export type ClassStatus = 'explained' | 'wrong' | 'missing';
+export interface ClassMark {
+  id: string; status: ClassStatus; studentQuote: string | null; hint: string | null; nudge: string | null;
+  reveal: string | null; page: string; fails: number;
+}
+export interface ClassCheckReply {
+  marks: ClassMark[]; dots: number; bestDots: number; nice: string; improve: string; teacher: string; spoken: string;
+  audio: { audioBase64: string; mime: string } | null; starred: boolean; fairCopy: string | null; saved: boolean;
+}
+
+export interface StepReply {
+  result: 'right' | 'partly' | 'not_yet'; praise: string; hint: string | null; reveal: string | null; done: boolean;
+  next: { pointId: string; clue: string } | null; complete: boolean; roughText: string; dots: number; bestDots: number;
+  starred: boolean; fairCopy: string | null; spoken: string; audio: { audioBase64: string; mime: string } | null;
+}
+
+export interface AnswerReply {
+  result: 'right' | 'partly' | 'not_yet'; praise: string; hint: string | null; reveal: string | null; done: boolean;
+  tryNo: number; next: { id: string; position: number; question: string } | null; spoken: string;
+  audio: { audioBase64: string; mime: string } | null;
+}
+
 /** An error with a plain-language message the student can act on. */
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) {
@@ -182,6 +205,14 @@ const MESSAGES: Record<string, string> = {
   NETWORK_ERROR: 'You seem to be offline. Check your connection.',
   no_credits: 'You have no credits left. Top up to keep learning.',
   wallet_failed: 'Could not check your credits. Try again in a moment.',
+  students_only: 'The Online Class is for student accounts. Fill in your bookplate first.',
+  topic_not_ready: 'This topic is not ready yet. Choose another one.',
+  usage_failed: 'Could not start this right now. Try again in a moment.',
+  topic_failed: 'Could not open this topic. Try again in a moment.',
+  entry_failed: 'Could not open your notebook page. Try again in a moment.',
+  student_failed: 'Could not check your account. Try again in a moment.',
+  not_finished: 'Answer your teacher’s questions on this part first.',
+  explain_first: 'Tell your teacher what you understood first.',
 };
 
 export function friendly(code: string, fallback = 'Something went wrong. Try again.'): string {
@@ -200,7 +231,9 @@ function toApiError(error: unknown): ApiError {
       : `This costs ${rupees(e.pricePaise)} and you have no credits left. Top up to keep learning.`;
     return new ApiError(code, msg, 402);
   }
-  return new ApiError(code, friendly(code, e?.message && e.message.length < 140 ? e.message : undefined), e?.statusCode ?? 0);
+  // Never show the library's raw "Edge Function returned a non-2xx status code" to a student.
+  const usable = e?.message && e.message.length < 140 && !/non-2xx|edge function/i.test(e.message) ? e.message : undefined;
+  return new ApiError(code, friendly(code, usable), e?.statusCode ?? 0);
 }
 
 /** Supabase puts a non-2xx function reply in error.context (a Response): read our { error, message, ... } body. */
@@ -223,6 +256,27 @@ async function call<T>(slug: string, body: unknown): Promise<T> {
   return data as T;
 }
 
+/**
+ * Online Class calls (owner 2026-12-02: the student must not see "The AI service is busy"). A 'try_again' reply means the
+ * server already REFUNDED the step, so it is asked once more by itself (charged at most once). Only when the second try
+ * fails too does the student see a gentle line saying nothing was charged.
+ */
+const CLASS_RETRY_MESSAGE = 'Sorry, that did not reach your teacher properly. Please try once more: nothing was charged.';
+async function classCall<T>(body: unknown): Promise<T> {
+  try {
+    return await call<T>('class-check', body);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'try_again') throw e;
+  }
+  await new Promise((r) => setTimeout(r, 800));
+  try {
+    return await call<T>('class-check', body);
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'try_again') throw new ApiError('try_again', CLASS_RETRY_MESSAGE, e.status);
+    throw e;
+  }
+}
+
 export const api = {
   tutorChat: (body: { message: string; conversationId?: string; mode?: 'tutor' | 'socratic'; subject?: Subject; newTopic?: boolean; title?: string; documentId?: string }) =>
     call<TutorReply>('tutor-chat', body),
@@ -235,8 +289,30 @@ export const api = {
     call<{ documentId: string; status: 'ready'; text: string; confidence: number; needsReview: boolean; uncertain: string[] }>('document-process', { documentId }),
   documentAsk: (body: { documentId: string; question: string; language: Lang; wantsDetail?: boolean; title?: string }) =>
     call<DocAnswer>('document-ask', body),
-  voiceTranscribe: (body: { audioBase64: string; mime: string; seconds: number; language: Lang | 'auto' }) =>
+  voiceTranscribe: (body: { audioBase64: string; mime: string; seconds: number; language: Lang | 'auto'; purpose?: 'question' | 'class' }) =>
     call<{ transcript: string; languageCode: string | null }>('voice-transcribe', body),
+  classCheck: (body: { topicId: string; explanation: string; confidence?: number; voice: boolean; spoken?: boolean }) =>
+    classCall<ClassCheckReply>(body),
+  /** "Go deeper": Bindu speaks a question (free) / checks an answer (Rs 0.50 with voice, Rs 0.30 muted). */
+  classAsk: (questionId: string) => classCall<{ audio: { audioBase64: string; mime: string } | null }>({ action: 'ask', questionId }),
+  classAnswer: (body: { questionId: string; answer: string; voice: boolean; lastPosition?: number }) =>
+    classCall<AnswerReply>({ action: 'answer', ...body }),
+  /** Chapter lessons: a doubt about the part Bindu just taught (Rs 0.50; she answers from this part only, in her voice). */
+  classDoubt: (body: { topicId: string; question: string; voice: boolean }) =>
+    classCall<{ answer: string; inScope: boolean; spoken: string; audio: { audioBase64: string; mime: string } | null }>({ action: 'doubt', ...body }),
+  /** Exam corner: the teacher marks a 3- or 5-mark answer point by point (Rs 2, Rs 1.50 muted). */
+  classExam: (body: { examId: string; answer: string; voice: boolean }) =>
+    classCall<import('./class-store').ExamResult & { balancePaise: number }>({ action: 'exam', ...body }),
+  /** Chapter lessons: mark a part learned (free; the server checks the answers itself). */
+  classLearned: (topicId: string) => classCall<{ learned: boolean; how: 'first' | 'reteach' }>({ action: 'learned', topicId }),
+  /** Step-by-step guiding: Bindu speaks the first clue (free) / checks one idea and adds it to the notebook. */
+  classClue: (topicId: string, pointId: string) =>
+    classCall<{ audio: { audioBase64: string; mime: string } | null }>({ action: 'clue', topicId, pointId }),
+  classStep: (body: { topicId: string; pointId: string; answer: string; draft: string; tryNo: number; voice: boolean }) =>
+    classCall<StepReply>({ action: 'step', ...body }),
+  /** Bindu's spoken greeting with the bookplate name (free; the server reads the name itself). */
+  classGreet: (firstVisit: boolean) =>
+    classCall<{ audioBase64: string; mime: string; part: 'morning' | 'afternoon' | 'evening'; text: string }>({ action: 'greet', firstVisit }),
   voiceSpeak: (body: { text: string; language: Lang; purpose?: 'listen' | 'bindu'; lesson?: { messageId: number; title: string; greeting: string } }) =>
     call<{ audioBase64: string; mime: string; chars: number; spokenText: string; saved?: boolean }>('voice-speak', body),
 };

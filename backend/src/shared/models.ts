@@ -14,7 +14,11 @@ export type ModelTask =
   | 'advice'
   | 'docqa'
   | 'vision'
-  | 'voice_dialogue';
+  | 'voice_dialogue'
+  | 'class_check'
+  | 'class_keypoints'
+  | 'class_lessons'
+  | 'class_review';
 
 export interface ModelRoute {
   model: string;
@@ -33,6 +37,8 @@ export interface ModelRoute {
   reasoningEffort?: 'none' | 'low' | 'medium' | 'high';
   /** Tried once if the primary model errors or times out. */
   fallback?: string;
+  /** Offline scripts only (never an Edge Function): timeoutMs applies to each model and is not capped at 22 s. */
+  offline?: boolean;
   /**
    * Timeout for the PRIMARY model when a fallback exists, so a hung call still leaves time
    * for the fallback inside the 30 s Edge Function limit (tutor eval 2026-11-13: 2/36
@@ -69,6 +75,18 @@ export const MODEL_ROUTES: Record<ModelTask, ModelRoute> = {
   // Program-aided (agents/math.ts): the model writes givens + a mathjs expression, code computes.
   // JSON mode; reasoning set by the 3f eval; 9 s then Sarvam so the fallback fits in 30 s.
   math: { model: 'deepseekv4.1-flash-1017', api: 'v2', maxTokens: 1000, temperature: 0, json: true, reasoningEffort: 'none', fallback: 'sarvam-105b', timeoutMs: 9_000 },
+  // Bindu's Class (agents/class-check.ts): marks each NCERT key point of a student's explanation; code checks the
+  // quotes and sets the dots. Same lessons as tutor/socratic: JSON, reasoning off, 9 s then GLM.
+  class_check: { model: 'sarvam-105b', api: 'v2', maxTokens: 900, temperature: 0, json: true, reasoningEffort: 'none', fallback: 'glm5.3-flash', timeoutMs: 9_000 },
+  // Offline only (scripts/make-class-keypoints.ts): 2-5 key points + textbook quotes per NCERT section.
+  class_keypoints: { model: 'sarvam-105b', api: 'v2', maxTokens: 1400, temperature: 0, json: true, reasoningEffort: 'none', timeoutMs: 40_000 },
+  // Offline only (scripts/make-class-lessons.ts, owner 2026-12-02): Bindu's lessons (teach, re-teach, chalk notes) and
+  // chapter intro / recap, checked by code and by a second model family (class_review) before the owner reads them.
+  // Model contest 2026-12-02, Chapter 1 (10 parts, same prompts, GLM 5.3 reviewer): GLM 5.3 Flash 9 first try + 1 after a
+  // rewrite, 0 rejected, Rs 6; DeepSeek V4.1 Flash 7 + 2, 1 rejected, Rs 10.6; Sarvam 105B 3 + 4, 3 rejected, Rs 15.4.
+  // Bias check: Sarvam 105B (another family) re-reviewed GLM's 10 lessons: 10 pass. GLM Flash rejects reasoning 'none'.
+  class_lessons: { model: 'glm5.3-flash', api: 'v2', maxTokens: 3500, temperature: 0.4, json: true, reasoningEffort: 'low', timeoutMs: 120_000, offline: true },
+  class_review: { model: 'glm5.3', api: 'v2', maxTokens: 6000, temperature: 0, json: true, fallback: 'glm5.3-flash', timeoutMs: 150_000, offline: true },
   mistake: { model: 'glm5.3-flash', api: 'v2', maxTokens: 400, temperature: 0, json: true },
   // Phase 5d (agents/advice.ts): GLM only WORDS the next-activity result in 1-2 sentences; code picks the
   // chapter and checks the words, and a fixed template is the fallback. No model fallback.

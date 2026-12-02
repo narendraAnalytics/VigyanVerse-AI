@@ -12,7 +12,7 @@ export interface Recording {
   cancel: () => void;
 }
 
-export async function startRecording(language: Lang | 'auto', onAutoStop: () => void): Promise<Recording> {
+export async function startRecording(language: Lang | 'auto', onAutoStop: () => void, purpose: 'question' | 'class' = 'question'): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
   const recorder = new MediaRecorder(stream, { mimeType: type || undefined, audioBitsPerSecond: 32_000 });
@@ -38,7 +38,7 @@ export async function startRecording(language: Lang | 'auto', onAutoStop: () => 
       if (seconds < 0.6 || blob.size < 200) return null;
       const mime = (blob.type || 'audio/webm').split(';')[0];
       const audioBase64 = await blobToBase64(blob);
-      return api.voiceTranscribe({ audioBase64, mime, seconds: Math.max(0.3, Number(seconds.toFixed(1))), language });
+      return api.voiceTranscribe({ audioBase64, mime, seconds: Math.max(0.3, Number(seconds.toFixed(1))), language, purpose });
     },
     cancel() {
       window.clearTimeout(timer);
