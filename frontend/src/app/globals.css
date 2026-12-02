@@ -785,3 +785,47 @@ body {
     .progress-ring-arc { transition: none; }
   }
 }
+
+/* Monthly credits receipt (owner 2026-12-02: "like a realistic school fees receipt"): cream fee-receipt paper with a
+   torn perforated top edge, a double inner rule, a faint logo watermark and a red rubber-stamp seal. */
+@layer components {
+  .fee-receipt {
+    position: relative;
+    overflow: hidden;
+    padding: 1.1rem 1rem 0.9rem;
+    background: linear-gradient(180deg, #fffaf0 0%, #fbf1dc 100%);
+    border: 1px solid rgba(122, 90, 43, 0.55);
+    box-shadow: inset 0 0 0 4px #fffaf0, inset 0 0 0 5px rgba(122, 90, 43, 0.35), 0 10px 22px -14px rgba(59, 42, 18, 0.55);
+    font-family: Georgia, 'Times New Roman', serif;
+    /* the perforated tear-off edge along the top */
+    -webkit-mask: radial-gradient(circle 4px at 7px 0, transparent 98%, #000) top left / 14px 100% repeat-x;
+    mask: radial-gradient(circle 4px at 7px 0, transparent 98%, #000) top left / 14px 100% repeat-x;
+  }
+  .fee-receipt > :not(.fee-receipt-watermark) { position: relative; }
+  .fee-receipt-watermark {
+    position: absolute;
+    left: 50%;
+    top: 55%;
+    width: 58%;
+    max-width: 230px;
+    transform: translate(-50%, -50%);
+    opacity: 0.06;
+    pointer-events: none;
+  }
+  .fee-receipt-seal {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 5.2rem;
+    height: 5.2rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    border: 3px double rgba(139, 43, 34, 0.8);
+    color: rgba(139, 43, 34, 0.85);
+    font: 700 8.5px/1.35 Arial, sans-serif;
+    letter-spacing: 0.12em;
+    text-align: center;
+    transform: rotate(-12deg);
+  }
+}

@@ -6,6 +6,7 @@
 // credit_topup()), never by this file. The app shows the balance, the packs and the prices, and opens Checkout.
 import { createStore } from './store';
 import { supabase, publicClient } from './supabase';
+import { monthKey, monthRange, monthsBetween, type ReceiptRow } from './receipt';
 
 export interface Pack { code: string; price_paise: number; credit_paise: number; label: string; highlight: boolean }
 export interface TaskPrice { task: string; price_paise: number; label: string }
@@ -50,7 +51,7 @@ export function toneOf(paise: number): Tone {
 }
 
 export const TASK_LABEL: Record<string, string> = {
-  tutor_turn: 'Tutor question', photo_read: 'Photo read', photo_question: 'Photo question',
+  tutor_turn: 'Tutor question', photo_read: 'Photo read', photo_question: 'Photo question', bindu_explain: 'Bindu explains',
   voice_input: 'Voice question', voice_read: 'Answer read aloud', quiz_batch: 'Quiz (5 questions)',
   class_check: 'Online Class check', class_check_voice: 'Online Class check (voice)', class_dictate: 'Online Class: speaking',
   class_understood_voice: 'Online Class: what I understood', class_doubt: 'Online Class: a doubt',
@@ -98,6 +99,56 @@ export async function loadActivity(): Promise<void> {
     .select('id, kind, delta_paise, balance_after_paise, task, created_at')
     .order('created_at', { ascending: false }).limit(20);
   if (!error) wallet.set({ activity: (data as LedgerRow[]) ?? [], activityLoaded: true });
+}
+
+// ---------------------------------------------------------------------------
+// Monthly receipt (owner 2026-12-02): the tab next to Recent activity. Rows are the student's own (RLS).
+// ---------------------------------------------------------------------------
+export const receiptView = createStore({
+  tab: 'activity' as 'activity' | 'receipt',
+  months: [] as string[],
+  month: null as string | null,
+  loading: false,
+  error: null as string | null,
+  rows: [] as ReceiptRow[],
+  openingPaise: 0,
+});
+
+const LEDGER_COLS = 'id, kind, delta_paise, balance_after_paise, task, created_at';
+
+/** Months from the first ledger row up to now (newest first); opens the newest. */
+export async function loadReceiptMonths(): Promise<void> {
+  const { data, error } = await supabase().from('wallet_ledger').select('created_at').order('created_at', { ascending: true }).limit(1);
+  if (error) { receiptView.set({ error: 'Could not load your receipt. Check your connection and try again.' }); return; }
+  const now = monthKey(new Date().toISOString());
+  const first = (data as { created_at: string }[] | null)?.[0]?.created_at;
+  const months = monthsBetween(first ? monthKey(first) : now, now);
+  receiptView.set({ months, error: null });
+  await loadReceiptMonth(receiptView.get().month ?? months[0]);
+}
+
+/** One month's rows (oldest first, read in pages of 1,000) and the balance just before it. */
+export async function loadReceiptMonth(key: string): Promise<void> {
+  receiptView.set({ month: key, loading: true, error: null });
+  const { from, to } = monthRange(key);
+  const db = supabase();
+  const rows: ReceiptRow[] = [];
+  for (let page = 0; page < 20; page++) {
+    const { data, error } = await db.from('wallet_ledger').select(LEDGER_COLS)
+      .gte('created_at', from).lt('created_at', to)
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
+      .range(page * 1000, page * 1000 + 999);
+    if (error) { receiptView.set({ loading: false, error: 'Could not load your receipt. Check your connection and try again.' }); return; }
+    rows.push(...((data as ReceiptRow[] | null) ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const before = await db.from('wallet_ledger').select('balance_after_paise').lt('created_at', from)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1);
+  if (before.error) { receiptView.set({ loading: false, error: 'Could not load your receipt. Check your connection and try again.' }); return; }
+  const openingPaise = (before.data as { balance_after_paise: number }[] | null)?.[0]?.balance_after_paise ?? 0;
+  // A month change while this was loading wins.
+  if (receiptView.get().month !== key) return;
+  receiptView.set({ rows, openingPaise, loading: false });
 }
 
 /** Signed in: balance + catalogue. Signed out: forget the balance. */

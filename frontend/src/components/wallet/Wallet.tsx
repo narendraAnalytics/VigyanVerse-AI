@@ -13,11 +13,12 @@ import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { usePreview } from '@/components/book/page-context';
 import {
-  acceptTopUp, buyPack, closeAddMoney, dismissTopUp, loadActivity, loadCatalogue, openAddMoney, priceOf, rupees, syncWallet, TASK_LABEL, toneOf, wallet,
+  acceptTopUp, buyPack, closeAddMoney, dismissTopUp, loadActivity, loadCatalogue, openAddMoney, priceOf, receiptView, rupees, syncWallet, TASK_LABEL, toneOf, wallet,
   type Pack, type Tone,
 } from '@/lib/wallet-store';
 import { StudentGate } from '@/components/sections/Gate';
 import { Bindu } from '@/components/mascot/Bindu';
+import { ReceiptTab } from './Receipt';
 
 const TONE: Record<Tone, { pill: string; dot: string; text: string; word: string }> = {
   good:  { pill: 'border-emerald/45 bg-emerald/10 text-emerald-deep', dot: 'bg-emerald', text: 'text-emerald', word: 'Plenty' },
@@ -346,6 +347,7 @@ function when(iso: string): string {
 export function WalletLeft() {
   const preview = usePreview();
   const w = useStore(wallet);
+  const rv = useStore(receiptView);
   const { user } = useAuth();
   useEffect(() => { if (!preview && user) void loadActivity(); }, [preview, user]);
 
@@ -370,8 +372,15 @@ export function WalletLeft() {
         </div>
       )}
 
-      <h2 className="mt-8 font-display text-2xl">Recent activity</h2>
-      {!w.activityLoaded ? (
+      <div role="tablist" aria-label="Credits history" className="mt-8 flex items-end gap-5 border-b border-ink/15">
+        {([['activity', 'Recent activity'], ['receipt', 'Monthly receipt']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={rv.tab === id} onClick={() => receiptView.set({ tab: id })}
+            className={clsx('-mb-px border-b-2 pb-1.5 font-display transition-colors', rv.tab === id ? 'border-gold text-2xl text-ink' : 'border-transparent text-lg text-ink-faint hover:text-ink')}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {rv.tab === 'receipt' ? <ReceiptTab /> : !w.activityLoaded ? (
         <p className="mt-2 text-ink-faint">Loading…</p>
       ) : w.activity.length === 0 ? (
         <p className="font-hand mt-2 text-lg text-ink-soft">Nothing yet. Your top-ups and what you spend will show here.</p>

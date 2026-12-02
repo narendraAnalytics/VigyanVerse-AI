@@ -1,0 +1,120 @@
+// Monthly credits receipt (owner 2026-12-02: "like a realistic school fees receipt"). Pure: no React, no Supabase.
+// Every amount comes from wallet_ledger rows; the closing balance is the ledger's own balance_after_paise, never a sum.
+// Checked by scripts/check-receipt.ts.
+
+export interface ReceiptRow { id: number; kind: string; delta_paise: number; balance_after_paise: number; task: string | null; created_at: string }
+export interface ReceiptLine { label: string; qty: number | null; paise: number; sign: '+' | '-' | '' }
+export interface Receipt { lines: ReceiptLine[]; closingPaise: number; empty: boolean }
+
+/** Spending groups in receipt order; a task not listed here goes to "Other". */
+const GROUPS: { label: string; match: (task: string) => boolean }[] = [
+  { label: 'Online Class', match: (t) => t.startsWith('class_') },
+  { label: 'AI Tutor questions', match: (t) => t === 'tutor_turn' || t === 'photo_question' },
+  { label: 'Photos read', match: (t) => t === 'photo_read' },
+  { label: 'Voice', match: (t) => t === 'voice_input' || t === 'voice_read' },
+  { label: 'Quizzes (per 5 questions)', match: (t) => t === 'quiz_batch' },
+  { label: 'Bindu explains', match: (t) => t === 'bindu_explain' },
+];
+const OTHER = 'Other';
+const REFUNDS = 'Refunds (AI could not answer)';
+
+/** "23 Nov, 2:01 pm": the time tells two top-ups on the same day apart. */
+const shortDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+};
+
+/** `rows` = one month of ledger rows, oldest first; `openingPaise` = the balance just before the month. */
+export function buildReceipt(rows: ReceiptRow[], openingPaise: number): Receipt {
+  const lines: ReceiptLine[] = [{ label: 'Opening balance', qty: null, paise: openingPaise, sign: '' }];
+  for (const r of rows) {
+    if (r.kind === 'topup') lines.push({ label: `Top-up, ${shortDate(r.created_at)} (Razorpay)`, qty: 1, paise: r.delta_paise, sign: '+' });
+  }
+  const spent = new Map<string, { qty: number; paise: number }>();
+  let refunds = { qty: 0, paise: 0 };
+  for (const r of rows) {
+    if (r.kind === 'topup') continue;
+    if (r.kind === 'refund') { refunds = { qty: refunds.qty + 1, paise: refunds.paise + r.delta_paise }; continue; }
+    const label = GROUPS.find((g) => g.match(r.task ?? ''))?.label ?? OTHER;
+    const cur = spent.get(label) ?? { qty: 0, paise: 0 };
+    spent.set(label, { qty: cur.qty + 1, paise: cur.paise - r.delta_paise });
+  }
+  for (const label of [...GROUPS.map((g) => g.label), OTHER]) {
+    const g = spent.get(label);
+    if (g && g.qty) lines.push({ label, qty: g.qty, paise: g.paise, sign: '-' });
+  }
+  if (refunds.qty) lines.push({ label: REFUNDS, qty: refunds.qty, paise: refunds.paise, sign: '+' });
+  return { lines, closingPaise: rows.length ? rows[rows.length - 1].balance_after_paise : openingPaise, empty: rows.length === 0 };
+}
+
+const ONES = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+  'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+function under100(n: number): string {
+  if (n < 20) return ONES[n];
+  return TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : '');
+}
+function under1000(n: number): string {
+  const h = Math.floor(n / 100);
+  const rest = n % 100;
+  return [h ? `${ONES[h]} Hundred` : '', rest ? under100(rest) : ''].filter(Boolean).join(' ');
+}
+/** Whole number in Indian English words: crore, lakh, thousand, hundred. */
+function words(n: number): string {
+  if (n === 0) return 'Zero';
+  const parts: string[] = [];
+  const crore = Math.floor(n / 1e7); n %= 1e7;
+  const lakh = Math.floor(n / 1e5); n %= 1e5;
+  const thousand = Math.floor(n / 1e3); n %= 1e3;
+  if (crore) parts.push(`${words(crore)} Crore`);
+  if (lakh) parts.push(`${under100(lakh)} Lakh`);
+  if (thousand) parts.push(`${under100(thousand)} Thousand`);
+  if (n) parts.push(under1000(n));
+  return parts.join(' ');
+}
+
+/** 6050 -> "Rupees Sixty and Fifty Paise Only" (as on a school fee receipt). */
+export function amountInWords(paise: number): string {
+  const p = Math.abs(Math.round(paise));
+  const rupees = Math.floor(p / 100);
+  const rest = p % 100;
+  return `Rupees ${words(rupees)}${rest ? ` and ${under100(rest)} Paise` : ''} Only`;
+}
+
+/** Same number every time for the same student and month, so a saved PDF matches the screen. */
+export function receiptNumber(userId: string, month: string): string {
+  return `VV/${month}/${userId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+}
+
+/** The month of a timestamp in the student's own time zone: 'YYYY-MM'. */
+export function monthKey(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** 'YYYY-MM' -> 'December 2026'. */
+export function monthLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+
+/** Start (inclusive) and end (exclusive) of a month in local time, as ISO strings for the ledger query. */
+export function monthRange(key: string): { from: string; to: string } {
+  const [y, m] = key.split('-').map(Number);
+  return { from: new Date(y, m - 1, 1).toISOString(), to: new Date(y, m, 1).toISOString() };
+}
+
+/** Every month from `firstKey` up to `nowKey`, newest first. */
+export function monthsBetween(firstKey: string, nowKey: string): string[] {
+  const out: string[] = [];
+  let [y, m] = nowKey.split('-').map(Number);
+  const [fy, fm] = firstKey.split('-').map(Number);
+  while (y > fy || (y === fy && m >= fm)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m -= 1;
+    if (m === 0) { m = 12; y -= 1; }
+    if (out.length > 120) break;
+  }
+  return out;
+}
