@@ -305,12 +305,12 @@ function Heading() {
             <TeacherAvatar teacher={t.id} size={34} />
           </div>
           <p>
-            <span className="font-display text-ink">{t.subject} with {t.title}.</span>{' '}
+            <span className="font-display text-ink">{t.subject} with {t.title}, your AI teacher.</span>{' '}
             {HeOrShe(t)} teaches you section by section; you ask your doubts and tell {himOrHer(t)} what you understood.
           </p>
         </div>
       ) : (
-        <p className="text-ink-soft">Three teachers: Bindu Ma’am (Chemistry), Arjun Sir (Physics), Tulsi Ma’am (Biology). They teach; you ask your doubts and tell them what you understood.</p>
+        <p className="text-ink-soft">Your AI teachers: Bindu Ma’am (Chemistry), Arjun Sir (Physics), Tulsi Ma’am (Biology). They teach; you ask your doubts and tell them what you understood.</p>
       )}
     </header>
   );

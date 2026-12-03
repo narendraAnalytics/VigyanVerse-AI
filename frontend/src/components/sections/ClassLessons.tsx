@@ -230,7 +230,7 @@ export function MapBoard() {
         </div>
       </div>
       <p className="chalk text-lg">
-        {!started && <>Hello! I am <span className="chalk-yellow">{t.title}</span>, your {t.subject} teacher. </>}
+        {!started && <>Hello! I am <span className="chalk-yellow">{t.title}</span>, your AI {t.subject} teacher. </>}
         This chapter has {total} sections. I will teach them one by one. After each section, you ask your doubts and tell me what you understood.
         {done > 0 && <> You have learned <span className="chalk-yellow">{done}</span> already.</>}
       </p>
@@ -243,14 +243,23 @@ export function MapBoard() {
   );
 }
 
-/** A teacher's mascot in a cream circle with a ring in the subject's colour (reads well on the dark chalkboard). */
+/**
+ * A teacher's mascot in a cream circle with a ring in the subject's colour (reads well on the dark chalkboard), with an
+ * "AI teacher" tag under it (owner 2026-12-03: students must never think the teachers are real people).
+ */
 export function TeacherBadge({ subject, size = 52 }: { subject: string; size?: number }) {
   const t = teacherForSubject(subject);
+  const ink = INK[subject] ?? 'var(--class)';
   return (
-    <div className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-[#fdf8ea]"
-      style={{ width: size, height: size, boxShadow: `0 0 0 3px ${INK[subject] ?? 'var(--class)'}, 0 2px 8px rgba(0,0,0,0.25)` }}
-      title={`${t.title}, ${t.subject}`}>
-      <TeacherAvatar teacher={t.id} size={Math.round(size * 0.84)} />
+    <div className="relative shrink-0 pb-2" title={`${t.title}, your AI ${t.subject} teacher`}>
+      <div className="grid place-items-center overflow-hidden rounded-full bg-[#fdf8ea]"
+        style={{ width: size, height: size, boxShadow: `0 0 0 3px ${ink}, 0 2px 8px rgba(0,0,0,0.25)` }}>
+        <TeacherAvatar teacher={t.id} size={Math.round(size * 0.84)} />
+      </div>
+      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 text-[10px] font-semibold leading-4 text-[#fdf8ea] shadow"
+        style={{ background: ink }}>
+        AI teacher
+      </span>
     </div>
   );
 }
@@ -368,7 +377,7 @@ export function SubjectChoice({ compact = false }: { compact?: boolean }) {
             <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[#fdf8ea]"><TeacherAvatar teacher={t.id} size={26} /></span>
             <span className="chalk leading-tight">
               <span className="block text-base">{sub.label}</span>
-              <span className="block text-xs opacity-80">with {t.title}</span>
+              <span className="block text-xs opacity-80">with {t.title} (AI)</span>
             </span>
           </button>
         );
