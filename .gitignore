@@ -9,6 +9,7 @@
 !.env.example
 .insforge/
 insforge.toml.local
+*.mp4
 
 # --- Dependencies & build output ---
 node_modules/
@@ -51,3 +52,6 @@ demovideo.mp4
 
 # Supabase Edge Function bundles: generated from backend/src/functions (npm run fn:build:sb), rebuilt before deploy
 supabase-backend/supabase/functions/*/index.ts
+
+# --- Videos (owner 2026-12-04: remotionvideos is kept on the dev machine only, not committed) ---
+remotionvideos/
