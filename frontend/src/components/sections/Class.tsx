@@ -117,7 +117,7 @@ export function ClassLeft() {
             {s.resume ? (
               <>
                 <p className="chalk text-lg">Welcome back! Last time we were on <span className="chalk-yellow">{topicName(s.resume)}</span> {dotString(s.entries[s.resume.id]?.best_dots ?? 0)}. Shall we continue, or start a new class?</p>
-                <div className="flex flex-wrap gap-2 pt-2">
+                <div className="board-actions pt-2">
                   <ClassButton topic={s.resume} onClick={continueClass}>Yes, let’s continue!</ClassButton>
                   <button type="button" className="ghost-button !border-[#f3ead0]/50 !text-[#f3ead0]" onClick={newClass}>Let’s start a new class</button>
                 </div>
@@ -141,10 +141,10 @@ export function ClassLeft() {
                 <p className="chalk chalk-write text-2xl">Today: <span className="chalk-yellow">Chapter {ch?.number}, {ch?.title_en}</span></p>
               </div>
               <p className="chalk text-lg">{suggestLine(s)}</p>
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="board-actions pt-1">
                 <ClassButton topic={resumePart(suggestion, s)} onClick={() => void startChapter(suggestion)}>Yes, let’s start!</ClassButton>
-                <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapterMap(suggestion)}>See all its sections</button>
-                <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapters()}>Choose another chapter</button>
+                <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapterMap(suggestion)}>All sections</button>
+                <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapters()}>Another chapter</button>
               </div>
               <SubjectChoice />
             </div>

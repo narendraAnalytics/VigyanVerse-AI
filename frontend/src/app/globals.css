@@ -363,6 +363,73 @@ body {
   cursor: not-allowed;
 }
 
+/* Online Class board buttons (owner 2026-12-04: never a label on two lines): a row that may wrap whole buttons,
+   never the words inside one. */
+.board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.board-actions > * {
+  white-space: nowrap;
+  font-size: 0.92rem;
+  padding: 0.45rem 0.95rem;
+}
+
+/* Subject teacher cards on the chalkboard (owner 2026-12-04): one row of three, subject colour on top. */
+.subject-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.65rem 0.35rem 0.6rem;
+  border-radius: 14px;
+  border: 1.5px solid rgba(243, 234, 208, 0.32);
+  border-top: 4px solid var(--subject);
+  background: rgba(255, 255, 255, 0.05);
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.subject-card:hover,
+.subject-card:focus-visible {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(242, 215, 126, 0.75);
+  border-top-color: var(--subject);
+}
+.subject-card-bar {
+  display: block;
+  width: 78%;
+  height: 5px;
+  margin-top: 0.15rem;
+  border-radius: 999px;
+  background: rgba(243, 234, 208, 0.2);
+  overflow: hidden;
+}
+.subject-card-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #f2d77e;
+}
+.subject-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.75rem 0.2rem 0.25rem;
+  border: 1.5px solid rgba(243, 234, 208, 0.35);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.subject-pill:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.subject-pill-on {
+  border-color: #f2d77e;
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 -3px 0 var(--subject);
+}
+
 .field {
   width: 100%;
   background: transparent;

@@ -216,7 +216,10 @@ export function partOfDay(now = new Date()): 'morning' | 'afternoon' | 'evening'
 }
 
 let voice: HTMLAudioElement | null = null;
+/** Bumped by every stop: a greeting still loading when the student moves on (or leaves the page) never starts. */
+let voiceGen = 0;
 export function stopVoice() {
+  voiceGen += 1;
   voice?.pause();
   voice = null;
   classroom.set({ speaking: false });
@@ -252,6 +255,7 @@ export const questionVoice = (t: ClassTopic) => explainerUrl(`class/q/${t.sectio
  */
 export async function playGreeting(firstVisit: boolean, firstName: string): Promise<void> {
   if (classroom.get().muted) return;
+  const gen = voiceGen;
   const part = partOfDay();
   const key = `${window.location.origin}/__vv-greet/${uid}/${part}/${firstVisit ? 'welcome' : 'hello'}/${encodeURIComponent(firstName)}`;
   try {
@@ -263,11 +267,12 @@ export async function playGreeting(firstVisit: boolean, firstName: string): Prom
       blob = new Blob([bytes], { type: r.mime });
       if (cache && r.part === part) await cache.put(key, new Response(blob, { headers: { 'Content-Type': r.mime } }));
     }
+    if (gen !== voiceGen) return; // stopped while loading ("Let's begin!", left the page)
     const src = URL.createObjectURL(blob);
     await playVoice(src);
     URL.revokeObjectURL(src);
   } catch {
-    await playVoice(greetVoice(firstVisit));
+    if (gen === voiceGen) await playVoice(greetVoice(firstVisit));
   }
 }
 
@@ -396,6 +401,7 @@ export function suggestLine(s = classroom.get()): string {
 
 /** "Let's begin!": Bindu suggests today's chapter (owner 2026-12-02: a class is a chapter, part by part). */
 export async function beginClass() {
+  stopVoice(); // the greeting stops the moment the student says "Let's begin!"
   say('student', 'Let’s begin!');
   if (await beginWithRecall()) return;
   const id = suggestedChapter();
@@ -980,6 +986,7 @@ export function startFixing(clear = false) {
 export function continueClass() {
   const s = classroom.get();
   const t = s.resume;
+  stopVoice();
   say('student', 'Yes, let’s continue!');
   classroom.set({ resume: null });
   if (!t) { goTo('suggest'); armIdle(); return; }

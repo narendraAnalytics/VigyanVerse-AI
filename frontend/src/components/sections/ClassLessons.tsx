@@ -396,24 +396,47 @@ export function ChapterEndBoard({ firstName }: { firstName: string }) {
 /** Subject buttons on the board: each subject with its own teacher (owner 2026-12-02). */
 export function SubjectChoice({ compact = false }: { compact?: boolean }) {
   const s = useStore(classroom);
+  // Compact (the "Pick a chapter" board): one slim row of pills, every label on ONE line (owner 2026-12-04).
+  if (compact) {
+    return (
+      <div className="flex flex-wrap gap-1.5 pb-2" role="group" aria-label="Choose a subject">
+        {SUBJECTS.map((sub) => {
+          const t = teacherForSubject(sub.id);
+          const on = s.pickSubject === sub.id;
+          return (
+            <button key={sub.id} type="button" onClick={() => openChapters(sub.id)} aria-pressed={on}
+              className={clsx('subject-pill', on && 'subject-pill-on')} style={{ ['--subject' as string]: INK[sub.id] }}>
+              <span className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full bg-[#fdf8ea]"><TeacherAvatar teacher={t.id} size={20} /></span>
+              <span className="chalk whitespace-nowrap text-sm">{sub.label}</span>
+              <span className="chalk whitespace-nowrap text-[11px] opacity-75">{t.title} (AI)</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  // Full (under today's chapter): three teacher cards in one row, each with the student's honest progress.
   return (
-    <div className={clsx('flex flex-wrap gap-2', compact ? 'pb-2' : 'pt-2')} role="group" aria-label="Choose a subject">
-      {!compact && <p className="chalk w-full text-base opacity-85">Or choose a subject:</p>}
-      {SUBJECTS.map((sub) => {
-        const t = teacherForSubject(sub.id);
-        const on = compact && s.pickSubject === sub.id;
-        return (
-          <button key={sub.id} type="button" onClick={() => openChapters(sub.id)} aria-pressed={compact ? on : undefined}
-            className={clsx('inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-left transition-colors',
-              on ? 'border-[#f2d77e] bg-white/15' : 'border-[#f3ead0]/40 hover:bg-white/10')}>
-            <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[#fdf8ea]"><TeacherAvatar teacher={t.id} size={26} /></span>
-            <span className="chalk leading-tight">
-              <span className="block text-base">{sub.label}</span>
-              <span className="block text-xs opacity-80">with {t.title} (AI)</span>
-            </span>
-          </button>
-        );
-      })}
+    <div className="pt-3" role="group" aria-label="Choose a subject">
+      <p className="chalk mb-2 text-base opacity-85">Or pick a subject today:</p>
+      <div className="grid grid-cols-3 gap-2">
+        {SUBJECTS.map((sub) => {
+          const t = teacherForSubject(sub.id);
+          const chapters = s.chapters.filter((c) => c.subject_code === sub.id && chapterParts(c.id, s).length);
+          const p = chapters.reduce((a, c) => { const x = chapterProgress(c.id, s); return { done: a.done + x.done, total: a.total + x.total }; }, { done: 0, total: 0 });
+          return (
+            <button key={sub.id} type="button" onClick={() => openChapters(sub.id)} className="subject-card"
+              style={{ ['--subject' as string]: INK[sub.id] }}
+              aria-label={`${sub.label} with ${t.title}, your AI teacher: ${p.done} of ${p.total} sections learned`}>
+              <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-[#fdf8ea] ring-2 ring-[var(--subject)]"><TeacherAvatar teacher={t.id} size={36} /></span>
+              <span className="chalk whitespace-nowrap text-lg leading-none">{sub.label}</span>
+              <span className="chalk whitespace-nowrap text-[11px] opacity-85">{t.title} (AI)</span>
+              <span className="subject-card-bar" aria-hidden><span style={{ width: `${p.total ? (100 * p.done) / p.total : 0}%` }} /></span>
+              <span className="chalk whitespace-nowrap text-[11px] opacity-75">{p.done}/{p.total} sections</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
