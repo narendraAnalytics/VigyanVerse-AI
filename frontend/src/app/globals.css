@@ -413,6 +413,7 @@ body {
   background: #f2d77e;
 }
 .subject-pill {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -426,6 +427,54 @@ body {
 }
 .subject-pill:hover {
   background: rgba(255, 255, 255, 0.1);
+}
+/* Subject pill's hand-written sticky note (owner 2026-12-04): the navbar note look, coloured per subject, tilted,
+   held by a strip of tape; pops in on hover / keyboard focus. */
+.subject-note {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  z-index: 30;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 0.25rem 0.75rem 0.3rem;
+  border-radius: 3px 3px 12px 3px;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.25;
+  color: var(--note-ink);
+  background:
+    linear-gradient(transparent 92%, color-mix(in srgb, var(--note-edge) 35%, transparent) 92%) 0 0 / 100% 1.25em,
+    var(--note-paper);
+  border: 1.5px solid color-mix(in srgb, var(--note-edge) 70%, transparent);
+  box-shadow: 2px 3px 0 color-mix(in srgb, var(--note-ink) 18%, transparent), 0 8px 18px -8px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(-6px) scale(0.92) rotate(0deg);
+  transition: opacity 0.16s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.subject-note::before {
+  content: '';
+  position: absolute;
+  top: -0.42rem;
+  left: 50%;
+  width: 1.9rem;
+  height: 0.6rem;
+  translate: -50% 0;
+  rotate: 3deg;
+  background: color-mix(in srgb, var(--note-edge) 45%, #f3e9d2);
+  opacity: 0.85;
+  border-radius: 1px;
+}
+.subject-note-left { left: 0; transform-origin: 20% 0; }
+.subject-note-mid { left: 50%; translate: -50% 0; transform-origin: 50% 0; }
+.subject-note-right { right: 0; transform-origin: 80% 0; }
+.subject-pill:hover .subject-note,
+.subject-pill:focus-visible .subject-note {
+  opacity: 1;
+  transform: translateY(0) scale(1) rotate(-2.5deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .subject-note { transition: opacity 0.16s ease; }
 }
 .subject-pill-ai {
   flex-shrink: 0;

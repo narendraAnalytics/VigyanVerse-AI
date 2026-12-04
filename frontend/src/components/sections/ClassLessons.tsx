@@ -3,7 +3,7 @@
 // Bindu's Class chapter lessons (owner 2026-12-02): the chapter list (a textbook contents page), a chapter's lesson path
 // (one stop per part, in book order, with the lock), the progress circle, and the boards Bindu shows while teaching a
 // chapter (credit pause, "already done", end of the chapter). Logic lives in lib/class-store.ts.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { Lock, Pause, Star } from 'lucide-react';
 import { useStore } from '@/lib/store';
@@ -22,6 +22,12 @@ export const SUBJECTS: { id: Subject; label: string }[] = [
 ];
 const INK: Record<string, string> = { physics: 'var(--physics)', chemistry: 'var(--chemistry)', biology: 'var(--biology)' };
 const BOARD_GHOST = 'ghost-button !border-[#f3ead0]/50 !text-[#f3ead0]';
+/** Sticky-note colours per subject (the navbar's notes: warm paper, coloured ink; never white, black or blue). */
+const SUBJECT_NOTES: Record<Subject, { paper: string; ink: string; edge: string }> = {
+  physics: { paper: '#fdd3b0', ink: '#7a3812', edge: '#e0915a' },
+  chemistry: { paper: '#f8c4b4', ink: '#8a2c1e', edge: '#d9786a' },
+  biology: { paper: '#d3e9c3', ink: '#2f5a24', edge: '#86b46c' },
+};
 
 /** Depth of a part under its chapter: 12.2 -> 0, 12.2.1 -> 1. */
 const depthOf = (t: ClassTopic) => Math.max(0, t.section_no.split('.').length - 2);
@@ -402,16 +408,22 @@ export function SubjectChoice({ compact = false }: { compact?: boolean }) {
       // ONE row of three equal pills (owner 2026-12-04): mascot + subject + "AI" tag; the teacher's name is in the
       // tooltip / screen-reader label and in the heading above the board ("... with Arjun Sir, your AI teacher").
       <div className="grid grid-cols-3 gap-1.5 pb-2" role="group" aria-label="Choose a subject">
-        {SUBJECTS.map((sub) => {
+        {SUBJECTS.map((sub, i) => {
           const t = teacherForSubject(sub.id);
           const on = s.pickSubject === sub.id;
-          const who = `${sub.label} with ${t.title}, your AI teacher`;
+          const note = SUBJECT_NOTES[sub.id];
           return (
-            <button key={sub.id} type="button" onClick={() => openChapters(sub.id)} aria-pressed={on} title={who} aria-label={who}
-              className={clsx('subject-pill', on && 'subject-pill-on')} style={{ ['--subject' as string]: INK[sub.id] }}>
+            <button key={sub.id} type="button" onClick={() => openChapters(sub.id)} aria-pressed={on}
+              aria-label={`${sub.label} with ${t.title}, your AI teacher`}
+              className={clsx('subject-pill', on && 'subject-pill-on')}
+              style={{ ['--subject' as string]: INK[sub.id], '--note-paper': note.paper, '--note-ink': note.ink, '--note-edge': note.edge } as CSSProperties}>
               <span className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full bg-[#fdf8ea]"><TeacherAvatar teacher={t.id} size={20} /></span>
               <span className="chalk min-w-0 truncate text-sm">{sub.label}</span>
               <span className="subject-pill-ai" aria-hidden>AI</span>
+              {/* Hand-written sticky note on hover / focus (owner 2026-12-04: not the browser's black-and-white tooltip). */}
+              <span aria-hidden className={clsx('subject-note', i === 0 ? 'subject-note-left' : i === SUBJECTS.length - 1 ? 'subject-note-right' : 'subject-note-mid')}>
+                {sub.label} with {t.title}, your AI teacher!
+              </span>
             </button>
           );
         })}
