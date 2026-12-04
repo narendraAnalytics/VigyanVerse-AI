@@ -153,7 +153,7 @@ export function ClassLeft() {
 
         {s.stage === 'pick' && (
           <div className="space-y-1 pr-6">
-            <SubjectChoice compact />
+            <div className="pr-10"><SubjectChoice compact /></div>
             <p className="chalk chalk-write text-2xl">Pick a chapter</p>
             <p className="chalk text-lg">I will teach it section by section, in the order of your NCERT book. After each section, you ask your doubts and tell me what you understood.</p>
             <p className="chalk text-base opacity-90">The circle shows how many sections you have learned. ⭐ = the whole chapter is done!</p>

@@ -399,16 +399,19 @@ export function SubjectChoice({ compact = false }: { compact?: boolean }) {
   // Compact (the "Pick a chapter" board): one slim row of pills, every label on ONE line (owner 2026-12-04).
   if (compact) {
     return (
-      <div className="flex flex-wrap gap-1.5 pb-2" role="group" aria-label="Choose a subject">
+      // ONE row of three equal pills (owner 2026-12-04): mascot + subject + "AI" tag; the teacher's name is in the
+      // tooltip / screen-reader label and in the heading above the board ("... with Arjun Sir, your AI teacher").
+      <div className="grid grid-cols-3 gap-1.5 pb-2" role="group" aria-label="Choose a subject">
         {SUBJECTS.map((sub) => {
           const t = teacherForSubject(sub.id);
           const on = s.pickSubject === sub.id;
+          const who = `${sub.label} with ${t.title}, your AI teacher`;
           return (
-            <button key={sub.id} type="button" onClick={() => openChapters(sub.id)} aria-pressed={on}
+            <button key={sub.id} type="button" onClick={() => openChapters(sub.id)} aria-pressed={on} title={who} aria-label={who}
               className={clsx('subject-pill', on && 'subject-pill-on')} style={{ ['--subject' as string]: INK[sub.id] }}>
               <span className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-full bg-[#fdf8ea]"><TeacherAvatar teacher={t.id} size={20} /></span>
-              <span className="chalk whitespace-nowrap text-sm">{sub.label}</span>
-              <span className="chalk whitespace-nowrap text-[11px] opacity-75">{t.title} (AI)</span>
+              <span className="chalk min-w-0 truncate text-sm">{sub.label}</span>
+              <span className="subject-pill-ai" aria-hidden>AI</span>
             </button>
           );
         })}
