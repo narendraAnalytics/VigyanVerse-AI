@@ -3,7 +3,7 @@
 // Bindu's Class chapter lessons (owner 2026-12-02): the chapter list (a textbook contents page), a chapter's lesson path
 // (one stop per part, in book order, with the lock), the progress circle, and the boards Bindu shows while teaching a
 // chapter (credit pause, "already done", end of the chapter). Logic lives in lib/class-store.ts.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { Lock, Pause, Star } from 'lucide-react';
 import { useStore } from '@/lib/store';
@@ -12,7 +12,7 @@ import type { Subject } from '@/lib/api';
 import {
   chapterParts, chapterProgress, checksLeft, classroom, dotString, explainAgain, finishClass, goNextChapter,
   goNextTopic, isDone, isOpen, nextChapter, nextTopic, openChapterMap, openChapters, openNotebook, passed, plainTitle,
-  openExams, resumeAfterPause, resumePart, setMuted, startChapter, stepPrice, stopHere, tapPart, type ClassTopic,
+  classLocked, lessonPrice, openExams, resumeAfterPause, resumePart, setMuted, startChapter, stepPrice, stopHere, tapPart, type ClassTopic,
 } from '@/lib/class-store';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -208,6 +208,33 @@ export function LessonStrip() {
   );
 }
 
+/** Is the class locked for credits for `topic` (default: the section on the board)? Follows the balance live. */
+export function useClassLock(topic?: ClassTopic | null): boolean {
+  const w = useStore(wallet);
+  const s = useStore(classroom);
+  // An unpaid lesson adds its price to the gate (cannotPayCheck in class-store).
+  const t = topic !== undefined ? topic : s.topics.find((x) => x.id === (s.topicId ?? s.door)) ?? null;
+  return classLocked(w, s.muted, t);
+}
+
+/**
+ * A board button that starts or continues teaching (owner 2026-12-04). Locked for credits it shows a lock and the
+ * pencil-note colours (`.class-locked-btn`: butter paper, sepia ink, dashed edge); unlocked it is the usual ink / ghost
+ * button. Clicking a locked one still works: the teacher pauses with the place saved (PauseBoard: Top up).
+ */
+export function ClassButton({ topic, ghost = false, icon = null, onClick, disabled, children }: {
+  topic?: ClassTopic | null; ghost?: boolean; icon?: ReactNode; onClick: () => void; disabled?: boolean; children: ReactNode;
+}) {
+  const locked = useClassLock(topic);
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      title={locked ? 'Locked: top up your credits to continue the class' : undefined}
+      className={locked ? 'class-locked-btn' : clsx(ghost ? BOARD_GHOST : 'ink-button', 'inline-flex items-center gap-1.5')}>
+      {locked ? <><Lock className="h-4 w-4" aria-hidden /><span className="sr-only">Locked: </span></> : icon} {children}
+    </button>
+  );
+}
+
 /** The chapter map on the board: start / continue / go through again. */
 export function MapBoard() {
   const s = useStore(classroom);
@@ -232,10 +259,11 @@ export function MapBoard() {
       <p className="chalk text-lg">
         {!started && <>Hello! I am <span className="chalk-yellow">{t.title}</span>, your AI {t.subject} teacher. </>}
         This chapter has {total} sections. I will teach them one by one. After each section, you ask your doubts and tell me what you understood.
+        {' '}Each new section’s lesson is {rupees(priceOf('class_teach'))}, paid once (hearing it again is free).
         {done > 0 && <> You have learned <span className="chalk-yellow">{done}</span> already.</>}
       </p>
       <div className="flex flex-wrap gap-2 pt-1">
-        <button type="button" className="ink-button" onClick={() => void startChapter(c.id, done === total ? chapterParts(c.id, s)[0]?.id : undefined)}>{label}</button>
+        <ClassButton topic={done === total ? chapterParts(c.id, s)[0] : part} onClick={() => void startChapter(c.id, done === total ? chapterParts(c.id, s)[0]?.id : undefined)}>{label}</ClassButton>
         <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>
         <button type="button" className={BOARD_GHOST} onClick={() => openChapters()}>Choose another chapter</button>
       </div>
@@ -269,8 +297,9 @@ export function PauseBoard() {
   const s = useStore(classroom);
   const w = useStore(wallet);
   const t = s.topics.find((x) => x.id === s.door);
-  const price = stepPrice();
-  const mutedPrice = priceOf('class_check');
+  const lesson = lessonPrice(t, s);
+  const price = stepPrice() + lesson;
+  const mutedPrice = priceOf('class_check') + lesson;
   const b = w.balancePaise;
   const ready = b === null || b >= price;
   const muteHelps = !s.muted && b !== null && b >= mutedPrice && mutedPrice < price;
@@ -287,14 +316,17 @@ export function PauseBoard() {
     <div className="space-y-2 pr-6">
       <p className="chalk chalk-write text-2xl">Let’s pause here</p>
       <p className="chalk text-lg">
-        Next is <span className="chalk-yellow">{t ? plainTitle(t) : 'the next section'}</span>. Your credits are {rupees(b ?? 0)}, and one check with me
-        is {rupees(price)}. Top up and we will begin right here. Your place is saved.
+        Next is <span className="chalk-yellow">{t ? plainTitle(t) : 'the next section'}</span>. Your credits are {rupees(b ?? 0)}.
+        {lesson > 0
+          ? <> This section’s lesson is {rupees(lesson)} (once), and one check with me is {rupees(price - lesson)}: {rupees(price)} to begin.</>
+          : <> One check with me is {rupees(price)}.</>}
+        {' '}Top up and we will begin right here. Your place is saved.
       </p>
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="button" className="ink-button" onClick={() => openAddMoney({ pricePaise: price, balancePaise: b ?? 0 })}>Top up</button>
         {muteHelps && (
           <button type="button" className={BOARD_GHOST} onClick={() => { setMuted(true); void resumeAfterPause(); }}>
-            Mute your teacher, {rupees(mutedPrice)} per check
+            Mute your teacher, {rupees(mutedPrice - lesson)} per check
           </button>
         )}
         <button type="button" className={BOARD_GHOST} onClick={() => openNotebook(true)}>Open my notebook</button>
@@ -310,7 +342,7 @@ export function AlreadyBoard({ topic }: { topic: ClassTopic }) {
       <p className="chalk chalk-write text-2xl">{plainTitle(topic)} ⭐</p>
       <p className="chalk text-lg">You already explained this one very well. Shall we explain it again, or skip to the next section?</p>
       <div className="flex flex-wrap gap-2 pt-1">
-        <button type="button" className="ink-button" onClick={() => void explainAgain()}>Yes, let’s explain it again</button>
+        <ClassButton onClick={() => void explainAgain()}>Yes, let’s explain it again</ClassButton>
         <button type="button" className={BOARD_GHOST} onClick={() => void goNextTopic()}>{nextTopic() ? 'Skip to the next section' : 'Finish the chapter'}</button>
       </div>
     </div>
@@ -352,7 +384,7 @@ export function ChapterEndBoard({ firstName }: { firstName: string }) {
         {done < total && ' The others are waiting for you on the lesson path.'}
       </p>
       <div className="flex flex-wrap gap-2 pt-1">
-        {nextC && <button type="button" className="ink-button" onClick={() => void goNextChapter()}>Next chapter, please ({nextC.title_en})</button>}
+        {nextC && <ClassButton topic={resumePart(nextC.id, s)} onClick={() => void goNextChapter()}>Next chapter, please ({nextC.title_en})</ClassButton>}
         <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>
         <button type="button" className={BOARD_GHOST} onClick={() => openChapterMap(c.id)}>See all sections</button>
         <button type="button" className={BOARD_GHOST} onClick={finishClass}>I’m done for today</button>

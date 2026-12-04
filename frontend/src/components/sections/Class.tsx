@@ -25,7 +25,7 @@ import {
   browseSection, continueClass, cycleRate, learnedToday, saveNotebook, sectionNeighbours, turnStore, learningStreak, openNotebook, startFixing, subjectProgress,
   askLine, beginClass, clearIdle, startClassTalk, touch,
   answerStep, canGuide, setGuideDraft, startGuide, stopGuide,
-  chapterProgress, openChapterMap, openChapters, startChapter, suggestedChapter, suggestLine,
+  chapterProgress, openChapterMap, openChapters, resumePart, startChapter, suggestedChapter, suggestLine,
 } from '@/lib/class-store';
 import { RecallBoard, TeachBoard } from './ClassTeach';
 import { ExamBoard, ExamNotebook } from './ClassExam';
@@ -33,7 +33,7 @@ import { SubjectChoice } from './ClassLessons';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { currentTeacher } from '@/lib/class-store';
 import { HeOrShe, himOrHer, teacherById, TEACHERS } from '@/lib/class-teachers';
-import { AlreadyBoard, ChapterEndBoard, ChapterShelf, LessonPath, LessonStrip, MapBoard, NextPartButton, ProgressRing } from './ClassLessons';
+import { AlreadyBoard, ChapterEndBoard, ChapterShelf, ClassButton, LessonPath, LessonStrip, MapBoard, NextPartButton, ProgressRing } from './ClassLessons';
 
 const FACES = [
   { n: 1, face: '😕', label: 'Not sure' }, { n: 2, face: '🙂', label: 'A little sure' },
@@ -118,7 +118,7 @@ export function ClassLeft() {
               <>
                 <p className="chalk text-lg">Welcome back! Last time we were on <span className="chalk-yellow">{topicName(s.resume)}</span> {dotString(s.entries[s.resume.id]?.best_dots ?? 0)}. Shall we continue, or start a new class?</p>
                 <div className="flex flex-wrap gap-2 pt-2">
-                  <button type="button" className="ink-button" onClick={continueClass}>Yes, let’s continue!</button>
+                  <ClassButton topic={s.resume} onClick={continueClass}>Yes, let’s continue!</ClassButton>
                   <button type="button" className="ghost-button !border-[#f3ead0]/50 !text-[#f3ead0]" onClick={newClass}>Let’s start a new class</button>
                 </div>
               </>
@@ -142,7 +142,7 @@ export function ClassLeft() {
               </div>
               <p className="chalk text-lg">{suggestLine(s)}</p>
               <div className="flex flex-wrap gap-2 pt-1">
-                <button type="button" className="ink-button" onClick={() => void startChapter(suggestion)}>Yes, let’s start!</button>
+                <ClassButton topic={resumePart(suggestion, s)} onClick={() => void startChapter(suggestion)}>Yes, let’s start!</ClassButton>
                 <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapterMap(suggestion)}>See all its sections</button>
                 <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapters()}>Choose another chapter</button>
               </div>
@@ -1030,7 +1030,7 @@ function SampleNotebook() {
           <p className="pen-red pl-2 leading-8">Something is missing here. Look at NCERT pp. 7-8.</p>
         </div>
       </div>
-      <p className="text-sm text-ink-faint">The teaching is free. Speaking to your teacher: a doubt {rupees(200)}, what you understood {rupees(300)}, each question {rupees(200)}, an exam answer marked {rupees(400)}.</p>
+      <p className="text-sm text-ink-faint">Each new section’s lesson: {rupees(priceOf('class_teach'))}, once (hearing it again is free). Speaking to your teacher: a doubt {rupees(200)}, what you understood {rupees(300)}, each question {rupees(200)}, an exam answer marked {rupees(400)}.</p>
     </div>
   );
 }

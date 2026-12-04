@@ -12,7 +12,7 @@ import { adminBackend } from '../../shared/backend.ts';
 import { greetingText, nextEntry, parsePoints, partOfDayIST, priorStatuses, type EntryRow, type TopicRow } from '../../shared/class-entry.ts';
 import { answer, ask, reserve, studentChecks } from './viva.ts';
 import { clueVoice, step } from './steps.ts';
-import { doubt, learned } from './lesson.ts';
+import { doubt, learned, teach } from './lesson.ts';
 import { exam } from './exam.ts';
 import { voiceForTopic } from '../../shared/class-teachers.ts';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
@@ -57,6 +57,7 @@ export default withCors(async function (req: Request): Promise<Response> {
   if (action === 'clue') return clueVoice(user, raw, { studentChecks, reserve });
   if (action === 'doubt') return doubt(user, raw, { studentChecks, reserve });
   if (action === 'learned') return learned(user, raw, { studentChecks });
+  if (action === 'teach') return teach(user, raw, { studentChecks });
   if (action === 'exam') return exam(user, raw, { studentChecks, reserve });
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return json({ error: 'Invalid request', issues: parsed.error.issues.map((i) => ({ path: i.path, message: i.message })) }, 400);

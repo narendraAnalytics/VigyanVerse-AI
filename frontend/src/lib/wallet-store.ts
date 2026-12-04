@@ -57,6 +57,7 @@ export const TASK_LABEL: Record<string, string> = {
   class_understood_voice: 'Online Class: what I understood', class_doubt: 'Online Class: a doubt',
   class_answer: 'Online Class: a question', class_answer_voice: 'Online Class: a question (voice)',
   class_exam: 'Online Class: exam answer marked', class_exam_voice: 'Online Class: exam answer marked (voice)',
+  class_teach: 'Online Class: a section’s lesson',
 };
 
 /** Price of a task in paise (falls back to the published defaults until the table is read). */
@@ -65,6 +66,8 @@ const DEFAULT_PRICES: Record<string, number> = {
   class_check: 200, class_check_voice: 250, class_dictate: 100,
   // Online Class (migration class-prices-up, owner 2026-12-02)
   class_understood_voice: 200, class_doubt: 150, class_answer_voice: 150, class_answer: 100, class_exam_voice: 400, class_exam: 300,
+  // the teaching of a section, once (migration class-teach-price, owner 2026-12-04)
+  class_teach: 200,
 };
 export function priceOf(task: string): number {
   return wallet.get().prices.find((p) => p.task === task)?.price_paise ?? DEFAULT_PRICES[task] ?? 0;

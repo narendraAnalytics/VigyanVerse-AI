@@ -303,6 +303,8 @@ export const api = {
   /** Exam corner: the teacher marks a 3- or 5-mark answer point by point (Rs 2, Rs 1.50 muted). */
   classExam: (body: { examId: string; answer: string; voice: boolean }) =>
     classCall<import('./class-store').ExamResult & { balancePaise: number }>({ action: 'exam', ...body }),
+  /** Chapter lessons: pay a section's lesson (Rs 2, ONCE per section; already paid -> charged: false, free). */
+  classTeach: (topicId: string) => classCall<{ paid: boolean; charged: boolean; balancePaise?: number }>({ action: 'teach', topicId }),
   /** Chapter lessons: mark a part learned (free; the server checks the answers itself). */
   classLearned: (topicId: string) => classCall<{ learned: boolean; how: 'first' | 'reteach' }>({ action: 'learned', topicId }),
   /** Step-by-step guiding: Bindu speaks the first clue (free) / checks one idea and adds it to the notebook. */

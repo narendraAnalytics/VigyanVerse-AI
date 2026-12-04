@@ -8,7 +8,7 @@ import { api, ApiError, fetchChapters, type AnswerReply, type Chapter, type Clas
 import { createStore } from './store';
 import { supabase } from './supabase';
 import { explainerUrl } from './explainers';
-import { hasCredits, priceOf, wallet } from './wallet-store';
+import { hasCredits, isLocked, priceOf, wallet } from './wallet-store';
 import { HEAD_TEACHER, teacherForSubject, type Teacher, type TeacherId } from './class-teachers';
 
 export interface ClassTopic {
@@ -43,6 +43,8 @@ export const classroom = createStore({
   chapters: [] as Chapter[],
   topics: [] as ClassTopic[],
   entries: {} as Record<string, ClassEntry>,
+  /** Sections whose lesson is paid (class_lesson_paid, owner 2026-12-04: Rs 2 once per section). */
+  paidLessons: [] as string[],
   stage: 'greet' as Stage,
   firstVisit: false,
   pickSubject: 'chemistry' as Subject,
@@ -101,6 +103,8 @@ export const classroom = createStore({
   chapterLines: {} as Record<string, ChapterLines>,
   /** The part Bindu wants to start but one check cannot be paid yet (the place is saved; a top-up continues it). */
   door: null as string | null,
+  /** The exact step to continue at after the top-up (a lesson stopped part-way); null = the start of the part. */
+  doorAt: null as SavedStep | null,
   /** The part was already explained with 4 dots: Bindu asks "again, or skip to the next part?". */
   already: false,
   /** Chapter lessons (owner 2026-12-02): where we are in a part Bindu teaches. null = the older "explain it" flow. */
@@ -152,6 +156,8 @@ export async function loadClass(userId: string, force = false): Promise<void> {
       db.from('class_entries').select('topic_id, rough_text, fair_text, dots, best_dots, starred_at, attempts, learned_at, learned_how').limit(400),
       db.from('class_chapters').select('chapter_id, intro, recap').limit(50),
     ]);
+    const paid = await db.from('class_lesson_paid').select('topic_id').limit(400);
+    const paidLessons = paid.error ? [] : ((paid.data as { topic_id: string }[] | null) ?? []).map((r) => r.topic_id);
     if (topics.error || entries.error) throw new Error('load');
     const byTopic: Record<string, ClassEntry> = {};
     for (const e of (entries.data as ClassEntry[] | null) ?? []) byTopic[e.topic_id] = e;
@@ -173,7 +179,7 @@ export async function loadClass(userId: string, force = false): Promise<void> {
     } catch { /* ignore a broken value */ }
     writeLocal('visited', '1');
     classroom.set({
-      loaded: true, loading: false, chapters, topics: (topics.data as ClassTopic[] | null) ?? [], entries: byTopic, chapterLines,
+      loaded: true, loading: false, chapters, topics: (topics.data as ClassTopic[] | null) ?? [], entries: byTopic, chapterLines, paidLessons,
       firstVisit, stage: 'greet', showNotebook: false, classTopics: [], talk: [], door: null, already: false,
       resume: ((topics.data as ClassTopic[] | null) ?? []).find((t) => t.id === resumeId) ?? null,
       resumeAt,
@@ -412,7 +418,7 @@ export function chooseTopic(topicId: string, opts: { silent?: boolean; noAsk?: b
   writeLocal('class', JSON.stringify({ topicId, chapterId: topic.chapter_id, at: Date.now(), finished: false }));
   const draft = readLocal(`draft:${topicId}`) ?? s.entries[topicId]?.rough_text ?? '';
   classroom.set({
-    topicId, chapterId: topic.chapter_id, door: null, already: false,
+    topicId, chapterId: topic.chapter_id, door: null, doorAt: null, already: false,
     stage: 'explain', draft, result: null, shown: 0, confidence: null, checkError: null,
     viva: 'off', vivaReply: null, vivaError: null, vivaDraft: '', fixing: false,
     guide: null, guideDraft: '', guideReply: null, guideError: null,
@@ -690,6 +696,52 @@ export function checksLeft(muted = classroom.get().muted): number | null {
   return b === null || p <= 0 ? null : Math.floor(b / p);
 }
 
+/**
+ * The credits gate (owner 2026-12-04: "when credits are low, the Online Class must be locked like every other feature;
+ * even if it can run, it must be blocked"). A section is only started, continued or replayed when the balance pays
+ * one check with the teacher PLUS the section's lesson when it is not paid yet (Rs 2 once, `lessonPrice`); else the
+ * teacher pauses with the place saved (PauseBoard: Top up / continue).
+ * Unknown balance never locks (the server decides), like everywhere else.
+ */
+export function cannotPayCheck(t?: ClassTopic | null): boolean {
+  const b = wallet.get().balancePaise;
+  return b !== null && b < stepPrice() + lessonPrice(t);
+}
+/** The same gate for the screen (pass the wallet store so the lock icons follow the balance). */
+export function classLocked(w: { balancePaise: number | null }, muted = classroom.get().muted, t?: ClassTopic | null): boolean {
+  return isLocked(w, muted ? 'class_check' : 'class_check_voice') || (w.balancePaise !== null && w.balancePaise < stepPrice(muted) + lessonPrice(t));
+}
+/** What the section's lesson still costs: Rs 2 once (owner 2026-12-04); 0 when paid, worked on before, or no lesson. */
+export function lessonPrice(t?: ClassTopic | null, s = classroom.get()): number {
+  if (!t?.lesson || s.paidLessons.includes(t.id) || s.entries[t.id]) return 0;
+  return priceOf('class_teach');
+}
+/** Pay the section's lesson before it plays (free when already paid). False = paused (no credits) or a failed call. */
+async function payLesson(t: ClassTopic): Promise<boolean> {
+  if (lessonPrice(t) === 0) return true;
+  try {
+    await api.classTeach(t.id);
+    classroom.set({ paidLessons: [...classroom.get().paidLessons, t.id] });
+    return true;
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'no_credits') { await pauseAtDoor(t); return false; }
+    say('bindu', 'Sorry, the class could not start just now. Please tap Start again in a moment.');
+    armIdle();
+    return false;
+  }
+}
+
+/** The teacher pauses before `t` (free recorded line); the place is saved on the device; a top-up continues it. */
+async function pauseAtDoor(t: ClassTopic, at: SavedStep | null = null) {
+  stopVoice();
+  clearIdle();
+  writeLocal('chapter', t.chapter_id);
+  writeLocal('class', JSON.stringify({ topicId: t.id, chapterId: t.chapter_id, at: Date.now(), finished: false, ...(at ? { step: at } : {}) }));
+  classroom.set({ door: t.id, doorAt: at, chapterId: t.chapter_id, stage: 'map', topicId: null, viva: 'off', guide: null, already: false, lessonStep: null, resumeAt: null, ready: false });
+  say('bindu', PAUSE_LINE);
+  await playVoice(clip('pause'));
+}
+
 const chapterNo = (chapterId: string) => classroom.get().chapters.find((c) => c.id === chapterId)?.number;
 const lessonVoice = (t: ClassTopic, kind: 'l' | 'r') => explainerUrl(`class/${kind}/${t.section_no}.mp3`);
 const chapterVoice = (chapterId: string, part: 'intro' | 'recap') => explainerUrl(`class/ch/${chapterNo(chapterId)}-${part}.mp3`);
@@ -746,8 +798,11 @@ export async function startPart(topicId: string, opts: { intro?: boolean; lead?:
   if (!t) return;
   stopVoice();
   clearIdle();
-  // Bindu TEACHES first when the part has a lesson (free: recorded once). Credits are checked before the first paid step.
+  // Credits gate first (owner 2026-12-04): no lesson either when the lesson + one check cannot be paid.
+  if (cannotPayCheck(t)) { await pauseAtDoor(t); return; }
+  // The teacher TEACHES first when the part has a lesson (recorded, Rs 2 once per section: paid before anything plays).
   if (t.lesson) {
+    if (!(await payLesson(t))) return;
     chooseTopic(topicId, { noAsk: true });
     // Show the TEACHING board at once (owner 2026-12-02): while the hello + chapter intro play, the board must not flash
     // the old "Explain: ... / Guide me step by step" screen (that is only for parts without a lesson).
@@ -766,15 +821,6 @@ export async function startPart(topicId: string, opts: { intro?: boolean; lead?:
     }
     await playWhileOn(topicId, voices);
     if (classroom.get().topicId === topicId) await teach(t, 'l');
-    return;
-  }
-  const left = checksLeft();
-  if (left !== null && left < 1) {
-    writeLocal('chapter', t.chapter_id);
-    writeLocal('class', JSON.stringify({ topicId, chapterId: t.chapter_id, at: Date.now(), finished: false }));
-    classroom.set({ door: topicId, chapterId: t.chapter_id, stage: 'map', topicId: null, viva: 'off', guide: null, already: false });
-    say('bindu', PAUSE_LINE);
-    await playVoice(clip('pause'));
     return;
   }
   chooseTopic(topicId, { noAsk: true });
@@ -812,9 +858,12 @@ export async function tapPart(topicId: string) {
 
 /** After a top-up: continue exactly where Bindu paused. */
 export async function resumeAfterPause() {
-  const id = classroom.get().door;
+  const s = classroom.get();
+  const id = s.door;
   if (!id) return;
   say('student', 'I have topped up. Let’s continue!');
+  const t = s.topics.find((x) => x.id === id);
+  if (t?.lesson && s.doorAt) { await resumeLessonAt(t, s.doorAt, { welcome: false }); return; }
   await startPart(id);
 }
 
@@ -1119,6 +1168,7 @@ async function teach(t: ClassTopic, kind: 'l' | 'r') {
   const notes = t.board ?? [];
   const text = kind === 'l' ? t.lesson : t.reteach;
   if (!text) return;
+  if (!(await payLesson(t))) return;
   classroom.set({ lessonStep: kind === 'l' ? 'teach' : 'reteach', boardShown: classroom.get().muted ? notes.length : 0, readLesson: false });
   say('bindu', text);
   const played = await playVoice(lessonVoice(t, kind), (f) => {
@@ -1142,6 +1192,7 @@ async function teach(t: ClassTopic, kind: 'l' | 'r') {
 export async function replayLesson() {
   const t = lessonTopic();
   if (!t?.lesson) return;
+  if (cannotPayCheck(t)) { await pauseAtDoor(t, currentStep()); return; }
   say('student', 'Can you say that again, please?');
   stopVoice();
   clearIdle();
@@ -1340,8 +1391,9 @@ export async function continueNow() {
 export async function resumeLessonAt(t: ClassTopic, at: SavedStep, opts: { welcome?: boolean } = {}) {
   stopVoice();
   clearIdle();
+  if (at.step !== 'done' && cannotPayCheck(t)) { await pauseAtDoor(t, at); return; }
   if (classroom.get().topicId !== t.id) chooseTopic(t.id, { noAsk: true });
-  classroom.set({ resumeAt: null, boardShown: (t.board ?? []).length, viva: 'off' });
+  classroom.set({ resumeAt: null, doorAt: null, boardShown: (t.board ?? []).length, viva: 'off' });
   if (opts.welcome !== false) {
     say('bindu', WELCOME_BACK_LINE);
     await playVoice(clip('welcomeback'));
@@ -1408,6 +1460,7 @@ export const RECALL_LINE = 'Before today’s lesson, a quick recall from what yo
 
 /** "Let's begin!": quick recall first when something is due, then today's chapter. */
 export async function beginWithRecall(): Promise<boolean> {
+  if (cannotPayCheck()) return false;
   const due = dueRecall();
   if (!due.length) return false;
   const items: RecallItem[] = [];

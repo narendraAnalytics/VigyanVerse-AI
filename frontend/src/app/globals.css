@@ -337,6 +337,32 @@ body {
   border-color: var(--gold-deep);
 }
 
+/* Online Class button locked for credits (owner 2026-12-04): the pencil-note colours (butter paper, sepia ink, a dashed
+   pencil edge) so it reads "top up first" on the green board; unlocked it is the normal .ink-button / ghost button. */
+.class-locked-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  font-weight: 600;
+  color: #5a3412;
+  background: linear-gradient(160deg, #fff4c7 0%, #fde9a8 100%);
+  border: 2px dashed rgba(110, 84, 52, 0.7);
+  box-shadow: 1px 2px 0 rgba(110, 84, 52, 0.25);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.class-locked-btn:hover {
+  background: linear-gradient(160deg, #fff8da 0%, #fdeeb8 100%);
+}
+.class-locked-btn:active {
+  transform: translateY(1px);
+}
+.class-locked-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .field {
   width: 100%;
   background: transparent;
