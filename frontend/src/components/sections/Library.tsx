@@ -49,7 +49,7 @@ function EnterPage() {
   return (
     <div className="flex flex-col gap-3.5">
       <div>
-        <p className="font-hand text-base lib-accent">New in VigyanVerse AI</p>
+        <p className="font-hand text-base lib-accent">New!</p>
         <h1 className="font-display text-[clamp(1.3rem,2.15vw,2rem)] leading-tight text-ink sm:whitespace-nowrap">{LIBRARY_COPY.heading}</h1>
         <p className="mt-0.5 font-display text-base italic text-ink-soft">{LIBRARY_COPY.tagline}</p>
       </div>

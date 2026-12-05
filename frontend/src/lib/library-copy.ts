@@ -1,7 +1,7 @@
 // Knowledge Library text, shared by the book page (Library.tsx) and the server HTML copy (app/library/page.tsx).
 // No 'use client' here: a server component must read the real object.
 export const LIBRARY_COPY = {
-  heading: 'VigyanVerse AI Knowledge Library',
+  heading: 'VigyanVerse AI',
   tagline: 'Knowledge Library: Ask, Discover & Learn.',
   intro: 'A quiet room full of science. Ask what you wonder about, see what your Class 10 textbook says, then go beyond the page.',
   steps: [
