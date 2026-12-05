@@ -10,6 +10,7 @@ export const PUBLIC_PAGES = [
   '/chemistry',
   '/biology',
   '/story',
+  '/library',
   '/partner',
   '/faq',
   '/pricing',

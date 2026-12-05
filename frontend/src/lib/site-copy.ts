@@ -13,6 +13,7 @@ export const HOME_CONTENTS = [
   { n: 'IV', href: '/story', title: 'Our Story', page: 7, about: 'The idea behind VigyanVerse AI, how it helps, and what comes next' },
   { n: 'V', href: '/tutor', title: 'AI Tutor', page: 9, about: 'Type or speak a question, or upload a photo of your notes' },
   { n: 'VI', href: '/learning', title: 'My Learning', page: 11, about: 'Practice quizzes, chapter mastery and what to revise next' },
+  { n: 'VII', href: '/library', title: 'Knowledge Library', page: 13, about: 'Ask, discover and learn: your textbook first, then beyond the page' },
 ];
 
 export const HOME_PROMISES = [

@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Atom, BookOpen, FlaskConical, Leaf, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation } from 'lucide-react';
+import { Atom, BookOpen, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation } from 'lucide-react';
 import { visibleSections, type SectionId } from '@/lib/sections';
 import { useAuth } from '@/lib/auth';
 
@@ -24,6 +24,7 @@ const ICONS: Partial<Record<SectionId, { Icon: typeof Atom; anim: string }>> = {
   story: { Icon: Lightbulb, anim: 'nav-anim-glow' },
   tutor: { Icon: MessageCircleQuestion, anim: 'nav-anim-hop' },
   class: { Icon: Presentation, anim: 'nav-anim-chalk' },
+  library: { Icon: Library, anim: 'nav-anim-hop' },
   learning: { Icon: NotebookPen, anim: 'nav-anim-write' },
 };
 
@@ -36,6 +37,7 @@ const NOTES: Partial<Record<SectionId, { paper: string; ink: string; edge: strin
   story: { paper: '#f3dcb8', ink: '#6a4316', edge: '#c99a5a' },
   tutor: { paper: '#f6c8d5', ink: '#7a2347', edge: '#d97c9c' },
   class: { paper: '#cfe6d6', ink: '#1f4a35', edge: '#7fb08f' },
+  library: { paper: '#ede5cd', ink: '#7e2229', edge: '#c4332b' },
   learning: { paper: '#e6d1ef', ink: '#5b2a70', edge: '#b48ac8' },
 };
 
@@ -100,7 +102,7 @@ export function Ribbons({ current, className }: { current: SectionId; className?
                   </span>
                   {!iconOnly && <span className="whitespace-nowrap">{s.label}</span>}
                   {/* Bindu's Class is new: a small gold tag while signed out (where the label shows). */}
-                  {!iconOnly && s.id === 'class' && <span aria-hidden className="class-new-tag">New</span>}
+                  {!iconOnly && (s.id === 'class' || s.id === 'library') && <span aria-hidden className="class-new-tag">New</span>}
                   <AnimatePresence>
                     {iconOnly && hovered === s.id && (
                       <motion.span

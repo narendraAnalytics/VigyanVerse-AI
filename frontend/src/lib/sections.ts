@@ -3,7 +3,7 @@
 // (account, bookplate, parent permission slip) reached by links.
 
 export type SectionId =
-  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning'
+  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
 
@@ -32,6 +32,10 @@ export const SECTIONS: Section[] = [
   { id: 'partner', path: '/partner', label: 'Work with us', order: 4.5, color: 'var(--story)', main: false },
   { id: 'tutor', path: '/tutor', label: 'AI Tutor', order: 5, color: 'var(--tutor)', main: true },
   { id: 'learning', path: '/learning', label: 'My Learning', order: 6, color: 'var(--learning)', main: true },
+  // Knowledge Library (owner 2026-12-05): NOT in the navbar (it was full, labels were cut off): reached from the red
+  // index tab on the book's right edge (components/library/LibraryTab.tsx) and the Home contents. Visible signed out
+  // (the animated closed book + "Sign in to enter"); entering needs sign-in.
+  { id: 'library', path: '/library', label: 'Library', order: 6.3, color: 'var(--library)', main: false },
   // Bindu's Class (owner 2026-12-01): shown signed OUT too (a preview + "Sign in to join the class"); using it needs sign-in. Last in the navbar (owner 2026-12-02).
   { id: 'class', path: '/class', label: 'Online Class', order: 6.5, color: 'var(--class)', main: true },
   // Back matter: reached from the balance pill and the account menu (signed in).

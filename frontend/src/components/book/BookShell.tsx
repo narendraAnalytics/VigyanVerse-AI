@@ -23,6 +23,8 @@ import { linkCursor } from '@/lib/cursors';
 import { useStore } from '@/lib/store';
 import { decideIntroVideo, introVideo } from '@/lib/intro-video';
 import { IntroPlayer } from '@/components/intro/IntroPlayer';
+import { LibraryWalk } from '@/components/library/LibraryWalk';
+import { LibraryTab } from '@/components/library/LibraryTab';
 
 interface Turn {
   from: SectionId;
@@ -244,6 +246,11 @@ export function BookShell() {
                   <div aria-hidden className="mx-[var(--page-pad)] h-[5px] border-y border-gold/60" />
                 </div>
 
+                {/* the Knowledge Library's red index tab on the right edge of the book */}
+                {intro === 'done' && (
+                  <LibraryTab active={(turn?.to ?? current) === 'library'} outside={spread} offset={spread ? rightStack : 0} top={headH + 28} />
+                )}
+
                 {/* page edges: the stack grows on the left as you read further */}
                 {spread && (
                   <>
@@ -322,6 +329,7 @@ export function BookShell() {
       <TopUpPrompt />
       {/* the home-page intro video: once per device, and again from the Home page button */}
       <IntroPlayer />
+      <LibraryWalk />
     </LayoutProvider>
   );
 }

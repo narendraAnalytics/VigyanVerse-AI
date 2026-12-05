@@ -10,6 +10,7 @@ import { PartnerLeft, PartnerRight } from './Partner';
 import { ImageBackdrop, TutorLeft, TutorRight, TutorRightHead } from './Tutor';
 import { LearningLeft, LearningRight } from './Learning';
 import { ClassLeft, ClassRight } from './Class';
+import { LibraryLeft, LibraryRight } from './Library';
 import { AccountArt, SignInForm, SignUpForm, ResetForm } from './Account';
 import { BookplateLeft, BookplateRight } from './Onboarding';
 import { ParentLeft, ParentRight } from './Parent';
@@ -79,6 +80,11 @@ const SPREADS: Record<SectionId, Spread> = {
     left: () => <ClassLeft />, right: () => <ClassRight />,
     leftFrame: { runningHead: head('Part V½', 'The blackboard') },
     rightFrame: { runningHead: head('My notebook', 'Rough copy · Fair copy') },
+  },
+  library: {
+    left: () => <LibraryLeft />, right: () => <LibraryRight />,
+    leftFrame: { runningHead: head('Part VI½', 'The Library'), className: 'flex flex-col' },
+    rightFrame: { runningHead: head('Knowledge Library', 'Ask · Discover · Learn') },
   },
   learning: {
     left: () => <LearningLeft />, right: () => <LearningRight />,
