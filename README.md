@@ -6,8 +6,10 @@
 
 VigyanVerse AI helps Class 10 students understand Physics, Chemistry and Biology, not just memorise
 answers. It combines a textbook-grounded AI tutor, Socratic questioning, quizzes with verified
-answer keys, mistake classification, per-chapter mastery tracking, document reading and voice. It
-is built for CBSE and Andhra Pradesh SSC students.
+answer keys, mistake classification, per-chapter mastery tracking, document reading and voice, an
+**Online Class** where three AI teachers teach every chapter section by section, and a **Knowledge
+Library** that answers science curiosity questions as an open book (NCERT page on the left, a simple
+explanation on the right). It is built for CBSE and Andhra Pradesh SSC students.
 
 > **Core philosophy:** Teach concepts. Identify gaps. Adapt learning. Measure improvement.
 
@@ -29,7 +31,7 @@ for now; Telugu support stays in the backend and returns later.
 
 | Area | State |
 |---|---|
-| Supabase backend project (Free plan, region ap-southeast-1) | ✅ Deployed: 34 migrations, 11 Edge Functions, security advisor clean |
+| Supabase backend project (Free plan, region ap-southeast-1) | ✅ Deployed: 50 migrations, 14 Edge Functions, security advisor clean |
 | Knowledge base (13 NCERT chapters, 360 chunks, keyword search) | ✅ Recall@5 100%, Recall@1 87%, MRR 0.93 |
 | Tutor, Socratic mode, maths reasoning (LangGraph.js) | ✅ Live-evaluated |
 | Quizzes: generate → validate → grade → mistake feedback | ✅ Live-evaluated |
@@ -44,6 +46,9 @@ for now; Telugu support stays in the backend and returns later.
 | Policy pages (About, Contact, Pricing, Terms, Privacy, Refunds) | ✅ Live on vigyanverseai.live (2026-11-21) |
 | Razorpay live mode | ✅ Live since 2026-11-23 (new Razorpay account for vigyanverseai.live, live keys + live webhook, a real ₹10 top-up credited once). The DPDP review is still advised before a public launch |
 | Videos: home intro (2:10), Physics / Chemistry / Biology / sign-in explainers, LinkedIn demo (2:11) | ✅ Made with Remotion in `remotionvideos/`; site videos in the public Supabase Storage bucket `explainers`, the demo kept local |
+| Partnership form (`/partner`) for schools, founders and educators, emailed through Resend | ✅ Live since 2026-12-01 |
+| **Online Class** (`/class`): three AI teachers teach all 13 chapters (139 sections) by voice, with doubts, questions, re-teaching, quick recall and an exam corner | ✅ Live since 2026-12-02 (owner tested all three subjects) |
+| **Knowledge Library** (`/library`): science curiosity questions answered as an open book, saved as pages, PDF export | ✅ Built, tested and committed 2026-12-06; opened with the `NEXT_PUBLIC_LIBRARY_OPEN=1` flag |
 | AP SSC curriculum, Telugu chapter titles | ⏳ Waiting for official sources |
 | NCERT usage permission | ⏳ Launch blocker |
 
@@ -59,7 +64,9 @@ owner's machine and not in this repository.
   chunk metadata, never from model text. A question outside the textbook gets a short 1–2 sentence answer
   with no textbook citation.
 - **Simple and short.** Every agent answers in plain Class 10 language; detail only on request.
-- **No web search.** Answers come from the textbook and the student's own uploads.
+- **No web search.** Answers come from the textbook and the student's own uploads. The Knowledge Library
+  also explains beyond the book from the model's own science knowledge, but its textbook part and page
+  numbers still come only from retrieved NCERT passages, checked by code.
 - **Private by design.** Every table has row-level security, so a student only sees their own chats,
   notes and progress. Uploaded photos are visible only to the student. Answer keys are unreadable to
   clients. Audio is never stored. (Parent linking and consent records still exist in the database but
@@ -88,6 +95,16 @@ owner's machine and not in this repository.
 | Document Intelligence | Gemma 4 (vision) | Reads a photo of notes, a page or a diagram; code decides "needs review" |
 | Document Q&A | Sarvam 105B | Answers only from the uploaded text; code writes the "not found" reply |
 | Voice | Saaras v4, Bulbul v4 Flash | Speech to text and text to speech (female voices, configurable) |
+| **Online Class** | | |
+| Lesson Writer + Reviewer (offline) | GLM 5.3 Flash + GLM 5.3, then code checks and the owner's reading | Wrote and reviewed the lessons for all 139 sections, once, on the dev machine |
+| Doubt Solver, Understanding Checker, Question Coach, exam marking | Sarvam 105B (GLM 5.3 Flash retry) | Answer doubts from the section's NCERT text, check what the student understood, ask and judge questions; code counts the points |
+| Teachers' voices | Bulbul v4 (three edtech voices) | Bindu Ma'am (Chemistry), Arjun Sir (Physics), Tulsi Ma'am (Biology); lessons pre-recorded, replies spoken live |
+| Class leader | none (code) | The lesson plan: teach → doubts → "what did you understand?" → 2 questions → re-teach if needed |
+| **Knowledge Library** | | |
+| Gatekeeper | Sarvam Prism (Amazon Nova Micro when unsure) | Lane: science / other subject / unsafe / upset; non-science questions get a free, kind note |
+| Book search | none (code) | The same NCERT keyword search decides whether the textbook covers the question |
+| Library Writer | Claude Haiku 5.5 (Anthropic), Sarvam 105B as backup | Writes both pages for ages 12–20: textbook part, simple explanation with one everyday example, real-life use, "Did you know?", a self-check question |
+| Library Checker | none (code) | Textbook part only from the given NCERT passages, citations from passage data, never a "not in your textbook" line |
 
 ## Edge Functions (the API)
 
@@ -104,9 +121,12 @@ owner's machine and not in this repository.
 | `verify-science` | Deterministic unit conversion, calculation and equation-balance checks |
 | `topup-create-order` | Make the Razorpay order for the student's own pending top-up (amount from the database) |
 | `razorpay-webhook` | Razorpay's signed webhook (`/test`, `/live`): verifies the signature, then credits once |
+| `class-check` | Online Class: lesson payment, doubts, "what I understood" checks, questions, step-by-step clues, exam marking |
+| `library-ask` | Knowledge Library: one question → lane → NCERT search → the two book pages (saved for the student) |
+| `partner-enquiry` | Public partnership form → email to the team (spam-limited, no sign-in) |
 
 Paid functions (`tutor-chat`, `quiz-generate`, `document-process`, `document-ask`, `voice-transcribe`,
-`voice-speak`) charge the student's credits first and return the new balance.
+`voice-speak`, `class-check`, `library-ask`) charge the student's credits first and return the new balance.
 
 ## Credits and payments
 
@@ -122,7 +142,12 @@ Paid functions (`tutor-chat`, `quiz-generate`, `document-process`, `document-ask
 | Hear an answer read aloud | ₹1 |
 | "Bindu explains": an answer as a voiced whiteboard lesson (watch again free) | ₹3 |
 | Quiz (per 5 questions, checking included) | ₹2 |
-| Answer checking, progress, revision, learning advice | free |
+| Online Class: a section's lesson (once per section; replays free) | ₹2 |
+| Online Class: a doubt / an answer to the teacher's question | ₹1.50 typed, ₹2 spoken (₹1 with the teacher muted) |
+| Online Class: "what I understood" check | ₹2.50 typed, ₹3 spoken (₹2 with the teacher muted) |
+| Online Class: a 3- or 5-mark exam answer marked point by point | ₹4 (₹3 muted; speaking ₹1 per 30 s) |
+| Knowledge Library: a science question answered on two book pages | ₹5 (+₹0.50 if spoken); non-science questions free |
+| Answer checking, progress, revision, learning advice, turning Library pages, PDFs | free |
 
 Top-up packs: ₹10, ₹50, ₹100 (you get ₹110), ₹200 (you get ₹230).
 
@@ -156,10 +181,10 @@ read the photo but leave nothing to ask about it. The server still checks and ch
 | Backend platform | [Supabase](https://supabase.com): Postgres 17, Auth, Storage, Edge Functions (Deno); moved from InsForge in November 2026 |
 | Plan | Supabase Free (a GitHub Actions keep-alive pings it every 2 days); Pro before traffic grows |
 | Database | PostgreSQL with row-level security; full-text search with IDF weighting |
-| AI | [Sarvam](https://docs.sarvam.ai): Token Factory chat models, Saaras (speech-to-text), Bulbul (text-to-speech). One API key covers all |
+| AI | [Sarvam](https://docs.sarvam.ai): Token Factory chat models, Prism (decisions), Saaras (speech-to-text), Bulbul (text-to-speech). Knowledge Library writer: Claude Haiku 5.5 (Anthropic) and Amazon Nova, reached through an AI service partner in India, with Sarvam 105B as backup |
 | Agents | LangGraph.js StateGraph, TypeScript |
 | Validation & verification | zod, mathjs, custom chemical equation balancer |
-| Testing | vitest (347 unit tests), live per-agent evals with pass bars set before the run, auth + RLS isolation test (local Supabase), cloud smoke tests |
+| Testing | vitest (458 unit tests), live per-agent evals with pass bars set before the run, auth + RLS isolation test (local Supabase), cloud smoke tests |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, React Three Fiber, GSAP, Motion, `@supabase/ssr` |
 | Hosting | Vercel (frontend), Supabase (backend) |
 | Payments | Razorpay (Orders API + Checkout.js) through our own Edge Functions and a signed webhook |
@@ -248,7 +273,17 @@ npm run dev          # http://localhost:3000
 ```
 
 The site is one illustrated textbook: each section is a two-page spread and moving between sections
-turns the page. AI Tutor and My Learning appear in the navbar only after sign-in.
+turns the page. AI Tutor, My Learning and Online Class appear in the navbar only after sign-in. The
+Knowledge Library opens from a red index tab on the book's edge (and "VII Knowledge Library" on the
+Home contents); it shows "Coming soon" unless `NEXT_PUBLIC_LIBRARY_OPEN=1` is set.
+
+**Knowledge Library in short:** a 5-second painted walk-in video, then the student types or speaks a
+science question. While the librarian works, a small book turns its pages. The answer writes itself:
+**From your textbook** (NCERT text with a red chapter / page ribbon, when the book covers it), **Let's
+understand it** (simple words, one everyday example), **From the Library** (a real-life use), **Did you
+know?**, Explore next and a free **Check yourself** question. Each question is a page (Page 1, 2, 3 …);
+arrows turn both pages back and forward, the last 10 saved questions load on the next visit, and pages
+can be saved as a PDF (this page, all pages or chosen pages).
 
 ## Deployment
 
@@ -267,6 +302,7 @@ turns the page. AI Tutor and My Learning appear in the navbar only after sign-in
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the publishable key (`sb_publishable_…`, safe in the browser) |
 | `NEXT_PUBLIC_VIDEO_BASE_URL` | `<project URL>/storage/v1/object/public/explainers` |
 | `NEXT_PUBLIC_APP_URL` | `https://vigyanverseai.live` (used for sign-up, reset and OAuth redirects) |
+| `NEXT_PUBLIC_LIBRARY_OPEN` | `1` opens the Knowledge Library (set 2026-12-06); leave it out to show "Coming soon" |
 
 The secret key, database password, Razorpay keys and the Sarvam key live only in Supabase, never in Vercel.
 `NEXT_PUBLIC_` values are fixed at build time: redeploy after changing them.
@@ -323,7 +359,12 @@ database). Mastery is tracked per chapter for now; topic-level tracking needs an
 12. ✅ **Videos:** home intro, subject and sign-in explainers, LinkedIn demo video (2026-11-24)
 13. ✅ **Backend move to Supabase:** schema, auth, storage, functions, payments and data rebuilt and checked
     (November 2026); live on Supabase since 2026-11-29, InsForge leftovers removed 2026-12-01
-14. ⏳ **Public launch:** NCERT usage permission, legal review of student consent and payments by minors
+14. ✅ **Partnership form:** `/partner` for schools, founders and educators (2026-12-01)
+15. ✅ **Online Class:** three AI teachers, all 13 chapters / 139 sections voiced, doubts, checks, re-teaching,
+    quick recall, daily goal, exam corner, printable notebook (live 2026-12-02; teaching price 2026-12-04)
+16. ✅ **Knowledge Library:** curiosity questions as an open book with NCERT citations, pages, PDF export
+    (built and committed 2026-12-06)
+17. ⏳ **Public launch:** NCERT usage permission, legal review of student consent and payments by minors
     (see Privacy), native Telugu review, AP SSC chapters, pilot study
 
 Learning-outcome claims will come only from a consented pre-test / post-test pilot, never from
@@ -335,6 +376,9 @@ Users are minors. The platform collects minimal personal data (first name, board
 year only) and isolates every student's data at the database level. Uploaded documents are visible
 only to the student, and voice recordings are never stored. Payments go through Razorpay: the app never
 sees card numbers or UPI PINs, and stores only the order / payment ids and the credit history.
+Knowledge Library questions are answered by AI models run in the United States: only the words of the
+question and the matching NCERT passages are sent, never the student's name, email or account. Each
+student's Library questions are saved privately (row-level security) and deleted with the account.
 
 **Open item:** since 2026-11-15 a student does not need a parent's permission to use the AI features
 (owner decision). India's DPDP Act requires verifiable parental consent for under-18s, so a legal
