@@ -7,6 +7,6 @@ export const LIBRARY_COPY = {
   steps: [
     { title: 'Ask', text: 'Any science question: why the sky is blue, how a rocket reaches space, why onions make you cry.' },
     { title: 'Discover', text: 'What your NCERT textbook says, with the chapter and page, so it helps in the exam too.' },
-    { title: 'Learn', text: 'More than the page: how it works, a real example from India, and one quick question to check yourself.' },
+    { title: 'Learn', text: 'More than the page: how it works, a real-life example from the Library, and one quick question to check yourself.' },
   ],
 };

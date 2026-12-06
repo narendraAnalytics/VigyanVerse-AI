@@ -14,6 +14,8 @@ const GROUPS: { label: string; match: (task: string) => boolean }[] = [
   { label: 'Voice', match: (t) => t === 'voice_input' || t === 'voice_read' },
   { label: 'Quizzes (per 5 questions)', match: (t) => t === 'quiz_batch' },
   { label: 'Bindu explains', match: (t) => t === 'bindu_explain' },
+  // its own line (owner 2026-12-05); a spoken Library question's voice-to-text stays under Voice
+  { label: 'Library', match: (t) => t === 'library_ask' },
 ];
 const OTHER = 'Other';
 const REFUNDS = 'Refunds (AI could not answer)';

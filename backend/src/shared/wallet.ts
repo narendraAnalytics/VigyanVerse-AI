@@ -13,7 +13,7 @@ import { json } from './http.ts';
 export type PaidTask =
   | 'tutor_turn' | 'photo_read' | 'photo_question' | 'voice_input' | 'voice_read' | 'bindu_explain' | 'quiz_batch'
   | 'class_check' | 'class_check_voice' | 'class_dictate' | 'class_answer' | 'class_answer_voice'
-  | 'class_understood_voice' | 'class_doubt' | 'class_exam_voice' | 'class_exam' | 'class_teach';
+  | 'class_understood_voice' | 'class_doubt' | 'class_exam_voice' | 'class_exam' | 'class_teach' | 'library_ask';
 
 export type Charge =
   | { ok: true; chargeId: number | null; balancePaise: number; pricePaise: number }

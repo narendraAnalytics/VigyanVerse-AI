@@ -289,6 +289,8 @@ export const api = {
     call<{ documentId: string; status: 'ready'; text: string; confidence: number; needsReview: boolean; uncertain: string[] }>('document-process', { documentId }),
   documentAsk: (body: { documentId: string; question: string; language: Lang; wantsDetail?: boolean; title?: string }) =>
     call<DocAnswer>('document-ask', body),
+  libraryAsk: (body: { question: string; spoken: boolean }) =>
+    call<import('./library-store').LibraryReply>('library-ask', body),
   voiceTranscribe: (body: { audioBase64: string; mime: string; seconds: number; language: Lang | 'auto'; purpose?: 'question' | 'class' }) =>
     call<{ transcript: string; languageCode: string | null }>('voice-transcribe', body),
   classCheck: (body: { topicId: string; explanation: string; confidence?: number; voice: boolean; spoken?: boolean }) =>

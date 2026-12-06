@@ -9,7 +9,7 @@
 
 import { NCII_STATEMENT } from './site-copy';
 
-export const UPDATED = '1 December 2026';
+export const UPDATED = '6 December 2026';
 
 export const BUSINESS = {
   brand: 'VigyanVerse AI',
@@ -84,6 +84,9 @@ export const PRICE_LINES: { task: string; what: string; paise: number; after?: s
   { task: 'class_answer_voice', what: 'Online Class: answering your teacher’s question (spoken reply)', paise: 150, after: ', plus ₹0.50 if you speak it (₹2 in all)' },
   { task: 'class_exam_voice', what: 'Online Class: a 3- or 5-mark exam answer marked point by point (spoken feedback)', paise: 400, after: ' (₹3 with the teacher muted; speaking the answer ₹1 per 30 seconds)' },
   { task: 'class_answer', what: 'Online Class: answering with the teacher muted', paise: 100 },
+  ...(process.env.NEXT_PUBLIC_LIBRARY_OPEN === '1'
+    ? [{ task: 'library_ask', what: 'Knowledge Library: a science question answered on two book pages', paise: 500, after: ' (questions that are not about science are free; speaking it adds ₹0.50)' }]
+    : []),
 ];
 
 export function packRows(packs: { price_paise: number; credit_paise: number }[]): [string, string][] {
@@ -198,7 +201,7 @@ const FAQ: PolicyDoc = {
         ['Is my data safe?',
           'Yes. The database only lets your account read your own chats, photos and credits, your photos are private files, and all traffic is encrypted (HTTPS). We never show ads and never sell anyone’s data.'],
         ['How do I delete my account?',
-          'Email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, credits) within 7 days. You can delete a single photo yourself at any time in the AI Tutor.'],
+          'Email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, Library questions, credits) within 7 days. You can delete a single photo yourself at any time in the AI Tutor.'],
         ['How do I contact you?',
           `Email ${BUSINESS.email}. We reply ${BUSINESS.replyTime}. For a payment problem, add the Razorpay payment ID (it starts with "pay_").`],
       ] }],
@@ -422,6 +425,7 @@ export const POLICIES: PolicyDoc[] = [
             'Learning: your questions, the answers, quizzes and results, and your chapter progress, so you can come back to them.',
             'Photos you upload, and the text read from them, until you delete them (deleting a photo also deletes its chat).',
             '"Bindu explains" lessons you buy: the spoken audio of that answer, so you can replay it.',
+            'Knowledge Library: your questions and their answers, so you can turn back to them later.',
             'Credits: your balance, top-ups and what each task cost. Razorpay handles card, UPI and bank details; we never see them.',
           ] },
           { p: 'Voice questions are turned into text and the recording is thrown away straight away: we never store your voice.' },
@@ -441,11 +445,13 @@ export const POLICIES: PolicyDoc[] = [
             ['Supabase', 'Our database, file storage, sign-in and server code (servers in Singapore)'],
             ['Resend', 'Sends the 6-digit sign-up and password reset codes to your email, and partnership form messages to our inbox'],
             ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, and the voice features'],
+            ['Anthropic and Amazon (United States)', 'Make the AI models (Claude and Amazon Nova) that write Knowledge Library answers, reached through an AI service partner in India'],
             ['Vercel', 'Hosts the website'],
             ['Razorpay', 'Processes payments'],
             ['Google / GitHub', 'Sign-in, only if you choose it'],
           ] },
           { p: 'Each of them gets only what it needs for its job.' },
+          { p: 'Knowledge Library questions are answered by AI models run in the United States. Only the words of your question (and the matching textbook passages) are sent: never your name, email address or account. Our AI service partner deletes its records of a question within 7 days and does not use questions to train AI models.' },
         ],
       },
       {
@@ -480,7 +486,7 @@ export const POLICIES: PolicyDoc[] = [
           { list: [
             'See or correct your data: most of it is in the app; or write to us.',
             'Delete a photo yourself at any time in the AI Tutor.',
-            'Delete your whole account: email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, credits) within 7 days. Razorpay keeps its own payment records as the law requires.',
+            'Delete your whole account: email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, Library questions, credits) within 7 days. Razorpay keeps its own payment records as the law requires.',
             'A parent or guardian can write to us to see, correct or delete their child’s data.',
           ] },
         ],

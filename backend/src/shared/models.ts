@@ -18,7 +18,8 @@ export type ModelTask =
   | 'class_check'
   | 'class_keypoints'
   | 'class_lessons'
-  | 'class_review';
+  | 'class_review'
+  | 'library';
 
 export interface ModelRoute {
   model: string;
@@ -96,6 +97,9 @@ export const MODEL_ROUTES: Record<ModelTask, ModelRoute> = {
   docqa: { model: 'sarvam-105b', api: 'v2', maxTokens: 500, temperature: 0.2, json: true, reasoningEffort: 'none', fallback: 'glm5.3-flash', timeoutMs: 8_000 },
   // Phase 6b (agents/document.ts): one image per call, JSON mode.
   vision: { model: 'gemma4', api: 'v2', maxTokens: 1500, temperature: 0, json: true },
+  // Knowledge Library FALLBACK writer (agents/library.ts, 2026-12-05): the main writer is Claude Haiku 5.5 on AICredits
+  // (shared/aicredits.ts); this route is used only when that fails. Same JSON prompt; reasoning off; GLM after.
+  library: { model: 'sarvam-105b', api: 'v2', maxTokens: 1400, temperature: 0.3, json: true, reasoningEffort: 'none', fallback: 'glm5.3-flash', timeoutMs: 9_000 },
   voice_dialogue: { model: 'sarvam-105b-conversations', api: 'v2', maxTokens: 400, temperature: 0.4 },
 };
 
