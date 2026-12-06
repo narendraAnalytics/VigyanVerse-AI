@@ -18,7 +18,8 @@ const GROUPS: { label: string; match: (task: string) => boolean }[] = [
   { label: 'Library', match: (t) => t === 'library_ask' },
 ];
 const OTHER = 'Other';
-const REFUNDS = 'Refunds (AI could not answer)';
+/** One refund line per feature (owner 2026-12-06): "Refund: Online Class (AI could not answer)". */
+export const refundLabel = (feature: string) => `Refund: ${feature} (AI could not answer)`;
 
 /** "23 Nov, 2:01 pm": the time tells two top-ups on the same day apart. */
 const shortDate = (iso: string) => {
@@ -33,11 +34,15 @@ export function buildReceipt(rows: ReceiptRow[], openingPaise: number): Receipt 
     if (r.kind === 'topup') lines.push({ label: `Top-up, ${shortDate(r.created_at)} (Razorpay)`, qty: 1, paise: r.delta_paise, sign: '+' });
   }
   const spent = new Map<string, { qty: number; paise: number }>();
-  let refunds = { qty: 0, paise: 0 };
+  const refunds = new Map<string, { qty: number; paise: number }>();
   for (const r of rows) {
     if (r.kind === 'topup') continue;
-    if (r.kind === 'refund') { refunds = { qty: refunds.qty + 1, paise: refunds.paise + r.delta_paise }; continue; }
     const label = GROUPS.find((g) => g.match(r.task ?? ''))?.label ?? OTHER;
+    if (r.kind === 'refund') {
+      const cur = refunds.get(label) ?? { qty: 0, paise: 0 };
+      refunds.set(label, { qty: cur.qty + 1, paise: cur.paise + r.delta_paise });
+      continue;
+    }
     const cur = spent.get(label) ?? { qty: 0, paise: 0 };
     spent.set(label, { qty: cur.qty + 1, paise: cur.paise - r.delta_paise });
   }
@@ -45,7 +50,10 @@ export function buildReceipt(rows: ReceiptRow[], openingPaise: number): Receipt 
     const g = spent.get(label);
     if (g && g.qty) lines.push({ label, qty: g.qty, paise: g.paise, sign: '-' });
   }
-  if (refunds.qty) lines.push({ label: REFUNDS, qty: refunds.qty, paise: refunds.paise, sign: '+' });
+  for (const label of [...GROUPS.map((g) => g.label), OTHER]) {
+    const g = refunds.get(label);
+    if (g && g.qty) lines.push({ label: refundLabel(label), qty: g.qty, paise: g.paise, sign: '+' });
+  }
   return { lines, closingPaise: rows.length ? rows[rows.length - 1].balance_after_paise : openingPaise, empty: rows.length === 0 };
 }
 

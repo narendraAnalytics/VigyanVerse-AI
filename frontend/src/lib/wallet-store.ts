@@ -136,9 +136,12 @@ export async function loadReceiptMonths(): Promise<void> {
   await loadReceiptMonth(receiptView.get().month ?? months[0]);
 }
 
-/** One month's rows (oldest first, read in pages of 1,000) and the balance just before it. */
-export async function loadReceiptMonth(key: string): Promise<void> {
-  receiptView.set({ month: key, loading: true, error: null });
+/**
+ * One month's rows (oldest first, read in pages of 1,000) and the balance just before it. `quiet` = a live refresh of
+ * the month on screen (owner 2026-12-06: this month's receipt updates after every charge / top-up): no dimming.
+ */
+export async function loadReceiptMonth(key: string, quiet = false): Promise<void> {
+  receiptView.set(quiet ? { month: key } : { month: key, loading: true, error: null });
   const { from, to } = monthRange(key);
   const db = supabase();
   const rows: ReceiptRow[] = [];

@@ -8,11 +8,13 @@ import { ChevronLeft, ChevronRight, Download, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { usePreview } from '@/components/book/page-context';
-import { loadReceiptMonth, loadReceiptMonths, receiptView } from '@/lib/wallet-store';
-import { amountInWords, buildReceipt, monthLabel, receiptNumber, type Receipt, type ReceiptLine } from '@/lib/receipt';
+import { loadReceiptMonth, loadReceiptMonths, receiptView, wallet } from '@/lib/wallet-store';
+import { amountInWords, buildReceipt, monthKey, monthLabel, receiptNumber, type Receipt, type ReceiptLine } from '@/lib/receipt';
 
 const ISSUER = { name: 'VigyanVerse AI', tag: 'Online learning for Class 10 Science', site: 'vigyanverseai.live', email: 'admin@vigyanverseai.live' };
 const FOOT = 'This is a computer-generated statement of your credits, not a tax invoice. No signature needed.';
+const LIVE_NOTE = 'This month so far: it updates after every use and top-up, and is final when the month ends.';
+const thisMonth = () => monthKey(new Date().toISOString());
 
 /** 40.00 (receipt style: always two decimals, Indian grouping). */
 const amt = (paise: number) => (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -22,7 +24,14 @@ export function ReceiptTab() {
   const preview = usePreview();
   const { user, profile } = useAuth();
   const v = useStore(receiptView);
-  useEffect(() => { if (!preview && user && !v.months.length) void loadReceiptMonths(); }, [preview, user, v.months.length]);
+  const balance = useStore(wallet).balancePaise;
+  // Live (owner 2026-12-06): opening the tab always reads the months again (a new month appears, this month is fresh) ...
+  useEffect(() => { if (!preview && user) void loadReceiptMonths(); }, [preview, user]);
+  // ... and while this month is on screen, every change of the balance (a charge, refund or top-up) refreshes it.
+  useEffect(() => {
+    const m = receiptView.get().month;
+    if (!preview && user && m && m === thisMonth()) void loadReceiptMonth(m, true);
+  }, [preview, user, balance]);
 
   if (v.error) return <p className="mt-3 text-pencil">{v.error}</p>;
   if (!v.month) return <div className="mt-3 h-72 animate-pulse rounded-lg bg-ink/10" />;
@@ -33,24 +42,32 @@ export function ReceiptTab() {
   const receipt = buildReceipt(v.rows, v.openingPaise);
   const number = receiptNumber(user?.id ?? '', v.month);
   const name = profile?.display_name || 'Student';
+  const live = v.month === thisMonth();
 
   return (
     <div className="mt-3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <button type="button" disabled={!older} onClick={() => older && void loadReceiptMonth(older)} aria-label="Earlier month"
           className="rounded-full p-1.5 text-ink-soft hover:bg-ink/5 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
-        <span className="font-display text-lg">{monthLabel(v.month)}</span>
+        <span className="flex flex-col items-center leading-tight">
+          <span className="font-display text-lg">{monthLabel(v.month)}</span>
+          {live && (
+            <span className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#1f5e3a]">
+              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-[#2f8a55]" />This month so far · live
+            </span>
+          )}
+        </span>
         <button type="button" disabled={!newer} onClick={() => newer && void loadReceiptMonth(newer)} aria-label="Later month"
           className="rounded-full p-1.5 text-ink-soft hover:bg-ink/5 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
       </div>
 
       <div className={v.loading ? 'pointer-events-none opacity-50 transition-opacity' : 'transition-opacity'}>
-        <ReceiptPaper receipt={receipt} number={number} name={name} month={v.month} />
+        <ReceiptPaper receipt={receipt} number={number} name={name} month={v.month} live={live} />
       </div>
 
       <div className="mt-3 flex items-center justify-end gap-3">
         {v.loading && <Loader2 aria-hidden className="h-4 w-4 animate-spin text-ink-faint" />}
-        <button type="button" disabled={v.loading} onClick={() => saveReceiptPdf(receipt, number, name, v.month!)}
+        <button type="button" disabled={v.loading} onClick={() => saveReceiptPdf(receipt, number, name, v.month!, live)}
           className="inline-flex items-center gap-1.5 rounded-full border border-ink/25 px-3.5 py-1.5 text-sm font-semibold hover:bg-ink/5 disabled:opacity-40">
           <Download aria-hidden className="h-4 w-4" /> Save as PDF
         </button>
@@ -59,7 +76,7 @@ export function ReceiptTab() {
   );
 }
 
-function ReceiptPaper({ receipt, number, name, month }: { receipt: Receipt; number: string; name: string; month: string }) {
+function ReceiptPaper({ receipt, number, name, month, live }: { receipt: Receipt; number: string; name: string; month: string; live: boolean }) {
   return (
     <article className="fee-receipt" aria-label={`Credits receipt for ${monthLabel(month)}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -79,7 +96,7 @@ function ReceiptPaper({ receipt, number, name, month }: { receipt: Receipt; numb
         <div><dt className="inline text-[#6b5434]">Receipt No: </dt><dd className="inline font-semibold tabular-nums">{number}</dd></div>
         <div className="text-right"><dt className="inline text-[#6b5434]">Date: </dt><dd className="inline">{today()}</dd></div>
         <div><dt className="inline text-[#6b5434]">Student: </dt><dd className="inline font-semibold">{name}</dd></div>
-        <div className="text-right"><dt className="inline text-[#6b5434]">Month: </dt><dd className="inline">{monthLabel(month)}</dd></div>
+        <div className="text-right"><dt className="inline text-[#6b5434]">Month: </dt><dd className="inline">{monthLabel(month)}{live ? ' (so far)' : ''}</dd></div>
       </dl>
 
       <table className="w-full border-collapse text-[12.5px] text-[#2b1f0e]">
@@ -111,7 +128,7 @@ function ReceiptPaper({ receipt, number, name, month }: { receipt: Receipt; numb
       <p className="mt-2 text-[12px] text-[#3b2a12]"><span className="text-[#6b5434]">Amount in words: </span><span className="font-semibold italic">{amountInWords(receipt.closingPaise)}</span></p>
 
       <footer className="mt-3 flex items-end justify-between gap-3">
-        <p className="max-w-[62%] text-[10.5px] leading-snug text-[#6b5434]">{FOOT}</p>
+        <p className="max-w-[62%] text-[10.5px] leading-snug text-[#6b5434]">{live && <span className="mb-1 block font-semibold text-[#1f5e3a]">{LIVE_NOTE}</span>}{FOOT}</p>
         <span aria-hidden className="fee-receipt-seal">VIGYANVERSE<br /><span className="text-[13px]">★ AI ★</span><br />CREDITS</span>
       </footer>
     </article>
@@ -136,7 +153,7 @@ function Line({ line, n }: { line: ReceiptLine; n: number }) {
 // ---------------------------------------------------------------------------
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-export function saveReceiptPdf(receipt: Receipt, number: string, name: string, month: string) {
+export function saveReceiptPdf(receipt: Receipt, number: string, name: string, month: string, live = false) {
   const logo = `${window.location.origin}/logo.png`;
   const rows = receipt.lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td>${esc(l.label)}</td><td class="r">${l.qty ?? ''}</td>`
     + `<td class="r${l.sign === '+' ? ' plus' : ''}">${l.sign === '+' ? '+ ' : l.sign === '-' ? '&minus; ' : ''}${amt(l.paise)}</td></tr>`).join('')
@@ -172,12 +189,12 @@ export function saveReceiptPdf(receipt: Receipt, number: string, name: string, m
   <header><img src="${logo}" alt="VigyanVerse AI logo"><div><h1>${ISSUER.name.toUpperCase()}</h1><p class="tag">${ISSUER.tag}</p>
     <p class="contact">${ISSUER.site} · ${ISSUER.email}</p></div><span class="title">CREDITS RECEIPT</span></header>
   <div class="meta"><div><span class="k">Receipt No:</span> <b>${esc(number)}</b></div><div class="r"><span class="k">Date:</span> ${esc(today())}</div>
-    <div><span class="k">Student:</span> <b>${esc(name)}</b></div><div class="r"><span class="k">Month:</span> ${esc(monthLabel(month))}</div></div>
+    <div><span class="k">Student:</span> <b>${esc(name)}</b></div><div class="r"><span class="k">Month:</span> ${esc(monthLabel(month))}${live ? ' (so far)' : ''}</div></div>
   <table><thead><tr><th>S.No</th><th>Particulars</th><th class="r">Qty</th><th class="r">Amount (&#8377;)</th></tr></thead>
     <tbody>${rows}</tbody>
     <tfoot><tr><td></td><td>CLOSING BALANCE</td><td></td><td class="r">${amt(receipt.closingPaise)}</td></tr></tfoot></table>
   <p class="words"><span class="k">Amount in words:</span> <i>${esc(amountInWords(receipt.closingPaise))}</i></p>
-  <footer><p>${FOOT}</p><div class="seal">VIGYANVERSE<br>&#9733; AI &#9733;<br>CREDITS</div></footer>
+  <footer><p>${live ? `<b style="color:#1f5e3a">${esc(LIVE_NOTE)}</b><br>` : ''}${FOOT}</p><div class="seal">VIGYANVERSE<br>&#9733; AI &#9733;<br>CREDITS</div></footer>
 </div>
 <script>window.onload = () => setTimeout(() => window.print(), 400);</script>
 </body></html>`;

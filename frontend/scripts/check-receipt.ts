@@ -38,11 +38,11 @@ assert.deepEqual([byLabel('Quizzes (per 5 questions)')?.qty, byLabel('Quizzes (p
 assert.deepEqual([byLabel('Bindu explains')?.qty, byLabel('Bindu explains')?.paise], [1, 300]);
 assert.deepEqual([byLabel('Voice')?.qty, byLabel('Voice')?.paise], [2, 150]);
 assert.deepEqual([byLabel('Other')?.qty, byLabel('Other')?.paise], [1, 25]);
-assert.deepEqual([byLabel('Refunds (AI could not answer)')?.qty, byLabel('Refunds (AI could not answer)')?.paise, byLabel('Refunds (AI could not answer)')?.sign], [1, 50, '+']);
+assert.deepEqual([byLabel('Refund: Voice (AI could not answer)')?.qty, byLabel('Refund: Voice (AI could not answer)')?.paise, byLabel('Refund: Voice (AI could not answer)')?.sign], [1, 50, '+']);
 assert.equal(byLabel('Photos read'), undefined, 'zero groups are left out');
 assert.deepEqual(r.lines.map((l) => l.label), [
   'Opening balance', 'Top-up, 3 Dec, 10:30 am (Razorpay)', 'Top-up, 18 Dec, 10:30 am (Razorpay)', 'Online Class', 'AI Tutor questions',
-  'Voice', 'Quizzes (per 5 questions)', 'Bindu explains', 'Other', 'Refunds (AI could not answer)',
+  'Voice', 'Quizzes (per 5 questions)', 'Bindu explains', 'Other', 'Refund: Voice (AI could not answer)',
 ]);
 
 // Empty month and the very first month.
@@ -54,7 +54,7 @@ assert.equal(first.closingPaise, 1000);
 
 // Only refunds: no top-up or spending rows.
 const onlyRefund = buildReceipt([row('refund', 'tutor_turn', 50, 550, '2026-12-01T05:00:00Z')], 500);
-assert.deepEqual(onlyRefund.lines.map((l) => l.label), ['Opening balance', 'Refunds (AI could not answer)']);
+assert.deepEqual(onlyRefund.lines.map((l) => l.label), ['Opening balance', 'Refund: AI Tutor questions (AI could not answer)']);
 
 // Words (Indian numbering).
 assert.equal(amountInWords(6050), 'Rupees Sixty and Fifty Paise Only');
@@ -73,3 +73,16 @@ assert.deepEqual(monthsBetween('2026-11', '2027-01'), ['2027-01', '2026-12', '20
 assert.deepEqual(monthsBetween('2026-12', '2026-12'), ['2026-12']);
 
 console.log('receipt checks PASS');
+
+// Refunds per feature (owner 2026-12-06): one line each, in the receipt's group order.
+const twoRefunds = buildReceipt([
+  row('refund', 'library_ask', 500, 1500, '2026-12-02T05:00:00Z'),
+  row('refund', 'class_understood_voice', 200, 1700, '2026-12-02T06:00:00Z'),
+  row('refund', 'class_check', 200, 1900, '2026-12-02T07:00:00Z'),
+], 1000);
+assert.deepEqual(twoRefunds.lines.map((l) => [l.label, l.qty, l.paise]), [
+  ['Opening balance', null, 1000],
+  ['Refund: Online Class (AI could not answer)', 2, 400],
+  ['Refund: Library (AI could not answer)', 1, 500],
+]);
+console.log('refund-per-feature checks PASS');
