@@ -23,15 +23,31 @@ import { usePreview } from '@/components/book/page-context';
 const peekStore = createStore({ peek: false });
 
 
-export function LibraryLeft() {
+/**
+ * Inside only while signed in (owner 2026-12-07): "inside" is remembered per tab, so after a sign-out the book used to
+ * stay open at the ask page. Signed out -> forget it and show the entrance. While auth is still loading keep the
+ * remembered phase, so a reload does not flash the entrance.
+ */
+function useInside() {
   const { phase } = useStore(library);
+  const auth = useAuth();
+  const preview = usePreview();
+  const signedOut = !auth.loading && !auth.user;
+  useEffect(() => {
+    if (!preview && signedOut && phase !== 'outside') leaveLibrary();
+  }, [preview, signedOut, phase]);
+  return phase === 'inside' && !signedOut;
+}
+
+export function LibraryLeft() {
+  const inside = useInside();
   useEffect(() => { decideLibrary(); }, []);
-  return phase === 'inside' ? <LibTurn><AskPage /></LibTurn> : <Entrance />;
+  return inside ? <LibTurn><AskPage /></LibTurn> : <Entrance />;
 }
 
 export function LibraryRight() {
-  const { phase } = useStore(library);
-  return phase === 'inside' ? <LibTurn><KnowMorePage /></LibTurn> : <EnterPage />;
+  const inside = useInside();
+  return inside ? <LibTurn><KnowMorePage /></LibTurn> : <EnterPage />;
 }
 
 /**
