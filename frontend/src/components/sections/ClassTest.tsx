@@ -10,6 +10,7 @@
 // page); after the before-class check only the score, so the before / after number still shows what the class taught.
 import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
+import { ClipboardCheck, Eye, Lock, Play, RotateCcw, Trophy } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useStore } from '@/lib/store';
 import { classroom, startChapter } from '@/lib/class-store';
@@ -19,6 +20,7 @@ import {
   type TestResult,
 } from '@/lib/chapter-test-store';
 import type { QuizReview } from '@/lib/api';
+import './class-checks.css';
 
 const BOARD_GHOST = 'ghost-button !border-[#f3ead0]/50 !text-[#f3ead0]';
 
@@ -33,8 +35,97 @@ export function useTestOffer(chapterId: string | null, learned: number, total: n
   return chapterId ? testOffer(chapterId, learned, total, t) : null;
 }
 
-/** Before the first section: "try 10 quick questions" (free, skippable). Replaces the start buttons on the board. */
-export function PreTestOffer({ chapterId, resume }: { chapterId: string; resume: boolean }) {
+/**
+ * The chapter's two checks as two coloured boxes (owner 2026-12-08): BEFORE (mint, clipboard) and AFTER (gold, trophy).
+ * Always on the chapter board once the chapter's question bank is ready, so a before-class score stays visible after
+ * the result screen is closed (it used to vanish until the after-class check opened). The after-class box is LOCKED
+ * until every section is learned; hover / focus shows a hand-written note with how many sections are left.
+ */
+export function ChapterChecks({ chapterId, done, total }: { chapterId: string; done: number; total: number }) {
+  const t = useStore(chapterTests);
+  if (!t.ready.includes(chapterId)) return null;
+  const g = t.gains[chapterId];
+  const busy = t.phase === 'starting';
+  const left = Math.max(0, total - done);
+  const unlocked = total > 0 && left === 0;
+  const locked = !unlocked && g?.post_score == null;
+
+  let before: ReactNode;
+  if (g?.pre_status === 'started') {
+    before = <>
+      <p className="check-sub">You started it. Finish it while the time lasts.</p>
+      <div><button type="button" className="check-btn" disabled={busy} onClick={() => void startTest(chapterId, 'chapter_pre')}>
+        <Play className="h-4 w-4" aria-hidden /> Continue</button></div>
+    </>;
+  } else if (g?.pre_score != null && (g.pre_status === 'done' || g.pre_status === 'expired')) {
+    before = <>
+      <p className="check-score">{fmt(g.pre_score)}<small>of</small>{fmt(g.pre_max)}</p>
+      <p className="check-sub">Your starting point. The answers open after the after-class check.</p>
+    </>;
+  } else if (g?.pre_status === 'skipped' || g?.pre_status === 'expired' || done > 0) {
+    before = <p className="check-sub">{g?.pre_status === 'skipped' ? 'Skipped. ' : 'Not taken. '}It is only for the very start of a chapter.</p>;
+  } else {
+    before = <>
+      <p className="check-sub">10 quick questions. No marks, guessing is fine.</p>
+      <div><button type="button" className="check-btn" disabled={busy} onClick={() => void startTest(chapterId, 'chapter_pre')}>
+        <Play className="h-4 w-4" aria-hidden /> Try it (free)</button></div>
+    </>;
+  }
+
+  let after: ReactNode;
+  if (g?.post_score != null) {
+    const gain = g.pre_status === 'done' && g.pre_score != null ? Number(g.post_score) - Number(g.pre_score) : null;
+    after = <>
+      <p className="check-score">{fmt(g.post_score)}<small>of</small>{fmt(g.post_max)}</p>
+      <p className="check-sub">{gain !== null && gain > 0 ? `Up ${fmt(gain)} from before the class. Well done!` : 'Your after-class score.'}</p>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" className="check-btn" onClick={() => void openReview(chapterId)}><Eye className="h-4 w-4" aria-hidden /> See the answers</button>
+        <button type="button" className="check-btn is-soft" disabled={busy} onClick={() => void startTest(chapterId, 'chapter_post')}>
+          <RotateCcw className="h-4 w-4" aria-hidden /> Practise</button>
+      </div>
+    </>;
+  } else if (unlocked) {
+    after = <>
+      <p className="check-sub">You learned every section. See how much you learned!</p>
+      <div><button type="button" className="check-btn" disabled={busy} onClick={() => void startTest(chapterId, 'chapter_post')}>
+        <Play className="h-4 w-4" aria-hidden /> Take the check (free)</button></div>
+    </>;
+  } else {
+    after = <>
+      <p className="check-sub">Opens when you learn all {total} sections.</p>
+      <div className="check-bar" aria-hidden><span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></div>
+      <p className="check-sub">{done} of {total} learned</p>
+    </>;
+  }
+
+  const lockNote = `Learn ${left} more section${left === 1 ? '' : 's'} to unlock it!`;
+  return (
+    <div className="space-y-1.5">
+      <div className="check-row">
+        <div className="check-box check-before">
+          <div className="check-head">
+            <span className="check-icon"><ClipboardCheck className="h-5 w-5" aria-hidden /></span>
+            <p className="check-title">Before-class check</p>
+          </div>
+          {before}
+        </div>
+        <div className={clsx('check-box check-after', locked && 'is-locked')}
+          {...(locked ? { tabIndex: 0, 'aria-label': `After-class check, locked. ${lockNote}` } : {})}>
+          <div className="check-head">
+            <span className="check-icon">{locked ? <Lock className="h-5 w-5" aria-hidden /> : <Trophy className="h-5 w-5" aria-hidden />}</span>
+            <p className="check-title">After-class check</p>
+          </div>
+          {after}
+          {locked && <span className="check-note" aria-hidden>{lockNote}</span>}
+        </div>
+      </div>
+      {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
+    </div>
+  );
+}
+
+/** Before the first section: why the quick check, the two boxes, and "Skip, start the lesson". Replaces the start buttons. */
+export function PreTestOffer({ chapterId, resume, done, total }: { chapterId: string; resume: boolean; done: number; total: number }) {
   const c = useChapter(chapterId);
   const t = useStore(chapterTests);
   const [busy, setBusy] = useState(false);
@@ -57,48 +148,12 @@ export function PreTestOffer({ chapterId, resume }: { chapterId: string; resume:
         )}
       </p>
       <p className="chalk text-sm opacity-75">During the check, {teacher.title}, the tutor and the Library wait outside, so it shows what YOU know.</p>
-      {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
-      <div className="board-actions flex flex-wrap gap-2 pt-1">
-        <button type="button" className="ink-button" disabled={busy || t.phase === 'starting'} onClick={() => void startTest(chapterId, 'chapter_pre')}>
-          {resume ? 'Continue the quick check' : 'Try the quick check (free)'}
-        </button>
-        {!resume && (
-          <button type="button" className={BOARD_GHOST} disabled={busy} onClick={() => void skip()}>Skip, start the lesson</button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Every section learned: the after-class check, or (once taken) the before / after line + answers. */
-export function PostTestOffer({ chapterId }: { chapterId: string }) {
-  const c = useChapter(chapterId);
-  const t = useStore(chapterTests);
-  if (!c) return null;
-  const g = t.gains[chapterId];
-  if (g?.post_score != null) {
-    const pre = g.pre_status === 'done' && g.pre_score != null ? `${fmt(g.pre_score)}/${fmt(g.pre_max)}` : null;
-    return (
-      <div className="space-y-2 rounded-lg border border-[#f3ead0]/30 p-3">
-        <p className="chalk text-lg">
-          {pre ? <>Before the class: <span className="chalk-yellow">{pre}</span>. After: <span className="chalk-yellow">{fmt(g.post_score)}/{fmt(g.post_max)}</span>.</>
-            : <>Your after-class check: <span className="chalk-yellow">{fmt(g.post_score)}/{fmt(g.post_max)}</span>.</>}
-        </p>
-        {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
-        <div className="board-actions flex flex-wrap gap-2">
-          <button type="button" className={BOARD_GHOST} onClick={() => void openReview(chapterId)}>See the answers</button>
-          <button type="button" className={BOARD_GHOST} disabled={t.phase === 'starting'} onClick={() => void startTest(chapterId, 'chapter_post')}>Practise with new questions</button>
+      <ChapterChecks chapterId={chapterId} done={done} total={total} />
+      {!resume && (
+        <div className="board-actions flex flex-wrap gap-2 pt-1">
+          <button type="button" className={BOARD_GHOST} disabled={busy || t.phase === 'starting'} onClick={() => void skip()}>Skip, start the lesson</button>
         </div>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-2 rounded-lg border border-[#f3ead0]/30 p-3">
-      <p className="chalk text-lg">You learned every section. <span className="chalk-yellow">Ready to see how much you learned?</span> Try 10 new questions (free, about 10 minutes).</p>
-      {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
-      <div className="board-actions flex flex-wrap gap-2">
-        <button type="button" className="ink-button" disabled={t.phase === 'starting'} onClick={() => void startTest(chapterId, 'chapter_post')}>Take the after-class check</button>
-      </div>
+      )}
     </div>
   );
 }

@@ -43,7 +43,11 @@ import {
 const NUMERIC_SECTIONS: Record<number, string[]> = { 9: ['9.2.4', '9.3.7'], 10: [], 11: ['11.4', '11.6.1', '11.7'], 12: [] };
 // Hand-made slot plans (10 sections in NCERT order) where the weight plan would leave out exam-core sections.
 // Ch 9 has 15 sections: the weight plan dropped the mirror / lens formula numericals and the power of a lens.
+// Ch 1: the weight plan spent 2 slots on balancing and dropped double displacement, corrosion and rancidity.
+// Ch 3: it dropped displacement by metals, the reactivity series and prevention of corrosion.
 const SLOT_PLAN: Record<number, string[]> = {
+  1: ['1.1', '1.1.2', '1.2.1', '1.2.2', '1.2.3', '1.2.4', '1.2.5', '1.2.5', '1.3.1', '1.3.2'],
+  3: ['3.1.1', '3.1.2', '3.2.1', '3.2.4', '3.2.5', '3.3', '3.3.1', '3.4.4', '3.4.6', '3.5.1'],
   9: ['9.1', '9.2', '9.2.2', '9.2.4', '9.3.1', '9.3.2', '9.3.3', '9.3.5', '9.3.7', '9.3.8'],
 };
 
@@ -340,7 +344,8 @@ async function write(part: { slot: Slot; want: number }[], bank: Bank, fixes: Ma
     const entry = s.success ? part.find((p) => p.slot.slot === s.data.slot) : undefined;
     if (!s.success || !entry) { unreadable.push('a slot entry without a known slot number'); continue; }
     for (const v of s.data.versions) {
-      const q = ModelQuestion.safeParse(v);
+      // Haiku often types an assertion-reason MCQ as "reason" / "assertion-reason" (whole slot lost, Ch 1-3 2026-12-08).
+      const q = ModelQuestion.safeParse(entry.slot.type === 'mcq' && v && typeof v === 'object' ? { ...v, type: 'mcq' } : v);
       if (q.success) got.push({ slot: entry.slot, raw: q.data });
       else unreadable.push(q.error.issues.slice(0, 2).map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
     }

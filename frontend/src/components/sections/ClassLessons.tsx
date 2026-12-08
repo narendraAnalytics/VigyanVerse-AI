@@ -16,7 +16,7 @@ import {
 } from '@/lib/class-store';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
-import { PostTestOffer, PreTestOffer, useTestOffer } from './ClassTest';
+import { ChapterChecks, PreTestOffer, useTestOffer } from './ClassTest';
 
 export const SUBJECTS: { id: Subject; label: string }[] = [
   { id: 'physics', label: 'Physics' }, { id: 'chemistry', label: 'Chemistry' }, { id: 'biology', label: 'Biology' },
@@ -273,9 +273,9 @@ export function MapBoard() {
         {done > 0 && <> You have learned <span className="chalk-yellow">{done}</span> already.</>}
       </p>
       {(offer === 'pre' || offer === 'pre_resume') ? (
-        <PreTestOffer chapterId={c.id} resume={offer === 'pre_resume'} />
+        <PreTestOffer chapterId={c.id} resume={offer === 'pre_resume'} done={done} total={total} />
       ) : (<>
-      {(offer === 'post' || offer === 'post_done') && <PostTestOffer chapterId={c.id} />}
+      <ChapterChecks chapterId={c.id} done={done} total={total} />
       <div className="flex flex-wrap gap-2 pt-1">
         <ClassButton topic={done === total ? chapterParts(c.id, s)[0] : part} onClick={() => void startChapter(c.id, done === total ? chapterParts(c.id, s)[0]?.id : undefined)}>{label}</ClassButton>
         <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>
@@ -382,7 +382,6 @@ export function NextPartButton({ board = false, className }: { board?: boolean; 
 export function ChapterEndBoard({ firstName }: { firstName: string }) {
   const s = useStore(classroom);
   const prog = s.chapterId ? chapterProgress(s.chapterId, s) : { done: 0, total: 0 };
-  const offer = useTestOffer(s.chapterId, prog.done, prog.total);
   const c = s.chapters.find((x) => x.id === s.chapterId);
   if (!c) return null;
   const { done, total } = prog;
@@ -400,7 +399,7 @@ export function ChapterEndBoard({ firstName }: { firstName: string }) {
         You learned <span className="chalk-yellow">{done} of {total}</span> sections.
         {done < total && ' The others are waiting for you on the lesson path.'}
       </p>
-      {(offer === 'post' || offer === 'post_done') && <PostTestOffer chapterId={c.id} />}
+      <ChapterChecks chapterId={c.id} done={done} total={total} />
       <div className="flex flex-wrap gap-2 pt-1">
         {nextC && <ClassButton topic={resumePart(nextC.id, s)} onClick={() => void goNextChapter()}>Next chapter, please ({nextC.title_en})</ClassButton>}
         <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>
