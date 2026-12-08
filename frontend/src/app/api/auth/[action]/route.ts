@@ -107,7 +107,12 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ action
       // PKCE: the code verifier goes into a cookie through serverClient(); /api/auth/callback finishes it.
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: body.provider as 'google' | 'github',
-        options: { redirectTo: `${APP_URL}/api/auth/callback`, skipBrowserRedirect: true },
+        options: {
+          redirectTo: `${APP_URL}/api/auth/callback`, skipBrowserRedirect: true,
+          // Always show Google's "Choose an account" (2026-12-08): without it Google silently reused the account last
+          // used in the browser, so on a shared family / school computer a student could land in someone else's account.
+          ...(body.provider === 'google' ? { queryParams: { prompt: 'select_account' } } : {}),
+        },
       });
       if (error || !data.url) return errorOf(error, 'Could not start sign-in.');
       return reply({ url: data.url });

@@ -52,11 +52,14 @@ export default withCors(async function (req: Request): Promise<Response> {
   if (consent.data !== true) return json({ error: 'consent_required' }, 403);
 
   // 2. The student's own assessment (RLS) must still be open.
-  const assessmentRes = await db.from('assessments').select('id, language, submitted_at, timer_started_at, time_limit_seconds').eq('id', body.assessmentId).limit(1);
+  const assessmentRes = await db.from('assessments').select('id, kind, chapter_id, language, submitted_at, timer_started_at, time_limit_seconds').eq('id', body.assessmentId).limit(1);
   if (assessmentRes.error) return json({ error: 'assessment_failed' }, 500);
-  const assessment = (assessmentRes.data as { id: string; language: 'en' | 'te'; submitted_at: string | null; timer_started_at: string | null; time_limit_seconds: number | null }[] | null)?.[0];
+  const assessment = (assessmentRes.data as { id: string; kind: string; chapter_id: string | null; language: 'en' | 'te'; submitted_at: string | null; timer_started_at: string | null; time_limit_seconds: number | null }[] | null)?.[0];
   if (!assessment) return json({ error: 'assessment_not_found' }, 404);
   if (assessment.submitted_at) return json({ error: 'already_submitted' }, 409);
+  // Chapter pre / post tests (measured learning): marked by code only (free, no AI), the pre-test's answers stay hidden
+  // until the first post-test (quiz_review), and the post-test returns the before / after numbers.
+  const chapterTest = assessment.kind === 'chapter_pre' || assessment.kind === 'chapter_post';
 
   // 3. Its questions (non-secret columns, RLS) and the keys (admin client, only after the checks above).
   const links = await db.from('assessment_questions').select('question_id, position, marks').eq('assessment_id', assessment.id);
@@ -97,7 +100,9 @@ export default withCors(async function (req: Request): Promise<Response> {
   // 5. Grade (code) + explain (GLM, only for wrong answers, only if there is time).
   let evaluation: Awaited<ReturnType<typeof evaluateSubmission>>;
   try {
-    evaluation = await evaluateSubmission(questions, body.answers, assessment.language, { timeLeft: () => BUDGET_MS - (Date.now() - started) });
+    evaluation = await evaluateSubmission(questions, body.answers, assessment.language, {
+      timeLeft: () => BUDGET_MS - (Date.now() - started), noModel: chapterTest,
+    });
   } catch (e) {
     console.error(`${FUNCTION_SLUG}: evaluation failed: ${e instanceof Error ? e.message.slice(0, 200) : 'unknown'}`);
     return json({ error: 'evaluation_failed' }, 500);
@@ -133,6 +138,33 @@ export default withCors(async function (req: Request): Promise<Response> {
       cost_inr: Number((u.costInr ?? 0).toFixed(5)), latency_ms: Math.round(u.latencyMs ?? 0), used_fallback: u.usedFallback, error: u.error ?? null,
     })));
     if (usage.error) console.error(`${FUNCTION_SLUG}: usage save failed`);
+  }
+
+  if (chapterTest) {
+    // The gain row was filled by the database trigger in finalize_assessment (first post-test only).
+    const gainRes = await db.from('chapter_gains')
+      .select('pre_status, pre_score, pre_max, post_assessment, post_score, post_max')
+      .eq('chapter_id', assessment.chapter_id ?? '').limit(1);
+    const gain = (gainRes.data as { pre_status: string; pre_score: number | null; pre_max: number | null; post_assessment: string | null; post_score: number | null; post_max: number | null }[] | null)?.[0];
+    if (gainRes.error) console.error(`${FUNCTION_SLUG}: gain read failed for assessment ${assessment.id}`);
+    const base = {
+      assessmentId: assessment.id, kind: assessment.kind, score: evaluation.score, maxScore: evaluation.maxScore,
+      timeTakenSeconds: timed?.timeTakenSeconds ?? null, overtime: timed?.overtime ?? null,
+    };
+    if (assessment.kind === 'chapter_pre') return json({ ...base, results: [] });
+    return json({
+      ...base,
+      gain: {
+        pre: gain?.pre_score != null ? { score: Number(gain.pre_score), maxScore: Number(gain.pre_max) } : null,
+        preStatus: gain?.pre_status ?? null,
+        // false for a practice retake: the first post-test stays the counted one.
+        counted: gain?.post_assessment === assessment.id,
+      },
+      results: evaluation.results.map((r) => ({
+        questionId: r.questionId, position: r.position, answered: r.answered, isCorrect: r.isCorrect, marks: r.marksAwarded,
+        errorType: null, feedback: null, correctAnswer: r.correctAnswer, explanation: r.explanation,
+      })),
+    });
   }
 
   return json({

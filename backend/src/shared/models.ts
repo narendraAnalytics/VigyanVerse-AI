@@ -19,6 +19,8 @@ export type ModelTask =
   | 'class_keypoints'
   | 'class_lessons'
   | 'class_review'
+  | 'chapter_tests'
+  | 'chapter_tests_check'
   | 'library';
 
 export interface ModelRoute {
@@ -88,6 +90,12 @@ export const MODEL_ROUTES: Record<ModelTask, ModelRoute> = {
   // Bias check: Sarvam 105B (another family) re-reviewed GLM's 10 lessons: 10 pass. GLM Flash rejects reasoning 'none'.
   class_lessons: { model: 'glm5.3-flash', api: 'v2', maxTokens: 3500, temperature: 0.4, json: true, reasoningEffort: 'low', timeoutMs: 120_000, offline: true },
   class_review: { model: 'glm5.3', api: 'v2', maxTokens: 6000, temperature: 0, json: true, fallback: 'glm5.3-flash', timeoutMs: 150_000, offline: true },
+  // Offline only (scripts/make-chapter-tests.ts, measured learning 2026-12-08): the chapter test QUESTION BANK, checked
+  // by Sarvam 105B without the key (the 'validator' agent on this longer offline route). Writer contest on Ch 10: this
+  // DeepSeek route 42/63 first-round questions passed the checker, Rs 2.7 per bank, but versions drifted in level;
+  // Claude Haiku 5.5 on AICredits 61/70, Rs 4.4, better matched -> Haiku is the writer, this route the cheap backup.
+  chapter_tests: { model: 'deepseekv4.1-flash-1017', api: 'v2', maxTokens: 9000, temperature: 0.5, json: true, reasoningEffort: 'none', timeoutMs: 240_000, offline: true },
+  chapter_tests_check: { model: 'sarvam-105b', api: 'v2', maxTokens: 1400, temperature: 0, json: true, reasoningEffort: 'none', timeoutMs: 90_000, offline: true },
   mistake: { model: 'glm5.3-flash', api: 'v2', maxTokens: 400, temperature: 0, json: true },
   // Phase 5d (agents/advice.ts): GLM only WORDS the next-activity result in 1-2 sentences; code picks the
   // chapter and checks the words, and a fixed template is the fallback. No model fallback.

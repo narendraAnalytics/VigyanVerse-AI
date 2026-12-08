@@ -115,6 +115,8 @@ export interface QuizHistoryRow {
 /** quiz_review(): a submitted quiz read back question by question. */
 export interface QuizReview {
   assessment_id: string;
+  /** 'chapter_pre' / 'chapter_post' for the measured-learning tests (migration measured-learning). */
+  kind?: string;
   chapter_id: string | null;
   topic: string | null;
   submitted_at: string;
@@ -128,6 +130,8 @@ export interface QuizReview {
     position: number; marks: number; type: 'mcq' | 'numeric'; stem: string; options: string[] | null;
     selected_index: number | null; answer_text: string | null; answered: boolean; is_correct: boolean; marks_awarded: number;
     feedback: string | null; error_type: string | null; correct_answer: string | null; correct_index: number | null; explanation: string | null;
+    /** NCERT places the question came from (built by code from the chunk metadata, never by a model). */
+    citations?: { chapterNumber: number | null; section: string | null; pageStart: number; pageEnd: number }[];
   }[];
 }
 

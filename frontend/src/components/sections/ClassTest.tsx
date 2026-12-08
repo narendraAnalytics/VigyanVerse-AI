@@ -1,0 +1,420 @@
+'use client';
+
+// Measured learning (featur1.txt): the before-class / after-class CHECK of a chapter in the Online Class.
+//   PreTestOffer   on the chapter's contents board before the first section: try it (free) or skip with one tap.
+//   PostTestOffer  on the contents / chapter-end board when every section is learned; then the before / after line.
+//   ChapterTestScreen  the whole-screen test (closed book: nothing else is reachable), the result and the answer review,
+//                  drawn as an OPEN BOOK (owner 2026-12-08): question on the left page, the answers on the right.
+// Owner rules: no marks talk, guessing is fine; never a ranking or a "you are weak" label; a drop is shown gently.
+// Explanations (owner 2026-12-08): after the AFTER-class check only, for both tests (right / not quite + why + NCERT
+// page); after the before-class check only the score, so the before / after number still shows what the class taught.
+import clsx from 'clsx';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useStore } from '@/lib/store';
+import { classroom, startChapter } from '@/lib/class-store';
+import { teacherForSubject } from '@/lib/class-teachers';
+import {
+  answerQuestion, chapterTests, closeTestScreen, goToQuestion, openReview, skipPreTest, startTest, submitTest, testOffer,
+  type TestResult,
+} from '@/lib/chapter-test-store';
+import type { QuizReview } from '@/lib/api';
+
+const BOARD_GHOST = 'ghost-button !border-[#f3ead0]/50 !text-[#f3ead0]';
+
+function useChapter(chapterId: string) {
+  const s = useStore(classroom);
+  return s.chapters.find((x) => x.id === chapterId) ?? null;
+}
+
+/** What to offer on the board for this chapter (null = nothing). */
+export function useTestOffer(chapterId: string | null, learned: number, total: number) {
+  const t = useStore(chapterTests);
+  return chapterId ? testOffer(chapterId, learned, total, t) : null;
+}
+
+/** Before the first section: "try 10 quick questions" (free, skippable). Replaces the start buttons on the board. */
+export function PreTestOffer({ chapterId, resume }: { chapterId: string; resume: boolean }) {
+  const c = useChapter(chapterId);
+  const t = useStore(chapterTests);
+  const [busy, setBusy] = useState(false);
+  if (!c) return null;
+  const teacher = teacherForSubject(c.subject_code);
+  const skip = async () => {
+    setBusy(true);
+    await skipPreTest(chapterId);
+    setBusy(false);
+    void startChapter(chapterId);
+  };
+  return (
+    <div className="space-y-2">
+      <p className="chalk text-lg">
+        {resume ? (
+          <>You started the <span className="chalk-yellow">quick check</span> for this chapter. Let’s finish it while the time lasts.</>
+        ) : (
+          <>Before we start, try <span className="chalk-yellow">10 quick questions</span>. No marks, and guessing is fine!
+            It shows what you already know, so at the end you can see how much you learned. It is free and takes about 10 minutes, in one go.</>
+        )}
+      </p>
+      <p className="chalk text-sm opacity-75">During the check, {teacher.title}, the tutor and the Library wait outside, so it shows what YOU know.</p>
+      {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
+      <div className="board-actions flex flex-wrap gap-2 pt-1">
+        <button type="button" className="ink-button" disabled={busy || t.phase === 'starting'} onClick={() => void startTest(chapterId, 'chapter_pre')}>
+          {resume ? 'Continue the quick check' : 'Try the quick check (free)'}
+        </button>
+        {!resume && (
+          <button type="button" className={BOARD_GHOST} disabled={busy} onClick={() => void skip()}>Skip, start the lesson</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Every section learned: the after-class check, or (once taken) the before / after line + answers. */
+export function PostTestOffer({ chapterId }: { chapterId: string }) {
+  const c = useChapter(chapterId);
+  const t = useStore(chapterTests);
+  if (!c) return null;
+  const g = t.gains[chapterId];
+  if (g?.post_score != null) {
+    const pre = g.pre_status === 'done' && g.pre_score != null ? `${fmt(g.pre_score)}/${fmt(g.pre_max)}` : null;
+    return (
+      <div className="space-y-2 rounded-lg border border-[#f3ead0]/30 p-3">
+        <p className="chalk text-lg">
+          {pre ? <>Before the class: <span className="chalk-yellow">{pre}</span>. After: <span className="chalk-yellow">{fmt(g.post_score)}/{fmt(g.post_max)}</span>.</>
+            : <>Your after-class check: <span className="chalk-yellow">{fmt(g.post_score)}/{fmt(g.post_max)}</span>.</>}
+        </p>
+        {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
+        <div className="board-actions flex flex-wrap gap-2">
+          <button type="button" className={BOARD_GHOST} onClick={() => void openReview(chapterId)}>See the answers</button>
+          <button type="button" className={BOARD_GHOST} disabled={t.phase === 'starting'} onClick={() => void startTest(chapterId, 'chapter_post')}>Practise with new questions</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-[#f3ead0]/30 p-3">
+      <p className="chalk text-lg">You learned every section. <span className="chalk-yellow">Ready to see how much you learned?</span> Try 10 new questions (free, about 10 minutes).</p>
+      {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
+      <div className="board-actions flex flex-wrap gap-2">
+        <button type="button" className="ink-button" disabled={t.phase === 'starting'} onClick={() => void startTest(chapterId, 'chapter_post')}>Take the after-class check</button>
+      </div>
+    </div>
+  );
+}
+
+const fmt = (n: number | null | undefined) => (n == null ? '?' : Number.isInteger(Number(n)) ? String(Number(n)) : Number(n).toFixed(1));
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The open book
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Two paper pages in a leather cover, curving into the spine; stacked on narrow screens. */
+function BookSpread({ left, right, leftFoot, rightFoot }: { left: ReactNode; right: ReactNode; leftFoot?: ReactNode; rightFoot?: ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-[#5a3412] p-1.5 shadow-2xl sm:p-2" style={{ boxShadow: '0 25px 60px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.08)' }}>
+      <div className="relative grid overflow-hidden rounded-xl md:grid-cols-2">
+        <div className="paper paper-left flex min-h-[18rem] flex-col p-5 sm:p-7 md:min-h-[26rem]">
+          <div className="flex-1">{left}</div>
+          {leftFoot && <div className="pt-4 text-center text-xs opacity-60">{leftFoot}</div>}
+        </div>
+        <div className="paper paper-right flex min-h-[18rem] flex-col border-t border-[#5a3412]/15 p-5 sm:p-7 md:min-h-[26rem] md:border-l md:border-t-0">
+          <div className="flex-1">{right}</div>
+          {rightFoot && <div className="pt-4 text-center text-xs opacity-60">{rightFoot}</div>}
+        </div>
+        {/* the spine's shadow */}
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-8 -translate-x-1/2 md:block"
+          style={{ background: 'linear-gradient(90deg, transparent, rgba(60,40,15,0.18) 45%, rgba(60,40,15,0.28) 50%, rgba(60,40,15,0.18) 55%, transparent)' }} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The whole-screen test, result and review. Mounted once on the Online Class page, rendered into document.body: the
+ * book's 3D page transforms would otherwise trap a position:fixed layer inside the page.
+ */
+export function ChapterTestScreen() {
+  const t = useStore(chapterTests);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (t.phase === 'idle' || !mounted) return null;
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Chapter check"
+      className="fixed inset-0 z-[80] overflow-y-auto bg-[#2b2118]/85 px-3 py-6 backdrop-blur-sm">
+      <div className="mx-auto w-full max-w-5xl">
+        {t.phase === 'starting' && (
+          <BookSpread left={<p className="font-hand text-xl">Getting your questions ready...</p>} right={null} />
+        )}
+        {(t.phase === 'testing' || t.phase === 'submitting') && <TestPaper />}
+        {t.phase === 'result' && t.result && <ResultCard r={t.result} />}
+        {t.phase === 'review' && t.review && <Review />}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function Countdown({ endsAt, onEnd }: { endsAt: number; onEnd: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.round((endsAt - now) / 1000));
+  useEffect(() => { if (left === 0) onEnd(); }, [left, onEnd]);
+  const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
+  return (
+    <span className={clsx('rounded-full px-3 py-0.5 font-mono text-sm', left <= 60 ? 'bg-[#b8471f] text-[#fdf8ea]' : 'bg-[#efe3c4]')}
+      aria-label={`${mm} minutes ${ss} seconds left`}>
+      {mm}:{ss}
+    </span>
+  );
+}
+
+function TestPaper() {
+  const t = useStore(chapterTests);
+  const a = t.active!;
+  const c = useChapter(a.chapterId);
+  const [confirm, setConfirm] = useState(false);
+  const q = a.questions[t.index];
+  const answered = (id: string) => {
+    const x = t.answers[id];
+    return x?.selectedIndex !== undefined || !!x?.answerText?.trim();
+  };
+  const blanks = a.questions.filter((x) => !answered(x.id)).length;
+  const label = a.kind === 'chapter_pre' ? 'Before-class check' : 'After-class check';
+  const handIn = () => {
+    if (blanks && !confirm) { setConfirm(true); return; }
+    void submitTest();
+  };
+  if (!q) return null;
+  const left = (
+    <div className="space-y-4">
+      <div>
+        <p className="text-sm opacity-70">{c ? `Chapter ${c.number} · ${c.title_en}` : 'Chapter check'}</p>
+        <p className="font-display text-2xl">{label}</p>
+      </div>
+      <p className="font-hand text-sm opacity-80">
+        {a.kind === 'chapter_pre' ? 'No marks, guessing is fine. ' : ''}One try. Your teacher, the tutor and the Library are back right after you hand in.
+      </p>
+      <div className="border-t border-[#5a3412]/20 pt-4">
+        <p className="mb-2 font-hand text-lg text-[#7a3812]">Question {t.index + 1} of {a.questions.length}</p>
+        <p className="text-xl leading-relaxed">{q.stem}</p>
+      </div>
+    </div>
+  );
+  const right = (
+    <div className="flex h-full flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-hand text-lg">{q.type === 'mcq' ? 'Choose one answer' : 'Write your answer'}</p>
+        <Countdown endsAt={a.endsAt} onEnd={() => void submitTest()} />
+      </div>
+      {q.type === 'mcq' && q.options ? (
+        <div className="grid gap-2">
+          {q.options.map((opt, i) => {
+            const on = t.answers[q.id]?.selectedIndex === i;
+            return (
+              <button key={i} type="button" onClick={() => answerQuestion(q.id, { selectedIndex: i })} aria-pressed={on}
+                disabled={t.phase === 'submitting'}
+                className={clsx('rounded-lg border px-3 py-2.5 text-left transition',
+                  on ? 'border-[#5a3412] bg-[#f3e2b3] font-medium shadow-sm' : 'border-[#5a3412]/25 bg-[#fffaf0]/70 hover:bg-[#f6ecd2]')}>
+                <span className="mr-2 font-semibold">{'abcd'[i]})</span>{opt}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <input type="text" className="w-full rounded border border-[#5a3412]/30 bg-white px-3 py-2" placeholder="Your answer with its unit, e.g. -1.25 D"
+          value={t.answers[q.id]?.answerText ?? ''} onChange={(e) => answerQuestion(q.id, { answerText: e.target.value })} />
+      )}
+      <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Questions">
+        {a.questions.map((x, i) => (
+          <button key={x.id} type="button" onClick={() => goToQuestion(i)} aria-current={i === t.index} aria-label={`Question ${i + 1}`}
+            className={clsx('h-8 w-8 rounded-full border text-sm',
+              i === t.index ? 'border-[#5a3412] bg-[#5a3412] text-[#fdf8ea]' : answered(x.id) ? 'border-[#5a3412]/40 bg-[#e9d9a8]' : 'border-[#5a3412]/30')}>
+            {i + 1}
+          </button>
+        ))}
+      </div>
+      {t.note && <p className="text-sm text-[#b8471f]">{t.note}</p>}
+      {confirm && blanks > 0 && t.phase !== 'submitting' && (
+        <p className="font-hand text-lg">You left {blanks} question{blanks > 1 ? 's' : ''} blank. A guess is fine! Hand in anyway?</p>
+      )}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <button type="button" className="ghost-button" disabled={t.index === 0} onClick={() => goToQuestion(t.index - 1)}>Back</button>
+          <button type="button" className="ghost-button" disabled={t.index === a.questions.length - 1} onClick={() => goToQuestion(t.index + 1)}>Next</button>
+        </div>
+        <button type="button" className="ink-button" disabled={t.phase === 'submitting'} onClick={handIn}>
+          {t.phase === 'submitting' ? 'Handing in...' : confirm && blanks ? 'Yes, hand in' : 'Hand in'}
+        </button>
+      </div>
+    </div>
+  );
+  return <BookSpread left={left} right={right} leftFoot={t.index * 2 + 1} rightFoot={t.index * 2 + 2} />;
+}
+
+function ResultCard({ r }: { r: TestResult }) {
+  const c = useChapter(r.chapterId);
+  const t = useStore(chapterTests);
+  const name = c?.title_en ?? 'this chapter';
+  const begin = () => {
+    closeTestScreen();
+    void startChapter(r.chapterId);
+  };
+  const scoreLine = <p className="font-display text-4xl">{fmt(r.score)} <span className="text-2xl opacity-70">of</span> {fmt(r.maxScore)}</p>;
+
+  if (r.kind === 'chapter_pre') {
+    const knewALot = r.maxScore > 0 && r.score / r.maxScore >= 0.9;
+    return (
+      <BookSpread
+        left={
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+            <p className="font-hand text-xl text-[#7a3812]">Before-class check</p>
+            {scoreLine}
+            <p className="text-sm opacity-70">{c ? `Chapter ${c.number} · ${name}` : name}</p>
+          </div>
+        }
+        right={
+          <div className="flex h-full flex-col justify-center gap-4 text-center">
+            <p className="font-hand text-2xl">
+              {knewALot ? 'You already knew a lot! Let’s still go through the chapter: there is more to find.'
+                : 'That is your starting point. Let’s learn the rest together!'}
+            </p>
+            <p className="text-sm opacity-70">The answers and explanations open after the after-class check, so this check stays fair.</p>
+            <div><button type="button" className="ink-button" onClick={begin}>Start the lesson</button></div>
+          </div>
+        }
+      />
+    );
+  }
+
+  const pre = r.pre;
+  const gain = pre ? r.score - pre.score : null;
+  const left = !r.counted ? (
+    <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+      <p className="font-hand text-xl text-[#7a3812]">Practice round</p>
+      {scoreLine}
+      <p className="text-sm opacity-70">Your first after-class check stays your before / after record.</p>
+    </div>
+  ) : pre ? (
+    <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+      {gain !== null && gain > 0 && <p aria-hidden className="text-6xl leading-none text-[#c99a2e]">★</p>}
+      <p className="font-hand text-xl text-[#7a3812]">{name}</p>
+      <p className="font-display text-3xl">Before: {fmt(pre.score)}/{fmt(pre.maxScore)}</p>
+      <p className="font-display text-4xl">After: {fmt(r.score)}/{fmt(r.maxScore)}</p>
+    </div>
+  ) : (
+    <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+      <p className="font-hand text-xl text-[#7a3812]">After-class check</p>
+      {scoreLine}
+    </div>
+  );
+  const right = (
+    <div className="flex h-full flex-col justify-center gap-4 text-center">
+      <p className="font-hand text-2xl">
+        {!r.counted ? 'Good practice! Look at the answers to see what to brush up.'
+          : gain === null ? 'Well done for finishing the chapter!'
+          : gain > 0 ? 'Well done! That is what you learned in this chapter.'
+          : gain === 0 ? 'Same as before. Let’s look at the answers together.'
+          : 'Some of these were tricky. Let’s look at the answers and revise those sections.'}
+      </p>
+      <p className="text-sm opacity-70">Every question now has its answer, a short explanation and the NCERT page.</p>
+      {t.note && <p className="text-sm text-[#b8471f]">{t.note}</p>}
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" className="ink-button" onClick={() => void openReview(r.chapterId)}>See the answers</button>
+        <button type="button" className="ghost-button" onClick={closeTestScreen}>Back to class</button>
+      </div>
+    </div>
+  );
+  return <BookSpread left={left} right={right} />;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Answers and explanations (after the after-class check): one question per spread
+// ---------------------------------------------------------------------------------------------------------------------
+
+function Review() {
+  const t = useStore(chapterTests);
+  const r = t.review!;
+  const tests = [
+    ...(r.pre ? [{ key: 'pre', label: 'Before the class', q: r.pre }] : []),
+    ...(r.post ? [{ key: 'post', label: 'After the class', q: r.post }] : []),
+  ];
+  const [tab, setTab] = useState(tests.length > 1 ? 1 : 0);
+  const [i, setI] = useState(0);
+  const test = tests[tab];
+  if (!test) return null;
+  const qs = test.q.questions;
+  const x = qs[Math.min(i, qs.length - 1)];
+  const pick = (n: number) => { setTab(n); setI(0); };
+  const optionLine = (idx: number | null) => (idx != null && x.options?.[idx] ? `${'abcd'[idx]}) ${x.options[idx]}` : null);
+  const yours = x.answered ? optionLine(x.selected_index) ?? x.answer_text : null;
+  const right = optionLine(x.correct_index) ?? x.correct_answer;
+
+  const left = (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Which check">
+        {tests.map((tt, n) => (
+          <button key={tt.key} type="button" role="tab" aria-selected={n === tab} onClick={() => pick(n)}
+            className={clsx('rounded-full border px-3 py-1 text-sm', n === tab ? 'border-[#5a3412] bg-[#5a3412] text-[#fdf8ea]' : 'border-[#5a3412]/30')}>
+            {tt.label}: {fmt(tt.q.score)}/{fmt(tt.q.max_score)}
+          </button>
+        ))}
+      </div>
+      <p className="font-hand text-lg text-[#7a3812]">Question {x.position} of {qs.length}</p>
+      <p className="text-xl leading-relaxed">{x.stem}</p>
+      <div className="rounded-lg bg-[#fffaf0]/70 p-3">
+        <p className="text-sm opacity-70">Your answer</p>
+        <p className={clsx('text-base', !x.answered && 'italic opacity-70')}>{yours ?? 'Left blank'}</p>
+      </div>
+    </div>
+  );
+  const rightPage = (
+    <div className="flex h-full flex-col gap-4">
+      <div className={clsx('flex items-center gap-3 rounded-lg px-4 py-3', x.is_correct ? 'bg-[#e3efdc] text-[#2f6b3a]' : 'bg-[#f8e2d6] text-[#9b3a2a]')}>
+        <span aria-hidden className="text-4xl leading-none">{x.is_correct ? '✓' : '✗'}</span>
+        <p className="font-hand text-2xl">
+          {x.is_correct ? 'Right! Well done.' : x.answered ? 'Not quite. Here is why:' : 'Here is the answer:'}
+        </p>
+      </div>
+      {!x.is_correct && (
+        <div>
+          <p className="text-sm opacity-70">The right answer</p>
+          <p className="text-base font-semibold text-[#2f6b3a]">{right}</p>
+        </div>
+      )}
+      {x.explanation && (
+        <div>
+          <p className="text-sm opacity-70">{x.is_correct ? 'Why it is right' : 'Explanation'}</p>
+          <p className="text-base leading-relaxed">{x.explanation}</p>
+        </div>
+      )}
+      {!!x.citations?.length && (
+        <p className="text-sm opacity-70">
+          Read more in your NCERT book: {x.citations.map((c) => `${c.section ?? `Chapter ${c.chapterNumber ?? ''}`}, page ${c.pageStart}${c.pageEnd !== c.pageStart ? `-${c.pageEnd}` : ''}`).join('; ')}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Questions">
+        {qs.map((y, n) => (
+          <button key={y.position} type="button" onClick={() => setI(n)} aria-current={n === i} aria-label={`Question ${y.position}${y.is_correct ? ', right' : ', not right'}`}
+            className={clsx('h-8 w-8 rounded-full border text-sm',
+              n === i ? 'border-[#5a3412] bg-[#5a3412] text-[#fdf8ea]' : y.is_correct ? 'border-[#2f6b3a]/40 bg-[#e3efdc]' : 'border-[#9b3a2a]/30 bg-[#f8e2d6]')}>
+            {y.position}
+          </button>
+        ))}
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <button type="button" className="ghost-button" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
+          <button type="button" className="ghost-button" disabled={i >= qs.length - 1} onClick={() => setI(i + 1)}>Next</button>
+        </div>
+        <button type="button" className="ink-button" onClick={closeTestScreen}>Back to class</button>
+      </div>
+    </div>
+  );
+  return <BookSpread left={left} right={rightPage} leftFoot={`${test.label}`} rightFoot={`${x.position} / ${qs.length}`} />;
+}
+
+export type { QuizReview };

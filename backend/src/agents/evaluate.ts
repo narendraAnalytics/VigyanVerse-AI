@@ -71,7 +71,8 @@ const studentText = (q: EvalQuestion, a: SubmittedAnswer): string =>
 
 export async function evaluateSubmission(
   questions: EvalQuestion[], answers: SubmittedAnswer[], language: Language,
-  deps: { ctx?: AgentContext; timeLeft?: () => number } = {},
+  /** noModel: marks only, no Mistake Classification call (chapter pre / post tests are free: owner 2026-12-08). */
+  deps: { ctx?: AgentContext; timeLeft?: () => number; noModel?: boolean } = {},
 ): Promise<Evaluation> {
   const byQuestion = new Map(answers.map((a) => [a.questionId, a]));
   const ordered = [...questions].sort((x, y) => x.position - y.position);
@@ -99,7 +100,7 @@ export async function evaluateSubmission(
       correctAnswer: q.key.answer, explanation: q.key.explanation, expression: q.key.work?.expression ?? null,
       check: q.type === 'numeric' ? gradeAnswer(q, a!).check : null,
     }));
-    const enoughTime = !deps.timeLeft || deps.timeLeft() >= CLASSIFY_MIN_MS;
+    const enoughTime = !deps.noModel && (!deps.timeLeft || deps.timeLeft() >= CLASSIFY_MIN_MS);
     if (enoughTime) {
       const run = await runMistakeClassifier({ items, language }, deps.ctx);
       if (run.usage || run.error) usage.push({ agent: 'mistake', ...run.usage, usedFallback: run.source === 'fallback', error: run.error?.slice(0, 300) });

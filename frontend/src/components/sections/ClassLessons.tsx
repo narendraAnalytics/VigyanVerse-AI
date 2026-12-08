@@ -16,6 +16,7 @@ import {
 } from '@/lib/class-store';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
+import { PostTestOffer, PreTestOffer, useTestOffer } from './ClassTest';
 
 export const SUBJECTS: { id: Subject; label: string }[] = [
   { id: 'physics', label: 'Physics' }, { id: 'chemistry', label: 'Chemistry' }, { id: 'biology', label: 'Biology' },
@@ -244,10 +245,13 @@ export function ClassButton({ topic, ghost = false, icon = null, onClick, disabl
 /** The chapter map on the board: start / continue / go through again. */
 export function MapBoard() {
   const s = useStore(classroom);
+  const prog = s.chapterId ? chapterProgress(s.chapterId, s) : { done: 0, total: 0 };
+  // Measured learning (featur1.txt): the before-class check before the first section, the after-class check at the end.
+  const offer = useTestOffer(s.chapterId, prog.done, prog.total);
   const c = s.chapters.find((x) => x.id === s.chapterId);
   if (!c) return null;
   if (s.door) return <PauseBoard />;
-  const { done, total } = chapterProgress(c.id, s);
+  const { done, total } = prog;
   const part = resumePart(c.id, s);
   const started = chapterParts(c.id, s).some((t) => s.entries[t.id]);
   // The chapter's own teacher (owner 2026-12-02): Arjun Sir for Physics, Tulsi Ma'am for Biology, Bindu Ma'am for Chemistry.
@@ -268,11 +272,16 @@ export function MapBoard() {
         {' '}Each new section’s lesson is {rupees(priceOf('class_teach'))}, paid once (hearing it again is free).
         {done > 0 && <> You have learned <span className="chalk-yellow">{done}</span> already.</>}
       </p>
+      {(offer === 'pre' || offer === 'pre_resume') ? (
+        <PreTestOffer chapterId={c.id} resume={offer === 'pre_resume'} />
+      ) : (<>
+      {(offer === 'post' || offer === 'post_done') && <PostTestOffer chapterId={c.id} />}
       <div className="flex flex-wrap gap-2 pt-1">
         <ClassButton topic={done === total ? chapterParts(c.id, s)[0] : part} onClick={() => void startChapter(c.id, done === total ? chapterParts(c.id, s)[0]?.id : undefined)}>{label}</ClassButton>
         <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>
         <button type="button" className={BOARD_GHOST} onClick={() => openChapters()}>Choose another chapter</button>
       </div>
+      </>)}
     </div>
   );
 }
@@ -372,9 +381,11 @@ export function NextPartButton({ board = false, className }: { board?: boolean; 
 /** The end of a chapter: the recap (spoken), an honest count, and what next. */
 export function ChapterEndBoard({ firstName }: { firstName: string }) {
   const s = useStore(classroom);
+  const prog = s.chapterId ? chapterProgress(s.chapterId, s) : { done: 0, total: 0 };
+  const offer = useTestOffer(s.chapterId, prog.done, prog.total);
   const c = s.chapters.find((x) => x.id === s.chapterId);
   if (!c) return null;
-  const { done, total } = chapterProgress(c.id, s);
+  const { done, total } = prog;
   const next = nextChapter(s);
   const nextC = s.chapters.find((x) => x.id === next);
   const recap = s.chapterLines[c.id]?.recap;
@@ -389,6 +400,7 @@ export function ChapterEndBoard({ firstName }: { firstName: string }) {
         You learned <span className="chalk-yellow">{done} of {total}</span> sections.
         {done < total && ' The others are waiting for you on the lesson path.'}
       </p>
+      {(offer === 'post' || offer === 'post_done') && <PostTestOffer chapterId={c.id} />}
       <div className="flex flex-wrap gap-2 pt-1">
         {nextC && <ClassButton topic={resumePart(nextC.id, s)} onClick={() => void goNextChapter()}>Next chapter, please ({nextC.title_en})</ClassButton>}
         <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>

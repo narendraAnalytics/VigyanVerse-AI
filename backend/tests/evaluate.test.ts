@@ -143,6 +143,15 @@ describe('the classifier can never change a grade, and never blocks the result',
     expect(ev.usage).toEqual([]);
   });
 
+  it('chapter tests (noModel): marks by code only, no model call even with time left', async () => {
+    const { chat, calls } = mockChat(items({ id: 1, error_type: 'conceptual', feedback: 'x' }));
+    const ev = await evaluateSubmission(wrongOnly, wrongAnswer, 'en', { ctx: { chat }, noModel: true });
+    expect(calls).toHaveLength(0);
+    expect(ev.score).toBe(0);
+    expect(ev.results[0].feedback).toBe('Current is measured in ampere.');
+    expect(ev.usage).toEqual([]);
+  });
+
   it('accepts error types in other spellings (Formula Selection -> formula_selection)', async () => {
     const { chat } = mockChat(items({ id: 1, error_type: 'Formula Selection', feedback: 'Use V = IR here.' }));
     const ev = await evaluateSubmission([numeric()], [{ questionId: 'q2', answerText: '48 A' }], 'en', { ctx: { chat } });

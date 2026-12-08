@@ -10,6 +10,7 @@
 // can read the answer aloud with voice-speak.
 import { z } from 'zod';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
+import { closedBook } from '../../shared/closed-book.ts';
 import { chargeFailed, chargeTask, refundCharge } from '../../shared/wallet.ts';
 import { AUDIO_TYPES, decodeBase64, dictate, DICTATE_MODEL, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, STT_MODEL, transcribe } from '../../shared/speech.ts';
 
@@ -34,6 +35,9 @@ export default withCors(async function (req: Request): Promise<Response> {
 
   const user = await authenticate(req);
   if (!user) return json({ error: 'Unauthorized' }, 401);
+  // Closed book: no AI help while a chapter pre / post test is open (featur1.txt).
+  const testLock = await closedBook(user.userId, FUNCTION_SLUG);
+  if (testLock) return testLock;
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: 'Invalid request', issues: parsed.error.issues.map((i) => ({ path: i.path, message: i.message })) }, 400);

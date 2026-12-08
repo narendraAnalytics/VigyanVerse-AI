@@ -16,6 +16,7 @@ import { doubt, learned, teach } from './lesson.ts';
 import { exam } from './exam.ts';
 import { voiceForTopic } from '../../shared/class-teachers.ts';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
+import { closedBook } from '../../shared/closed-book.ts';
 import { speak, speakableText } from '../../shared/speech.ts';
 import { chargeFailed, chargeTask, refundCharge } from '../../shared/wallet.ts';
 import { MAX_EXPLANATION, MAX_SPOKEN, MIN_EXPLANATION } from '../../agents/class-check.ts';
@@ -47,6 +48,9 @@ export default withCors(async function (req: Request): Promise<Response> {
 
   const user = await authenticate(req);
   if (!user) return json({ error: 'Unauthorized' }, 401);
+  // Closed book: no AI help while a chapter pre / post test is open (featur1.txt).
+  const testLock = await closedBook(user.userId, FUNCTION_SLUG);
+  if (testLock) return testLock;
 
   const raw: unknown = await req.json().catch(() => null);
   const action = raw && typeof raw === 'object' ? (raw as { action?: unknown }).action : undefined;

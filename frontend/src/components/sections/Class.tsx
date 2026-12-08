@@ -28,6 +28,8 @@ import {
   chapterProgress, openChapterMap, openChapters, resumePart, startChapter, suggestedChapter, suggestLine,
 } from '@/lib/class-store';
 import { RecallBoard, TeachBoard } from './ClassTeach';
+import { ChapterTestScreen } from './ClassTest';
+import { loadChapterTests, noteActiveDay } from '@/lib/chapter-test-store';
 import { ExamBoard, ExamNotebook } from './ClassExam';
 import { SubjectChoice } from './ClassLessons';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -59,7 +61,13 @@ export function ClassLeft() {
   const s = useStore(classroom);
 
   useEffect(() => {
-    if (!preview && ready && auth.user) void loadClass(auth.user.id);
+    if (!preview && ready && auth.user) {
+      void loadClass(auth.user.id);
+      // Measured learning: which chapters have a before / after check, and the student's own results; one
+      // "active today" mark per device per day for the retention numbers (featur1.txt).
+      void loadChapterTests();
+      void noteActiveDay(auth.user.id);
+    }
   }, [preview, ready, auth.user]);
 
   // Bindu greets once per page open (pre-recorded voice; blocked autoplay is fine: the chalk shows it).
@@ -90,6 +98,7 @@ export function ClassLeft() {
 
   return (
     <div className="space-y-5">
+      <ChapterTestScreen />
       <Heading />
       <div className="chalkboard">
         <button

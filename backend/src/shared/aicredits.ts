@@ -6,6 +6,9 @@
 //   Errors: 400 bad model, 401 bad key, 402 {"type":"insufficient_quota"} key budget / balance used up, 429 rate limit;
 //   5xx are not billed. Haiku 5.5 reasons by default (~2.5x billed output, 6 s): send reasoning_effort 'low'.
 //   Nova runs in US regions; requests and replies are logged by AICredits for 7 days (Privacy page must say so).
+// 2026-12-08 (chapter test bank): Haiku 5.5 here ALWAYS thinks, even with reasoning_effort 'low' or reasoning
+//   {enabled:false}; a long JSON job with max_tokens 4,400 stopped at finish_reason "length" with empty / cut content
+//   (billed). Give long jobs ~4-6k tokens of headroom for the thinking. A whole-chapter call (~26 questions) got HTTP 500.
 // Secrets (Supabase function secrets only): AICREDITS_API_KEY, AICREDITS_BASE_URL (default https://aicredits.in/v1).
 // Never send a student's name, email or id: only the question text and NCERT passages.
 import { readEnv, requireEnv } from './env.ts';

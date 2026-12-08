@@ -1,6 +1,6 @@
--- Tests for migration measured-learning (feature 1, build step 1).
+-- Tests for migrations measured-learning + measured-learning-bank (feature 1, build steps 1-2).
 -- Runs on a database WITH the migration applied (or after it, in the same transaction). It creates fake students,
--- a fake test form and fake scores, checks every rule, and ENDS WITH AN ERROR ('ALL_TESTS_PASSED') so the whole
+-- a fake question bank (10 slots x 3 versions) and fake scores, checks every rule, and ENDS WITH AN ERROR ('ALL_TESTS_PASSED') so the whole
 -- transaction is always rolled back: nothing it creates is ever kept. Any other error = a failed check.
 -- Run BEFORE the push (owner's OK needed: it is a hosted command, even though it always rolls back):
 --   (echo 'BEGIN;'; cat supabase/migrations/<ts>_measured-learning.sql tests/measured-learning.test.sql) > <scratch>/t.sql
@@ -33,14 +33,14 @@ BEGIN
   GROUP BY k.chapter_id ORDER BY count(*) LIMIT 1;
   IF v_ch IS NULL THEN RAISE EXCEPTION 'setup: no class sections'; END IF;
 
-  FOR i IN 1..20 LOOP
+  FOR i IN 1..30 LOOP
     INSERT INTO public.questions (chapter_id, type, language, stem, options, source_chunk_ids, purpose)
     VALUES (v_ch, 'mcq', 'en', 'Fake test question number ' || i || ' for the measured-learning test?',
             '["a","b","c","d"]'::jsonb, ARRAY[gen_random_uuid()], 'chapter_test')
     RETURNING id INTO v_q;
     INSERT INTO public.question_keys (question_id, answer_index, answer) VALUES (v_q, 0, 'a');
-    INSERT INTO public.chapter_test_forms (chapter_id, form, slot, question_id, section_no)
-    VALUES (v_ch, CASE WHEN i <= 10 THEN 'A' ELSE 'B' END, ((i - 1) % 10) + 1, v_q, '1.1');
+    INSERT INTO public.chapter_test_items (chapter_id, slot, version, question_id, section_no, style, difficulty, objective)
+    VALUES (v_ch, ((i - 1) % 10) + 1, ((i - 1) / 10) + 1, v_q, '1.1', 'recall', 1, 'The student can name a fake fact.');
   END LOOP;
 
   INSERT INTO auth.users (id, email, aud, role) VALUES
@@ -53,6 +53,10 @@ BEGIN
   INSERT INTO public.students (profile_id) VALUES (s1), (s2), (s3);
 
   IF NOT v_ch IN (SELECT public.chapter_tests_ready()) THEN RAISE EXCEPTION 'FAIL ready: chapter not listed'; END IF;
+  -- a slot with only one active version blocks the chapter (a pre and an unseen post are needed)
+  UPDATE public.chapter_test_items SET active = false WHERE chapter_id = v_ch AND slot = 1 AND version > 1;
+  IF v_ch IN (SELECT public.chapter_tests_ready()) THEN RAISE EXCEPTION 'FAIL ready: one version per slot must not be ready'; END IF;
+  UPDATE public.chapter_test_items SET active = true WHERE chapter_id = v_ch AND slot = 1;
 
   -- ---------- s1: start the pre-test ----------
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', s1, 'role', 'authenticated')::text, true);
@@ -85,8 +89,8 @@ BEGIN
 
   -- cannot add questions to the test, answer it directly, or delete it
   BEGIN
-    PERFORM 1 FROM public.chapter_test_forms LIMIT 1;
-    RAISE EXCEPTION 'FAIL: student read chapter_test_forms';
+    PERFORM 1 FROM public.chapter_test_items LIMIT 1;
+    RAISE EXCEPTION 'FAIL: student read chapter_test_items';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   SELECT aq.question_id INTO v_q FROM public.assessment_questions aq WHERE aq.assessment_id = v_pre LIMIT 1;
@@ -150,8 +154,10 @@ BEGIN
   v_post := (v_res->>'assessment_id')::uuid;
   RESET ROLE;
 
-  IF (SELECT test_form FROM public.assessments WHERE id = v_post) = (SELECT test_form FROM public.assessments WHERE id = v_pre) THEN
-    RAISE EXCEPTION 'FAIL: post used the same form as the pre-test';
+  -- one version per slot (positions 1-10 = slots 1-10)
+  IF (SELECT count(DISTINCT i.slot) FROM public.assessment_questions aq JOIN public.chapter_test_items i ON i.question_id = aq.question_id
+      WHERE aq.assessment_id = v_post AND i.slot = aq.position) <> 10 THEN
+    RAISE EXCEPTION 'FAIL: post is not one version per slot';
   END IF;
   IF EXISTS (SELECT 1 FROM public.assessment_questions a1 JOIN public.assessment_questions a2 ON a1.question_id = a2.question_id
              WHERE a1.assessment_id = v_pre AND a2.assessment_id = v_post) THEN
@@ -180,6 +186,11 @@ BEGIN
   IF v_res->>'status' <> 'started' THEN RAISE EXCEPTION 'FAIL practice post: %', v_res; END IF;
   v_post2 := (v_res->>'assessment_id')::uuid;
   RESET ROLE;
+  -- the practice retake gets the third, still unseen version of every slot
+  IF EXISTS (SELECT 1 FROM public.assessment_questions a2 JOIN public.assessment_questions a1 ON a1.question_id = a2.question_id
+             WHERE a2.assessment_id = v_post2 AND a1.assessment_id IN (v_pre, v_post)) THEN
+    RAISE EXCEPTION 'FAIL: the practice retake repeats a seen question';
+  END IF;
   SELECT jsonb_agg(jsonb_build_object('question_id', aq.question_id, 'selected_index', 0, 'is_correct', true, 'marks_awarded', 1))
   INTO v_res FROM public.assessment_questions aq WHERE aq.assessment_id = v_post2;
   PERFORM public.finalize_assessment(v_post2, s1, v_res);
@@ -222,9 +233,9 @@ BEGIN
     INSERT INTO auth.users (id, email, aud, role) VALUES (m, 'ml-m' || i || '@example.invalid', 'authenticated', 'authenticated');
     INSERT INTO public.profiles (id, role, display_name) VALUES (m, 'student', 'T');
     INSERT INTO public.students (profile_id) VALUES (m);
-    INSERT INTO public.chapter_gains (student_id, chapter_id, pre_form, pre_status, pre_score, pre_max, pre_done_at,
+    INSERT INTO public.chapter_gains (student_id, chapter_id, pre_status, pre_score, pre_max, pre_done_at,
                                       post_score, post_max, post_done_at)
-    VALUES (m, v_ch, 'A', 'done', CASE WHEN i = 10 THEN 9 ELSE 3 END, 10, now(), CASE WHEN i = 10 THEN 10 ELSE 7 END, 10, now());
+    VALUES (m, v_ch, 'done', CASE WHEN i = 10 THEN 9 ELSE 3 END, 10, now(), CASE WHEN i = 10 THEN 10 ELSE 7 END, 10, now());
   END LOOP;
 
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated')::text, true);

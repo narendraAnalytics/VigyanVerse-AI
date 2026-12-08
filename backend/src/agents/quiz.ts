@@ -72,7 +72,7 @@ export const MAX_QUESTIONS = 5;
 /** Most the writer is asked for in one call: one spare for the question the validator may drop. */
 export const MAX_WRITTEN = MAX_QUESTIONS + 1;
 
-const ModelQuestion = z.object({
+export const ModelQuestion = z.object({
   type: z.preprocess((v) => (typeof v === 'string' ? v.trim().toLowerCase() : v), z.enum(['mcq', 'numeric'])),
   stem: z.string().max(600),
   options: z.array(z.string().max(200)).max(6).default([]),
@@ -84,7 +84,7 @@ const ModelQuestion = z.object({
   difficulty: z.coerce.number().int().min(1).max(3).catch(2),
   sources: z.array(z.number().int()).max(5).default([]),
 });
-const ModelOutput = z.object({ questions: z.array(ModelQuestion).max(8) });
+export const ModelOutput = z.object({ questions: z.array(ModelQuestion).max(8) });
 type ModelOutput = z.infer<typeof ModelOutput>;
 type ModelQuestion = z.infer<typeof ModelQuestion>;
 
