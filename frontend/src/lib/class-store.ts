@@ -10,6 +10,7 @@ import { supabase } from './supabase';
 import { explainerUrl } from './explainers';
 import { hasCredits, isLocked, priceOf, wallet } from './wallet-store';
 import { HEAD_TEACHER, teacherForSubject, type Teacher, type TeacherId } from './class-teachers';
+import { chapterTests } from './chapter-test-store';
 
 export interface ClassTopic {
   id: string; chapter_id: string; section_no: string; title: string; sort: number;
@@ -228,7 +229,7 @@ export function stopVoice() {
 /** Resolves true when the voice played to the end; false when muted, missing, blocked or stopped. */
 export function playVoice(src: string, onTime?: (fraction: number) => void): Promise<boolean> {
   stopVoice();
-  if (classroom.get().muted) return Promise.resolve(false);
+  if (classroom.get().muted || testOpen()) return Promise.resolve(false);
   const a = new Audio(src);
   a.playbackRate = classroom.get().rate;
   a.preservesPitch = true;
@@ -349,8 +350,21 @@ export function clearIdle() {
   if (idleTimer !== undefined) window.clearTimeout(idleTimer);
   idleTimer = undefined;
 }
+// Owner 2026-12-08: during a before / after-class check the teacher said "Take your time ... tell me when you are
+// ready" (the class's idle nudge kept running under the check screen). A check is closed book and quiet: while it (or
+// its result / review) is open no teacher voice plays and no nudge fires; when it closes the teacher waits again.
+const testOpen = () => chapterTests.get().phase !== 'idle';
+let testWasOpen = false;
+chapterTests.subscribe(() => {
+  const open = testOpen();
+  if (open === testWasOpen) return;
+  testWasOpen = open;
+  if (open) { stopVoice(); clearIdle(); } else armIdle();
+});
+
 function nudge() {
   idleTimer = undefined;
+  if (testOpen()) { scheduleNudge(FIRST_WAIT_MS); return; }
   const s = classroom.get();
   if (document.hidden || s.checking || s.vivaBusy || s.dictating || s.speaking || s.viva === 'finished') {
     scheduleNudge(15_000); // not now: try again a little later

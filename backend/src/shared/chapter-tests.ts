@@ -66,8 +66,30 @@ export function planSlots(sections: Section[], numeric: readonly string[] = []):
     count.set(best.no, count.get(best.no)! + 1);
     left--;
   }
+  return assignStyles(sections.flatMap((s) => Array<Section>(count.get(s.no)!).fill(s)), numeric);
+}
+
+/**
+ * A hand-made plan: `order` = the 10 section numbers in NCERT order (repeats allowed). Used when a chapter has more
+ * sections than slots and the weight plan would leave out exam-core sections (Ch 9: mirror / lens formula, power).
+ */
+export function planSlotsFrom(sections: Section[], order: readonly string[], numeric: readonly string[] = []): Slot[] {
+  if (order.length !== TEST_SIZE) throw new Error(`a slot plan needs ${TEST_SIZE} sections, got ${order.length}`);
+  const pos = new Map(sections.map((s, i) => [s.no, i]));
+  const list = order.map((no) => {
+    const s = sections.find((x) => x.no === no);
+    if (!s) throw new Error(`slot plan: no section ${no}`);
+    return s;
+  });
+  for (let i = 1; i < list.length; i++) {
+    if (pos.get(list[i].no)! < pos.get(list[i - 1].no)!) throw new Error('slot plan: sections must be in NCERT order');
+  }
+  return assignStyles(list, numeric);
+}
+
+function assignStyles(list: Section[], numeric: readonly string[]): Slot[] {
   let applies = 0;
-  return sections.flatMap((s) => Array<Section>(count.get(s.no)!).fill(s)).map((s, i) => {
+  return list.map((s, i) => {
     const style = STYLES[i];
     const difficulty: 1 | 2 | 3 = style === 'recall' ? 1 : style === 'apply' && applies % 2 === 1 ? 3 : 2;
     if (style === 'apply') applies++;
@@ -150,11 +172,23 @@ export type Bank = Map<number, QuizQuestion[]>;
  * Can `q` join slot `slotNo` of the bank? Not a near copy of another version of the same slot (stem), and not testing
  * the same thing as any version of another slot (a test takes one version from every slot). null = it can.
  */
+/** Two numericals of one slot with different values may share more wording. */
+export const MAX_NUMERIC_SLOT_OVERLAP = 0.85;
+
+/** The same given values (ignoring symbol names and order). */
+function sameGiven(a: QuizQuestion, b: QuizQuestion): boolean {
+  const vals = (q: QuizQuestion) => Object.values(q.work?.given ?? {}).map((x) => norm(String(x))).sort().join('|');
+  return vals(a) === vals(b);
+}
+
 export function bankConflict(bank: Bank, slotNo: number, q: QuizQuestion): string | null {
   for (const [n, versions] of bank) {
     for (const [i, v] of versions.entries()) {
       if (n === slotNo) {
-        if (overlap(q.stem, v.stem) > MAX_SAME_SLOT_OVERLAP) return `nearly the same as version ${i + 1} of this slot`;
+        // Numericals of one slot share the formula's wording; with different values they are different questions
+        // (overlap() ignores 1-2 digit numbers). Found 2026-12-08, Ch 9 mirror / lens formula slots.
+        const limit = q.type === 'numeric' && v.type === 'numeric' && !sameGiven(q, v) ? MAX_NUMERIC_SLOT_OVERLAP : MAX_SAME_SLOT_OVERLAP;
+        if (overlap(q.stem, v.stem) > limit) return `nearly the same as version ${i + 1} of this slot`;
       } else if (sameThing(q, v) > MAX_CROSS_SLOT) {
         return `tests the same thing as slot ${n} version ${i + 1}`;
       } else if (!isAssertionReason(q) && !isAssertionReason(v) && norm(q.answer) === norm(v.answer)) {

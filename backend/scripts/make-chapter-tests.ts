@@ -30,15 +30,22 @@ import { aicChat } from '../src/shared/aicredits.ts';
 import { extractJson, type AgentContext } from '../src/agents/kit.ts';
 import { finalizeQuiz, ModelQuestion, type QuizQuestion } from '../src/agents/quiz.ts';
 import { runValidator } from '../src/agents/validator.ts';
+import { runMath } from '../src/agents/math.ts';
+import { compareNumericAnswer } from '../src/verify/numeric.ts';
 import { toQuestionRows } from '../src/agents/quiz-pipeline.ts';
 import type { ChunkHit } from '../src/shared/retrieval.ts';
 import {
-  AR_OPTIONS, bankConflict, MIN_VERSIONS, overlap, planSlots, restoreAssertionReason, sectionOf, shortSlots, versionProblems,
+  AR_OPTIONS, bankConflict, MIN_VERSIONS, overlap, planSlots, planSlotsFrom, restoreAssertionReason, sectionOf, shortSlots, versionProblems,
   VERSIONS, type Bank, type Section, type Slot,
 } from '../src/shared/chapter-tests.ts';
 
-// Sections whose "apply" slots are numericals (calculation chapters; filled when we reach them).
-const NUMERIC_SECTIONS: Record<number, string[]> = { 10: [] };
+// Sections whose "apply" slots are numericals (calculation chapters).
+const NUMERIC_SECTIONS: Record<number, string[]> = { 9: ['9.2.4', '9.3.7'], 10: [], 11: ['11.4', '11.6.1', '11.7'], 12: [] };
+// Hand-made slot plans (10 sections in NCERT order) where the weight plan would leave out exam-core sections.
+// Ch 9 has 15 sections: the weight plan dropped the mirror / lens formula numericals and the power of a lens.
+const SLOT_PLAN: Record<number, string[]> = {
+  9: ['9.1', '9.2', '9.2.2', '9.2.4', '9.3.1', '9.3.2', '9.3.3', '9.3.5', '9.3.7', '9.3.8'],
+};
 
 const WRITERS = {
   deepseek: { label: 'DeepSeek V4.1 Flash (Sarvam Token Factory)', aic: null, slotsPerCall: 2 },
@@ -177,9 +184,17 @@ const SYSTEM = [
   '  NEVER make both A and R false (none of the four options would be right). Choose option 1 only when R really',
   '  explains WHY A is true; when both are true but R is about something else, the answer is option 2.',
   '- compare: compare two things or processes from the section, or put steps in the right order.',
-  '"numeric" questions (only when a slot says numeric): all values given; fill "given" (each quantity with its unit),',
-  '"expression" (the formula\'s right side using only those symbols, numbers, + - * / ^ ( )) and "unit"; "answer" = number',
-  'and unit, e.g. "-1.25 D". Use the NCERT sign convention.',
+  '"numeric" questions (only when a slot says numeric): all values given in the stem; no "options". A CALCULATOR',
+  '  recomputes the answer from "given" + "expression", so they must be exactly this shape:',
+  '  "given" = a JSON OBJECT (never a list or a sentence) of short symbols to value + unit, signs included, e.g.',
+  '  {"u": "-30 cm", "f": "-20 cm", "h": "4 cm"} or {"V": "12 V", "R": "4 ohm"};',
+  '  "expression" = ONE formula for the asked quantity using only those symbols, numbers, + - * / ^ ( ): no "v =",',
+  '  no "where", no words. Put steps inside each other, e.g. image height with a mirror: -(1/(1/f - 1/u))/u * h;',
+  '  "unit" = the answer\'s unit (cm, m, A, V, ohm, W, J; "" for a magnification); "answer" = number and unit, e.g.',
+  '  "-60 cm". Use the NCERT sign convention (distances from the pole / optical centre; along the incident light +).',
+  '  Example: {"type":"numeric","stem":"An object is placed 30 cm in front of a concave mirror of focal length 20 cm.',
+  '  Where is the image formed?","given":{"u":"-30 cm","f":"-20 cm"},"expression":"1/(1/f - 1/u)","unit":"cm",',
+  '  "answer":"-60 cm","explanation":"...","difficulty":3,"sources":[5]}',
   '"explanation": 1-2 simple sentences saying why the right answer is right (students read it after the post-test).',
   '  State the science directly; never write "the passage", "the text" or "the textbook says".',
   '"difficulty": copy it from the slot.',
@@ -223,7 +238,7 @@ async function planObjectives(): Promise<{ map: Map<number, string>; cost: numbe
       { role: 'user' as const, content: [
         `Chapter ${chapter.number}: ${chapter.title_en}`,
         `NCERT passages:\n${passagesText()}`,
-        `Slots:\n${slots.map((s) => `slot ${s.slot}: section ${s.section} ${s.sectionTitle} | style ${s.style} | difficulty ${s.difficulty}`).join('\n')}`,
+        `Slots:\n${slots.map((s) => `slot ${s.slot}: section ${s.section} ${s.sectionTitle} | style ${s.style}${s.type === 'numeric' ? ' (a numerical: calculate a value)' : ''} | difficulty ${s.difficulty}`).join('\n')}`,
         ...(fix ? [`Your last plan had problems, fix them: ${fix}`] : []),
       ].join('\n\n') },
     ];
@@ -307,21 +322,31 @@ async function write(part: { slot: Slot; want: number }[], bank: Bank, fixes: Ma
     console.log(`  writer call failed for slots ${part.map((p) => p.slot.slot).join(', ')}: ${e instanceof Error ? e.message : e}`);
     return { got: [], cost, model };
   }
+  // 2026-12-08 Ch 9: numerical slots came back with 0 usable versions and no reason; keep the raw reply to see why.
+  const dump = (why: string) => {
+    const file = join(DIR, `raw-ch${CHAPTER}-slots${part.map((p) => p.slot.slot).join('-')}-${Date.now()}.txt`);
+    writeFileSync(file, content);
+    console.log(`  writer reply for slots ${part.map((p) => p.slot.slot).join(', ')}: ${why} (raw reply: ${file})`);
+  };
   const parsed = Reply.safeParse(extractJson(content));
   if (!parsed.success) {
-    console.log(`  writer reply for slots ${part.map((p) => p.slot.slot).join(', ')} was not usable JSON`);
+    dump('not usable JSON');
     return { got: [], cost, model };
   }
   const got: { slot: Slot; raw: z.infer<typeof ModelQuestion> }[] = [];
+  const unreadable: string[] = [];
   for (const rawSlot of parsed.data.slots) {
     const s = SlotReply.safeParse(rawSlot);
     const entry = s.success ? part.find((p) => p.slot.slot === s.data.slot) : undefined;
-    if (!s.success || !entry) continue;
+    if (!s.success || !entry) { unreadable.push('a slot entry without a known slot number'); continue; }
     for (const v of s.data.versions) {
       const q = ModelQuestion.safeParse(v);
       if (q.success) got.push({ slot: entry.slot, raw: q.data });
+      else unreadable.push(q.error.issues.slice(0, 2).map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
     }
   }
+  if (unreadable.length) dump(`${unreadable.length} version(s) unreadable: ${[...new Set(unreadable)].slice(0, 3).join(' | ')}`);
+  else if (!got.length) dump('no versions');
   return { got, cost, model };
 }
 
@@ -344,7 +369,9 @@ const checkCtx: AgentContext = { chat: (task, messages, o) => chat(task === 'val
 // ---------------------------------------------------------------------------------------------------------------------
 // Rounds
 // ---------------------------------------------------------------------------------------------------------------------
-const slots = planSlots(sections, NUMERIC_SECTIONS[CHAPTER] ?? []);
+const slots = SLOT_PLAN[CHAPTER]
+  ? planSlotsFrom(sections, SLOT_PLAN[CHAPTER], NUMERIC_SECTIONS[CHAPTER] ?? [])
+  : planSlots(sections, NUMERIC_SECTIONS[CHAPTER] ?? []);
 let objectives = new Map<number, string>();
 const bank: Bank = new Map(slots.map((s) => [s.slot, []]));
 const fixes = new Map<number, string[]>();
@@ -363,14 +390,31 @@ const reject = (slot: number, reason: string) => {
 console.log(`Chapter ${chapter.number} ${chapter.title_en}: ${sections.length} sections, ${passages.length} passages, ` +
   `${classTexts.length} in-class questions; writer ${WRITERS[WRITER].label}; ${slots.length} slots x ${VERSIONS} versions`);
 
-const plan = await planObjectives();
-objectives = plan.map;
-costs.writer += plan.cost;
-log.push(...plan.notes, `objectives planned: writer Rs ${plan.cost.toFixed(2)}`);
-for (const n of plan.notes) console.log(`  ${n}`);
+// --resume: keep the cached bank + objectives and only fill the slots that are still short (new rounds).
+if (args.includes('--resume')) {
+  if (!existsSync(CACHE)) throw new Error(`no cache for chapter ${CHAPTER} / ${WRITER} to resume`);
+  const c = JSON.parse(readFileSync(CACHE, 'utf8')) as Cache;
+  if (JSON.stringify(c.slots) !== JSON.stringify(slots)) throw new Error('the slot plan changed since the cached run: cannot resume');
+  objectives = new Map(Object.entries(c.objectives).map(([k, v]) => [Number(k), v]));
+  for (const s of slots) bank.set(s.slot, c.bank[s.slot] ?? []);
+  rejected.push(...c.rejected);
+  log.push(...c.log, `resumed (${new Date().toISOString().slice(0, 16)} UTC)`);
+  costs.writer = c.costs.writer; costs.checker = c.costs.checker;
+  Object.assign(firstRound, c.firstRound);
+  round = c.rounds;
+  writerModel = c.model;
+  for (const r of c.rejected) fixes.set(r.slot, [...(fixes.get(r.slot) ?? []), r.reason]);
+} else {
+  const plan = await planObjectives();
+  objectives = plan.map;
+  costs.writer += plan.cost;
+  log.push(...plan.notes, `objectives planned: writer Rs ${plan.cost.toFixed(2)}`);
+  for (const n of plan.notes) console.log(`  ${n}`);
+}
 console.log(`objectives:\n${slots.map((s) => `  ${s.slot}. ${objectives.get(s.slot)}`).join('\n')}`);
 
-while (round < MAX_ROUNDS) {
+const lastRound = round + MAX_ROUNDS;
+while (round < lastRound) {
   round++;
   // One extra version is asked for in each slot that is short, so one reject does not cost a whole round.
   const todo = slots.map((s) => ({ slot: s, want: Math.max(0, VERSIONS - bank.get(s.slot)!.length) }))
@@ -408,8 +452,21 @@ while (round < MAX_ROUNDS) {
   // Checker, 10 questions per call.
   const ok = new Set<QuizQuestion>();
   const why = new Map<string, string>();
-  for (let i = 0; i < candidates.length; i += 10) {
-    const batch = candidates.slice(i, i + 10).map((c) => c.q);
+  // Numericals (2026-12-08): the Sarvam checker (reasoning off) calls them "not answerable" because the passages hold
+  // only the formula. Instead the Maths agent solves the stem from the cited passages (its own formula, code computes)
+  // and its CHECKED answer must equal the key.
+  for (const c of candidates.filter((x) => x.q.type === 'numeric')) {
+    const cited = passages.filter((p) => c.q.sourceChunkIds.includes(p.chunk_id));
+    const run = await runMath({ question: c.q.stem, language: 'en', passages: cited, status: 'grounded' });
+    costs.checker += run.usage?.costInr ?? 0;
+    const m = run.output;
+    if (m.check !== 'verified' && m.check !== 'corrected') { why.set(c.q.stem.slice(0, 200), `maths check could not verify an answer (${m.modelAnswer || 'none'})`); continue; }
+    if (!m.answerValue || !compareNumericAnswer(m.answerValue, c.q.answer).match) { why.set(c.q.stem.slice(0, 200), `maths check got ${m.answer}, key is ${c.q.answer}`); continue; }
+    ok.add(c.q);
+  }
+  const mcqs = candidates.filter((x) => x.q.type !== 'numeric');
+  for (let i = 0; i < mcqs.length; i += 10) {
+    const batch = mcqs.slice(i, i + 10).map((c) => c.q);
     // One unusable verdict (e.g. a quote over 300 characters) fails the whole batch: check it again in two halves.
     const runs = [batch];
     for (let h = 0; h < runs.length; h++) {
