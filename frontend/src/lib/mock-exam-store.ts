@@ -35,7 +35,7 @@ export interface Paper {
   questions: PaperQuestion[];
 }
 export interface PointMark { id: string; status: 'explained' | 'wrong' | 'missing'; studentQuote: string | null }
-export interface SchemePoint { id: string; point: string; quote: string; page_start: number; page_end: number; ref?: string }
+export interface SchemePoint { id: string; point: string; quote: string; page_start: number; page_end: number; ref?: string; numeric?: { answer: string } }
 export interface ReviewQuestion extends PaperQuestion {
   chapter_id: string; chapter_number: number; answer_index: number | null; explanation: string | null;
   citations: { section: string | null; pageStart: number; pageEnd: number; chapterNumber: number | null }[];

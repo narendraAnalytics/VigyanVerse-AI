@@ -611,7 +611,7 @@ function ReviewBlock({ q }: { q: ReviewQuestion }) {
   );
 }
 
-function WrittenReview({ answer, points, model }: { answer?: ReviewQuestion['answers'][number]; points: { id: string; point: string; page_start: number; page_end: number; ref?: string }[]; model: string | null }) {
+function WrittenReview({ answer, points, model }: { answer?: ReviewQuestion['answers'][number]; points: { id: string; point: string; page_start: number; page_end: number; ref?: string; numeric?: { answer: string } }[]; model: string | null }) {
   return (
     <div className="space-y-1.5">
       <div className="mock-your-answer">
@@ -627,7 +627,7 @@ function WrittenReview({ answer, points, model }: { answer?: ReviewQuestion['ans
           return (
             <li key={p.id + i} className={clsx(st === 'explained' ? 'is-got' : 'is-missed')}>
               <span aria-hidden>{st === 'explained' ? '✓' : st === 'wrong' ? '✗' : '–'}</span>
-              <span>{p.point} <span className="opacity-60">(NCERT {secOf(p.ref) ? `${secOf(p.ref)}, ` : ''}{pageOf(p)})</span>{st === 'wrong' ? ' · your answer had this wrong' : st === 'missing' ? ' · missing in your answer' : ''}</span>
+              <span>{p.point} <span className="opacity-60">{p.numeric ? '(checked by the calculator: the number and its unit)' : <>(NCERT {secOf(p.ref) ? `${secOf(p.ref)}, ` : ''}{pageOf(p)})</>}</span>{st === 'wrong' ? ' · your answer had this wrong' : st === 'missing' ? (p.numeric ? ' · not found in your answer' : ' · missing in your answer') : ''}</span>
             </li>
           );
         })}

@@ -13,7 +13,7 @@ import { runClassCheck, type KeyPoint } from '../../agents/class-check.ts';
 import { adminBackend } from '../../shared/backend.ts';
 import { authenticate, json, preflight, withCors } from '../../shared/http.ts';
 import {
-  CASE_PARTS, schemeOf, summarise, tooShortToMark, writtenMarks, type MarkedAnswer, type MockKind,
+  CASE_PARTS, finalAnswerFound, schemeOf, summarise, tooShortToMark, writtenMarks, type MarkedAnswer, type MockKind, type NumericPoint,
 } from '../../shared/mock-exams.ts';
 
 const FUNCTION_SLUG = 'mock-exam';
@@ -34,9 +34,10 @@ const Submit = z.object({ action: z.literal('submit'), attemptId: z.uuid(), answ
 const Mark = z.object({ action: z.literal('mark'), attemptId: z.uuid() });
 
 interface Attempt { id: string; student_id: string; paper: string; status: string; items: { n: number; item: string }[]; started_at: string; limit_seconds: number }
+type SchemePoint = KeyPoint & { ref?: string; numeric?: NumericPoint };
 interface Item {
   id: string; chapter_id: string; kind: MockKind; marks: number; stem: string; answer_index: number | null;
-  points: (KeyPoint & { ref?: string })[] | null; parts: { label: string; question: string; marks: number; points: (KeyPoint & { ref?: string })[] }[] | null;
+  points: SchemePoint[] | null; parts: { label: string; question: string; marks: number; points: SchemePoint[] }[] | null;
   chapters: { number: number; title_en: string } | null;
 }
 interface AnswerRow { item_id: string; part: string; selected_index: number | null; answer_text: string | null; status: string; tries: number; max_marks: number; marks_awarded: number | null; point_marks: { id: string; status: string }[] | null }
@@ -150,25 +151,38 @@ async function markAndReport(user: User, attemptId: string, started: number): Pr
         await admin.from('mock_answers').update({ status: 'failed', marks_awarded: 0 }).eq('attempt_id', a.id).eq('item_id', row.item_id).eq('part', row.part);
         continue;
       }
-      const run = await runClassCheck({ topicTitle: question.slice(0, 1500), points: schemeOf(points), explanation: row.answer_text ?? '', prior: [] });
-      await user.client.database.from('model_usage').insert([{
-        function_slug: FUNCTION_SLUG, agent: 'mock_mark', model: run.usage?.model ?? null,
-        input_tokens: run.usage?.inputTokens ?? 0, output_tokens: run.usage?.outputTokens ?? 0,
-        reasoning_tokens: run.usage?.reasoningTokens ?? null, cost_inr: Number((run.usage?.costInr ?? 0).toFixed(5)),
-        latency_ms: Math.round(run.usage?.latencyMs ?? 0), used_fallback: run.source === 'fallback',
-        error: run.error ? run.error.slice(0, 300) : null,
-      }]);
-      const out = run.output;
-      if (out.failed) {
-        const tries = row.tries + 1;
-        await admin.from('mock_answers').update(tries >= MAX_TRIES ? { status: 'failed', tries, marks_awarded: 0 } : { tries })
-          .eq('attempt_id', a.id).eq('item_id', row.item_id).eq('part', row.part);
-        continue;
+      // Physics numericals (2026-12-09): the working points go to the marker; a point with `numeric` (the final answer
+      // with its unit) is checked by CODE in the student's text (calculator, unit conversion). Ids stay p1..pN by order.
+      const scheme = schemeOf(points);
+      const concept = scheme.filter((_, i) => !points[i].numeric);
+      const calc: { id: string; status: 'explained' | 'missing'; studentQuote: null }[] = scheme
+        .map((p, i) => ({ p, src: points[i] }))
+        .filter((x) => x.src.numeric)
+        .map((x) => ({ id: x.p.id, status: finalAnswerFound(row.answer_text, x.src.numeric!.answer) ? 'explained' : 'missing', studentQuote: null }));
+      let modelMarks: { id: string; status: string; studentQuote: string | null }[] = [];
+      let nice: string | null = null;
+      if (concept.length) {
+        const run = await runClassCheck({ topicTitle: question.slice(0, 1500), points: concept, explanation: row.answer_text ?? '', prior: [] });
+        await user.client.database.from('model_usage').insert([{
+          function_slug: FUNCTION_SLUG, agent: 'mock_mark', model: run.usage?.model ?? null,
+          input_tokens: run.usage?.inputTokens ?? 0, output_tokens: run.usage?.outputTokens ?? 0,
+          reasoning_tokens: run.usage?.reasoningTokens ?? null, cost_inr: Number((run.usage?.costInr ?? 0).toFixed(5)),
+          latency_ms: Math.round(run.usage?.latencyMs ?? 0), used_fallback: run.source === 'fallback',
+          error: run.error ? run.error.slice(0, 300) : null,
+        }]);
+        const out = run.output;
+        if (out.failed) {
+          const tries = row.tries + 1;
+          await admin.from('mock_answers').update(tries >= MAX_TRIES ? { status: 'failed', tries, marks_awarded: 0 } : { tries })
+            .eq('attempt_id', a.id).eq('item_id', row.item_id).eq('part', row.part);
+          continue;
+        }
+        modelMarks = out.marks.map((m) => ({ id: m.id, status: m.status, studentQuote: m.studentQuote }));
+        nice = out.nice ? out.nice.slice(0, 400) : null;
       }
+      const allMarks = scheme.map((p) => modelMarks.find((m) => m.id === p.id) ?? calc.find((m) => m.id === p.id) ?? { id: p.id, status: 'missing', studentQuote: null });
       await admin.from('mock_answers').update({
-        status: 'marked', tries: row.tries + 1, marks_awarded: writtenMarks(out.marks, row.max_marks),
-        point_marks: out.marks.map((m) => ({ id: m.id, status: m.status, studentQuote: m.studentQuote })),
-        nice: out.nice ? out.nice.slice(0, 400) : null,
+        status: 'marked', tries: row.tries + 1, marks_awarded: writtenMarks(allMarks, row.max_marks), point_marks: allMarks, nice,
       }).eq('attempt_id', a.id).eq('item_id', row.item_id).eq('part', row.part);
     }
   };

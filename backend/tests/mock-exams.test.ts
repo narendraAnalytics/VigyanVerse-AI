@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BLUEPRINTS, blueprintMarks, PAPER_MARKS, refSection, schemeOf, summarise, tooShortToMark, writtenMarks, type MarkedAnswer,
+  BLUEPRINTS, blueprintMarks, finalAnswerFound, PAPER_MARKS, refSection, schemeOf, summarise, tooShortToMark, writtenMarks, type MarkedAnswer,
 } from '../src/shared/mock-exams.ts';
+
+describe('numerical final answers (Physics, checked by code)', () => {
+  it.each([
+    ['V = IR so I = V/R = 12/4 = 3 A', '3 A', true],
+    ['I = 3000 mA', '3 A', true],
+    ['the current is 3', '3 A', false],
+    ['R = 4 + 6 = 10 ohm, so current 1.2 A', '1.2 A', true],
+    ['R = 10 Ω, I = 1.2A.', '1.2 A', true],
+    ['heat H = 2 x 10^3 J', '2000 J', true],
+    ['H = 2,000 J', '2000 J', true],
+    ['power is 60 W', '100 W', false],
+    ['total resistance 10 ohm', '10 Ω', true],
+    ['', '3 A', false],
+  ])('%s -> %s', (text, expected, want) => {
+    expect(finalAnswerFound(text, expected)).toBe(want);
+  });
+  it('the numerical slots are Physics Ch 11 questions 6 and 10', () => {
+    expect(BLUEPRINTS.physics.filter((x) => x.numeric).map((x) => [x.slot, x.chapter])).toEqual([[6, 11], [10, 11]]);
+  });
+});
 
 describe('mock exam blueprints (CBSE 2026-27 sample paper)', () => {
   it('match the official sections: Biology 16 / 30, Chemistry 13 / 25, Physics 10 / 25, 39 / 80 in all', () => {

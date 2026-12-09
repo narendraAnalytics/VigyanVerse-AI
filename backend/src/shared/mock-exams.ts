@@ -5,12 +5,17 @@
 // web_material/SQP/ClassX_2026_27/Science-SQP.pdf): 39 questions, 80 marks, 3 hours, three sections BY SUBJECT.
 // The chapter of each question follows the sample paper's own question (e.g. Biology Q1-3 = Life Processes).
 import type { KeyPoint } from '../agents/class-check.ts';
+import { compareNumericAnswer } from '../verify/numeric.ts';
 
 export type MockKind = 'mcq' | 'ar' | 'short2' | 'short3' | 'long5' | 'case';
 export type MockSubject = 'biology' | 'chemistry' | 'physics';
 export type MockPaper = MockSubject | 'final';
 
-export interface BlueprintSlot { slot: number; kind: MockKind; marks: number; chapter: number; hint: string }
+export interface BlueprintSlot {
+  slot: number; kind: MockKind; marks: number; chapter: number; hint: string;
+  /** A NUMERICAL written question: the working = key points (marker), the LAST mark = the final answer with unit (code). */
+  numeric?: boolean;
+}
 
 export const KIND_MARKS: Record<MockKind, number> = { mcq: 1, ar: 1, short2: 2, short3: 3, long5: 5, case: 4 };
 export const KIND_LABEL: Record<MockKind, string> = {
@@ -20,7 +25,8 @@ export const KIND_LABEL: Record<MockKind, string> = {
 /** Case-based question parts, as in the sample paper (A 1 mark, B 1 mark, C 2 marks). */
 export const CASE_PARTS = [{ label: 'A', marks: 1 }, { label: 'B', marks: 1 }, { label: 'C', marks: 2 }] as const;
 
-const s = (slot: number, kind: MockKind, chapter: number, hint: string): BlueprintSlot => ({ slot, kind, marks: KIND_MARKS[kind], chapter, hint });
+const s = (slot: number, kind: MockKind, chapter: number, hint: string, numeric = false): BlueprintSlot =>
+  ({ slot, kind, marks: KIND_MARKS[kind], chapter, hint, ...(numeric ? { numeric } : {}) });
 
 /** Section A, Biology: 16 questions, 30 marks (SQP Q1-16). */
 const BIOLOGY: BlueprintSlot[] = [
@@ -64,11 +70,11 @@ const PHYSICS: BlueprintSlot[] = [
   s(3, 'ar', 9, 'refraction'),
   s(4, 'short2', 9, 'refraction, Snell\'s law'),
   s(5, 'short2', 10, 'human eye, defects of vision'),
-  s(6, 'short3', 11, 'resistance, Ohm\'s law'),
+  s(6, 'short3', 11, 'resistance, Ohm\'s law: a numerical', true),
   s(7, 'short3', 12, 'magnetic field of a current'),
   s(8, 'short3', 10, 'dispersion, scattering of light'),
   s(9, 'case', 12, 'an electromagnet in daily life'),
-  s(10, 'long5', 11, 'resistors in series and parallel, heating effect'),
+  s(10, 'long5', 11, 'resistors in series and parallel, heating effect: with a numerical', true),
 ];
 
 export const BLUEPRINTS: Record<MockSubject, BlueprintSlot[]> = { biology: BIOLOGY, chemistry: CHEMISTRY, physics: PHYSICS };
@@ -131,6 +137,27 @@ export function summarise(answers: MarkedAnswer[], unchecked = 0): MockSummary {
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** A scheme point checked by CODE: the final answer of a numerical (stored on the point in mock_items.points). */
+export interface NumericPoint { answer: string }
+
+/**
+ * Did the student write the right final answer in their working? Every number (with the unit after it) in the text
+ * is compared with the key by the calculator (unit conversion, 2% tolerance), the last ones first because the final
+ * answer is usually written last. A number without its unit does not count (CBSE takes that mark off too).
+ */
+export function finalAnswerFound(text: string | null | undefined, expected: string): boolean {
+  if (!text) return false;
+  const cleaned = text
+    .replace(/\s*[×x*]\s*10\s*\^\s*(-?\d+)/g, 'e$1') // 2 x 10^3 -> 2e3
+    .replace(/(\d),(?=\d{3}\b)/g, '$1'); // 1,000 -> 1000
+  const found = cleaned.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?\s*(?:[A-Za-zΩµμ°][A-Za-zΩµμ°/^0-9]*)?/g) ?? [];
+  for (const c of [...found].reverse()) {
+    const q = c.trim().replace(/[.,;:]+$/, '');
+    if (compareNumericAnswer(q, expected).match) return true;
+  }
+  return false;
+}
 
 /** The scheme the marker sees for one written question / case part (points renamed p1..pN, pages kept). */
 export function schemeOf(points: (KeyPoint & { ref?: string })[]): KeyPoint[] {

@@ -26,6 +26,8 @@ import { aicChat } from '../src/shared/aicredits.ts';
 import { extractJson, type AgentContext } from '../src/agents/kit.ts';
 import { finalizeQuiz, ModelQuestion, type QuizQuestion } from '../src/agents/quiz.ts';
 import { runValidator } from '../src/agents/validator.ts';
+import { runMath } from '../src/agents/math.ts';
+import { compareNumericAnswer, computeAnswer } from '../src/verify/numeric.ts';
 import type { KeyPoint } from '../src/agents/class-check.ts';
 import type { ChunkHit } from '../src/shared/retrieval.ts';
 import { AR_OPTIONS, overlap, restoreAssertionReason, sectionOf } from '../src/shared/chapter-tests.ts';
@@ -50,7 +52,7 @@ const CACHE = join(DIR, `bank-${SUBJECT}.json`);
 const REVIEW = join(process.cwd(), '..', `mock-review-${SUBJECT}.txt`);
 const db = adminClient().database;
 
-type Point = KeyPoint & { ref: string };
+type Point = KeyPoint & { ref: string; numeric?: { answer: string } };
 interface Version {
   kind: BlueprintSlot['kind']; marks: number; stem: string;
   options: string[] | null; answerIndex: number | null;
@@ -173,6 +175,7 @@ const WRITTEN_SYSTEM = [
   'the question must be exactly those points: do not ask for anything outside them, and each point must answer part',
   'of the question. Use real CBSE styles ("Give reasons ...", "Differentiate between ...", "What happens when ...?",',
   '"Explain with an example", a short situation or experiment). No page / section numbers, no markdown.',
+  'NEVER state a scheme point (or its answer) inside the question itself: that gives free marks. Ask FOR it instead.',
   '"answer" = a model full-marks answer a good student would write (2-6 short sentences), using only those points.',
   'Return ONLY JSON: {"versions":[{"question":"","points":["id","id"],"answer":""}]}',
 ].join('\n');
@@ -192,7 +195,8 @@ const REVIEWER = [
   'point, with the NCERT text) and a model answer. For EACH question decide ok or not. NOT ok when: unclear or not CBSE',
   'style; a full answer would need something NOT in the scheme; a scheme point does not answer the question (or part);',
   'the marks do not fit; the model answer is wrong or goes beyond the scheme; a case part can be answered without the',
-  'source when it is meant to use it; or it is unfair / tricky for a Class 10 student. Be strict about science errors.',
+  'source when it is meant to use it; the question itself STATES a scheme point or its answer (free marks); or it is unfair /',
+  'tricky for a Class 10 student. Be strict about science errors.',
   'Reply with JSON only: {"reviews":[{"key":"1","ok":true,"problem":""}]}',
 ].join('\n');
 const ReviewReply = z.object({ reviews: z.array(z.object({ key: z.coerce.string(), ok: z.boolean(), problem: z.string().optional().default('') })) });
@@ -293,7 +297,29 @@ async function review3(items: { key: string; text: string }[]): Promise<Map<stri
   return out;
 }
 
-const schemeText = (pts: Point[]) => pts.map((p) => `  - ${p.point} [NCERT: "${p.quote}"]`).join('\n');
+const schemeText = (pts: Point[]) => pts.map((p) => p.numeric
+  ? `  - ${p.point} [checked by a calculator]` : `  - ${p.point} [NCERT: "${p.quote}"]`).join('\n');
+
+/** The final-answer mark of a numerical: calculator + Maths agent must both give the writer's answer. */
+async function numericKey(question: string, given: Record<string, string> | undefined, expression: string | undefined,
+  unit: string | undefined, final: string | undefined, d: ChapterData, pts: Point[]): Promise<{ point: Point } | { why: string }> {
+  if (!given || !Object.keys(given).length || !expression || !final) return { why: 'numerical without given / expression / final answer' };
+  let computed: { value: string; display: string };
+  try { computed = computeAnswer(expression, given, unit || undefined); } catch (e) { return { why: `calculator could not compute: ${e instanceof Error ? e.message.slice(0, 80) : e}` }; }
+  if (!compareNumericAnswer(final, computed.value).match) return { why: `calculator got ${computed.display}, writer said ${final}` };
+  const sections = new Set(pts.map((p) => p.ref.split(':')[0]));
+  const passages = d.passages.filter((p) => { const s = sectionOf(p.section_path); return s && [...sections].some((x) => s === x || s.startsWith(`${x}.`) || x.startsWith(`${s}.`)); });
+  const run = await runMath({ question, language: 'en', passages: passages.length ? passages : d.passages.slice(0, 12), status: 'grounded' });
+  cache.cost.checker += run.usage?.costInr ?? 0;
+  const m = run.output;
+  if (m.check !== 'verified' && m.check !== 'corrected') return { why: `maths check could not verify (${m.modelAnswer || 'no answer'})` };
+  if (!m.answerValue || !compareNumericAnswer(m.answerValue, computed.value).match) return { why: `maths check got ${m.answer}, key is ${computed.display}` };
+  const first = pts[0];
+  return { point: {
+    id: 'calc', point: `Correct final answer with its unit: ${computed.display}`, quote: expression,
+    page_start: first.page_start, page_end: first.page_end, ref: first.ref, numeric: { answer: computed.value },
+  } };
+}
 
 async function makeWritten(b: BlueprintSlot, d: ChapterData, want: number, fixes: string[]): Promise<{ made: Version[]; problems: string[] }> {
   const have = cache.bank[b.slot] ?? [];
@@ -303,6 +329,16 @@ async function makeWritten(b: BlueprintSlot, d: ChapterData, want: number, fixes
     `KEY POINTS (one mark each):\n${d.pointLines}`,
     `Never reuse:\n${d.avoid.map((t) => `- ${t}`).join('\n') || '- (none)'}`,
     isCase ? `Slot: question ${b.slot}, CASE-BASED, 4 marks (A 1, B 1, C 2), topic: ${b.hint}.`
+      : b.numeric ? [
+        `Slot: question ${b.slot}, ${b.marks}-mark NUMERICAL question, topic: ${b.hint}.`,
+        `It must include a calculation with ALL values given in the question (CBSE style; a ${b.marks}-mark question may also ask`,
+        `to state a law or explain a step). Marking: EXACTLY ${b.marks - 1} key point(s) for the working / ideas (formula, law,`,
+        'how resistors combine ...), and the LAST mark for the correct final answer with its unit (checked by a calculator).',
+        'Add to each version: "given" = a JSON OBJECT of short symbols to value + unit, e.g. {"V": "12 V", "R1": "4 ohm"};',
+        '"expression" = ONE formula for the final asked quantity using only those symbols, numbers, + - * / ^ ( ): no words,',
+        'no "I ="; e.g. V / (R1 + R2) or V^2 / R * t; "unit" = its unit (A, V, ohm, W, J, kWh); "final" = number and unit, e.g. "1.2 A".',
+        'Reply shape: {"versions":[{"question":"","points":["id"],"answer":"","given":{},"expression":"","unit":"","final":""}]}',
+      ].join('\n')
       : `Slot: question ${b.slot}, ${b.marks}-mark written question (EXACTLY ${b.marks} key points), topic: ${b.hint}.`,
     have.length ? `Versions already accepted (write different ones, other points where possible):\n${have.map((v) => `- ${v.stem.slice(0, 300)}`).join('\n')}` : '',
     fixes.length ? `Rejected last time: ${fixes.slice(0, 6).join('; ')}` : '',
@@ -341,17 +377,30 @@ async function makeWritten(b: BlueprintSlot, d: ChapterData, want: number, fixes
         explanation: parts.map((p) => `${p.label}. ${p.answer}`).join(' '), citations: citationsOf(d, parts.flatMap((p) => p.points)) });
     }
   } else {
-    const P = z.object({ versions: z.array(z.object({ question: z.string().min(15).max(700), points: z.array(z.string()), answer: z.string().min(10).max(1200) })).max(6) }).safeParse(raw);
+    const P = z.object({ versions: z.array(z.object({
+      question: z.string().min(15).max(700), points: z.array(z.string()), answer: z.string().min(10).max(1200),
+      given: z.record(z.string().max(20), z.union([z.string().max(60), z.number()]).transform(String)).optional(),
+      expression: z.string().max(200).optional(), unit: z.string().max(30).optional(), final: z.string().max(60).optional(),
+    })).max(6) }).safeParse(raw);
     if (!P.success) return { made: [], problems: ['writer reply unreadable'] };
     for (const v of P.data.versions) {
       const pts = pick(v.points);
+      const need = b.numeric ? b.marks - 1 : b.marks;
       let why: string | null = null;
       if (!pts) why = 'unknown or repeated key points';
-      else if (pts.length !== b.marks) why = `needs exactly ${b.marks} key points`;
+      else if (pts.length !== need) why = `needs exactly ${need} key points${b.numeric ? ' (+ the final answer mark)' : ''}`;
       else if (bad(v.question)) why = 'markup / numbering';
       else why = tooClose(v.question, d, b.slot);
+      let points: Point[] | null = pts;
+      if (!why && b.numeric) {
+        // The answer mark: our calculator recomputes the writer's formula; then the Maths agent solves the question on
+        // its own from the NCERT passages. All three must agree (writer, calculator, Maths agent).
+        const r = await numericKey(v.question, v.given, v.expression, v.unit, v.final, d, pts!);
+        if ('why' in r) why = r.why;
+        else points = [...pts!, r.point];
+      }
       if (why) { problems.push(why); continue; }
-      cands.push({ kind: b.kind, marks: b.marks, stem: v.question.replace(/\s+/g, ' ').trim(), options: null, answerIndex: null, points: pts!, parts: null,
+      cands.push({ kind: b.kind, marks: b.marks, stem: v.question.replace(/\s+/g, ' ').trim(), options: null, answerIndex: null, points: points!, parts: null,
         explanation: v.answer.trim(), citations: citationsOf(d, pts!) });
     }
   }
