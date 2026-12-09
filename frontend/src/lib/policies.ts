@@ -9,7 +9,7 @@
 
 import { NCII_STATEMENT } from './site-copy';
 
-export const UPDATED = '6 December 2026';
+export const UPDATED = '9 December 2026';
 
 export const BUSINESS = {
   brand: 'VigyanVerse AI',
@@ -210,7 +210,7 @@ const FAQ: PolicyDoc = {
         ['Is my data safe?',
           'Yes. The database only lets your account read your own chats, photos and credits, your photos are private files, and all traffic is encrypted (HTTPS). We never show ads and never sell anyone’s data.'],
         ['How do I delete my account?',
-          'Email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, Library questions, credits) within 7 days. You can delete a single photo yourself at any time in the AI Tutor.'],
+          'Email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, Library questions, class notebook, check and exam results, credits) within 7 days. You can delete a single photo yourself at any time in the AI Tutor.'],
         ['How do I contact you?',
           `Email ${BUSINESS.email}. We reply ${BUSINESS.replyTime}. For a payment problem, add the Razorpay payment ID (it starts with "pay_").`],
       ] }],
@@ -435,6 +435,8 @@ export const POLICIES: PolicyDoc[] = [
             'Photos you upload, and the text read from them, until you delete them (deleting a photo also deletes its chat).',
             '"Bindu explains" lessons you buy: the spoken audio of that answer, so you can replay it.',
             'Knowledge Library: your questions and their answers, so you can turn back to them later.',
+            'Online Class: what you write or say to your teachers (as text: never your voice), your notebook, and which sections you have learned.',
+            'Chapter checks and mock board exams: your answers, marks and results, and your roll number, so you can see your progress and your Statements of Marks.',
             'Credits: your balance, top-ups and what each task cost. Razorpay handles card, UPI and bank details; we never see them.',
           ] },
           { p: 'Voice questions are turned into text and the recording is thrown away straight away: we never store your voice.' },
@@ -453,13 +455,14 @@ export const POLICIES: PolicyDoc[] = [
           { rows: [
             ['Supabase', 'Our database, file storage, sign-in and server code (servers in Singapore)'],
             ['Resend', 'Sends the 6-digit sign-up and password reset codes to your email, and partnership form messages to our inbox'],
-            ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, and the voice features'],
+            ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, check your Online Class and written exam answers, and the voice features'],
             ['Anthropic and Amazon (United States)', 'Make the AI models (Claude and Amazon Nova) that write Knowledge Library answers, reached through an AI service partner in India'],
             ['Vercel', 'Hosts the website'],
             ['Razorpay', 'Processes payments'],
             ['Google / GitHub', 'Sign-in, only if you choose it'],
           ] },
           { p: 'Each of them gets only what it needs for its job.' },
+          { p: 'Written answers in the Online Class and the mock board exams are checked by an AI model run by Sarvam AI in India. Only the question, its marking scheme and the words of your answer are sent: never your name, email address or roll number. Multiple-choice answers and all marks are counted by our own code, not by AI.' },
           { p: 'Knowledge Library questions are answered by AI models run in the United States. Only the words of your question (and the matching textbook passages) are sent: never your name, email address or account. Our AI service partner deletes its records of a question within 7 days and does not use questions to train AI models.' },
         ],
       },
@@ -495,7 +498,7 @@ export const POLICIES: PolicyDoc[] = [
           { list: [
             'See or correct your data: most of it is in the app; or write to us.',
             'Delete a photo yourself at any time in the AI Tutor.',
-            'Delete your whole account: email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, Library questions, credits) within 7 days. Razorpay keeps its own payment records as the law requires.',
+            'Delete your whole account: email us from your account’s email address. We delete your account and all its data (chats, quizzes, photos, saved lessons, Library questions, class notebook, check and exam results, credits) within 7 days. Razorpay keeps its own payment records as the law requires.',
             'A parent or guardian can write to us to see, correct or delete their child’s data.',
           ] },
         ],
