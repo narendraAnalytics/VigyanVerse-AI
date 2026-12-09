@@ -3,7 +3,11 @@
 // Checked by scripts/check-receipt.ts.
 
 export interface ReceiptRow { id: number; kind: string; delta_paise: number; balance_after_paise: number; task: string | null; created_at: string }
-export interface ReceiptLine { label: string; qty: number | null; paise: number; sign: '+' | '-' | '' }
+export interface ReceiptLine {
+  label: string; qty: number | null; paise: number; sign: '+' | '-' | '';
+  /** Spending / refunds listed under the top-up (or opening balance) before them: drawn indented. */
+  sub?: boolean;
+}
 export interface Receipt { lines: ReceiptLine[]; closingPaise: number; empty: boolean }
 
 /** Spending groups in receipt order; a task not listed here goes to "Other". */
@@ -32,33 +36,55 @@ const shortDate = (iso: string) => {
   return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 };
 
-/** `rows` = one month of ledger rows, oldest first; `openingPaise` = the balance just before the month. */
+/** "4 Dec" (IST, the student's local date). */
+const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+/** "4 Dec" or "4-6 Dec" for the days a group covers (one month at a time). */
+function daysLabel(first: string, last: string): string {
+  const a = dayLabel(first), b = dayLabel(last);
+  if (a === b) return a;
+  const [da] = a.split(' ');
+  return `${da}-${b}`;
+}
+
+/**
+ * `rows` = one month of ledger rows, oldest first; `openingPaise` = the balance just before the month.
+ * IN TIME ORDER, like a passbook (owner 2026-12-09: "I topped up after the Library, but the top-up showed above it"):
+ * the opening balance, then each top-up followed by what was spent (and refunded) after it, grouped by feature with
+ * the dates ("Library, 6 Dec"), until the next top-up. Spending lines are `sub` (drawn indented under their top-up).
+ */
 export function buildReceipt(rows: ReceiptRow[], openingPaise: number): Receipt {
   const lines: ReceiptLine[] = [{ label: 'Opening balance', qty: null, paise: openingPaise, sign: '' }];
+  type Group = { qty: number; paise: number; first: string; last: string };
+  let spent = new Map<string, Group>();
+  let refunds = new Map<string, Group>();
+  const add = (m: Map<string, Group>, label: string, paise: number, at: string) => {
+    const g = m.get(label) ?? { qty: 0, paise: 0, first: at, last: at };
+    g.qty += 1; g.paise += paise; g.last = at;
+    m.set(label, g);
+  };
+  const flush = () => {
+    for (const label of [...GROUPS.map((g) => g.label), OTHER]) {
+      const g = spent.get(label);
+      if (g && g.qty) lines.push({ label: `${label}, ${daysLabel(g.first, g.last)}`, qty: g.qty, paise: g.paise, sign: '-', sub: true });
+    }
+    for (const label of [...GROUPS.map((g) => g.label), OTHER]) {
+      const g = refunds.get(label);
+      if (g && g.qty) lines.push({ label: `${refundLabel(label)}, ${daysLabel(g.first, g.last)}`, qty: g.qty, paise: g.paise, sign: '+', sub: true });
+    }
+    spent = new Map();
+    refunds = new Map();
+  };
   for (const r of rows) {
-    if (r.kind === 'topup') lines.push({ label: `Top-up, ${shortDate(r.created_at)} (Razorpay)`, qty: 1, paise: r.delta_paise, sign: '+' });
-  }
-  const spent = new Map<string, { qty: number; paise: number }>();
-  const refunds = new Map<string, { qty: number; paise: number }>();
-  for (const r of rows) {
-    if (r.kind === 'topup') continue;
-    const label = GROUPS.find((g) => g.match(r.task ?? ''))?.label ?? OTHER;
-    if (r.kind === 'refund') {
-      const cur = refunds.get(label) ?? { qty: 0, paise: 0 };
-      refunds.set(label, { qty: cur.qty + 1, paise: cur.paise + r.delta_paise });
+    if (r.kind === 'topup') {
+      flush();
+      lines.push({ label: `Top-up, ${shortDate(r.created_at)} (Razorpay)`, qty: 1, paise: r.delta_paise, sign: '+' });
       continue;
     }
-    const cur = spent.get(label) ?? { qty: 0, paise: 0 };
-    spent.set(label, { qty: cur.qty + 1, paise: cur.paise - r.delta_paise });
+    const label = GROUPS.find((g) => g.match(r.task ?? ''))?.label ?? OTHER;
+    if (r.kind === 'refund') add(refunds, label, r.delta_paise, r.created_at);
+    else add(spent, label, -r.delta_paise, r.created_at);
   }
-  for (const label of [...GROUPS.map((g) => g.label), OTHER]) {
-    const g = spent.get(label);
-    if (g && g.qty) lines.push({ label, qty: g.qty, paise: g.paise, sign: '-' });
-  }
-  for (const label of [...GROUPS.map((g) => g.label), OTHER]) {
-    const g = refunds.get(label);
-    if (g && g.qty) lines.push({ label: refundLabel(label), qty: g.qty, paise: g.paise, sign: '+' });
-  }
+  flush();
   return { lines, closingPaise: rows.length ? rows[rows.length - 1].balance_after_paise : openingPaise, empty: rows.length === 0 };
 }
 

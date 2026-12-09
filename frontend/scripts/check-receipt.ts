@@ -30,20 +30,37 @@ assert.equal(r.empty, false);
 assert.equal(r.closingPaise, 8775, 'closing = last row balance_after');
 assert.equal(r.lines[0].label, 'Opening balance');
 assert.equal(r.lines[0].paise, 4000);
-assert.deepEqual(r.lines.filter((l) => l.label.startsWith('Top-up')).map((l) => [l.label, l.paise, l.sign]),
-  [['Top-up, 3 Dec, 10:30 am (Razorpay)', 5000, '+'], ['Top-up, 18 Dec, 10:30 am (Razorpay)', 1000, '+']]);
-assert.deepEqual([byLabel('Online Class')?.qty, byLabel('Online Class')?.paise, byLabel('Online Class')?.sign], [2, 300, '-']);
-assert.deepEqual([byLabel('AI Tutor questions')?.qty, byLabel('AI Tutor questions')?.paise], [2, 100]);
-assert.deepEqual([byLabel('Quizzes (per 5 questions)')?.qty, byLabel('Quizzes (per 5 questions)')?.paise], [2, 400]);
-assert.deepEqual([byLabel('Bindu explains')?.qty, byLabel('Bindu explains')?.paise], [1, 300]);
-assert.deepEqual([byLabel('Voice')?.qty, byLabel('Voice')?.paise], [2, 150]);
-assert.deepEqual([byLabel('Other')?.qty, byLabel('Other')?.paise], [1, 25]);
-assert.deepEqual([byLabel('Refund: Voice (AI could not answer)')?.qty, byLabel('Refund: Voice (AI could not answer)')?.paise, byLabel('Refund: Voice (AI could not answer)')?.sign], [1, 50, '+']);
-assert.equal(byLabel('Photos read'), undefined, 'zero groups are left out');
-assert.deepEqual(r.lines.map((l) => l.label), [
-  'Opening balance', 'Top-up, 3 Dec, 10:30 am (Razorpay)', 'Top-up, 18 Dec, 10:30 am (Razorpay)', 'Online Class', 'AI Tutor questions',
-  'Voice', 'Quizzes (per 5 questions)', 'Bindu explains', 'Other', 'Refund: Voice (AI could not answer)',
+// TIME ORDER (owner 2026-12-09): each top-up, then what was spent after it (by feature, with the days), then the next.
+assert.deepEqual(r.lines.map((l) => [l.label, l.qty, l.paise, l.sign, !!l.sub]), [
+  ['Opening balance', null, 4000, '', false],
+  ['Top-up, 3 Dec, 10:30 am (Razorpay)', 1, 5000, '+', false],
+  ['Online Class, 3 Dec', 2, 300, '-', true],
+  ['AI Tutor questions, 4 Dec', 2, 100, '-', true],
+  ['Voice, 6 Dec', 2, 150, '-', true],
+  ['Quizzes (per 5 questions), 5 Dec', 2, 400, '-', true],
+  ['Bindu explains, 6 Dec', 1, 300, '-', true],
+  ['Other, 7 Dec', 1, 25, '-', true],
+  ['Refund: Voice (AI could not answer), 7 Dec', 1, 50, '+', true],
+  ['Top-up, 18 Dec, 10:30 am (Razorpay)', 1, 1000, '+', false],
 ]);
+assert.equal(byLabel('Photos read'), undefined, 'zero groups are left out');
+
+// The owner's case: Library spending, THEN a top-up, then a mock paper; a group over several days shows the range.
+const owner = buildReceipt([
+  row('topup', null, 1000, 1000, '2026-12-06T04:04:06Z'),
+  row('charge', 'library_ask', -500, 500, '2026-12-06T04:05:17Z'),
+  row('charge', 'library_ask', -500, 0, '2026-12-08T04:38:21Z'),
+  row('topup', null, 1000, 1000, '2026-12-09T04:30:17Z'),
+  row('charge', 'mock_chemistry', -1000, 0, '2026-12-09T04:30:59Z'),
+], 0);
+assert.deepEqual(owner.lines.map((l) => [l.label, l.qty, l.paise]), [
+  ['Opening balance', null, 0],
+  ['Top-up, 6 Dec, 9:34 am (Razorpay)', 1, 1000],
+  ['Library, 6-8 Dec', 2, 1000],
+  ['Top-up, 9 Dec, 10:00 am (Razorpay)', 1, 1000],
+  ['Mock board exam: Chemistry paper, 9 Dec', 1, 1000],
+]);
+assert.equal(owner.closingPaise, 0);
 
 // Empty month and the very first month.
 const e = buildReceipt([], 1234);
@@ -54,7 +71,7 @@ assert.equal(first.closingPaise, 1000);
 
 // Only refunds: no top-up or spending rows.
 const onlyRefund = buildReceipt([row('refund', 'tutor_turn', 50, 550, '2026-12-01T05:00:00Z')], 500);
-assert.deepEqual(onlyRefund.lines.map((l) => l.label), ['Opening balance', 'Refund: AI Tutor questions (AI could not answer)']);
+assert.deepEqual(onlyRefund.lines.map((l) => l.label), ['Opening balance', 'Refund: AI Tutor questions (AI could not answer), 1 Dec']);
 
 // Words (Indian numbering).
 assert.equal(amountInWords(6050), 'Rupees Sixty and Fifty Paise Only');
@@ -82,7 +99,7 @@ const twoRefunds = buildReceipt([
 ], 1000);
 assert.deepEqual(twoRefunds.lines.map((l) => [l.label, l.qty, l.paise]), [
   ['Opening balance', null, 1000],
-  ['Refund: Online Class (AI could not answer)', 2, 400],
-  ['Refund: Library (AI could not answer)', 1, 500],
+  ['Refund: Online Class (AI could not answer), 2 Dec', 2, 400],
+  ['Refund: Library (AI could not answer), 2 Dec', 1, 500],
 ]);
 console.log('refund-per-feature checks PASS');

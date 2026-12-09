@@ -139,7 +139,7 @@ function Line({ line, n }: { line: ReceiptLine; n: number }) {
   return (
     <tr className="border-b border-dotted border-[#7a5a2b]/35">
       <td className="py-1.5 tabular-nums text-[#6b5434]">{n}</td>
-      <td className="py-1.5 pl-1 pr-2">{line.label}</td>
+      <td className={line.sub ? "py-1.5 pl-6 pr-2 text-[#4a3a22]" : "py-1.5 pl-1 pr-2 font-semibold"}>{line.sub && <span aria-hidden className="mr-1 text-[#7a5a2b]/70">↳</span>}{line.label}</td>
       <td className="py-1.5 text-right tabular-nums">{line.qty ?? ''}</td>
       <td className={line.sign === '+' ? 'py-1.5 text-right tabular-nums text-[#1f5e3a]' : 'py-1.5 text-right tabular-nums'}>
         {line.sign === '+' ? '+ ' : line.sign === '-' ? '− ' : ''}{amt(line.paise)}
@@ -155,7 +155,7 @@ const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export function saveReceiptPdf(receipt: Receipt, number: string, name: string, month: string, live = false) {
   const logo = `${window.location.origin}/logo.png`;
-  const rows = receipt.lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td>${esc(l.label)}</td><td class="r">${l.qty ?? ''}</td>`
+  const rows = receipt.lines.map((l, i) => `<tr><td class="n">${i + 1}</td><td class="${l.sub ? 'sub' : 'main'}">${l.sub ? '&#8627; ' : ''}${esc(l.label)}</td><td class="r">${l.qty ?? ''}</td>`
     + `<td class="r${l.sign === '+' ? ' plus' : ''}">${l.sign === '+' ? '+ ' : l.sign === '-' ? '&minus; ' : ''}${amt(l.paise)}</td></tr>`).join('')
     + (receipt.empty ? '<tr><td></td><td colspan="3" class="none">No credits used this month.</td></tr>' : '');
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Credits receipt ${esc(monthLabel(month))} - VigyanVerse AI</title>
@@ -177,6 +177,7 @@ export function saveReceiptPdf(receipt: Receipt, number: string, name: string, m
   th { text-align: left; font: bold 11px/1 Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #6b5434; padding: 9px 4px; border-bottom: 1px solid #7a5a2b; }
   td { padding: 8px 4px; border-bottom: 1px dotted #b89c6e; } .n { width: 44px; color: #6b5434; }
   .r { text-align: right; font-variant-numeric: tabular-nums; } th.r { text-align: right; } .plus { color: #1f5e3a; } .none { font-style: italic; color: #6b5434; }
+  td.sub { padding-left: 26px; color: #4a3a22; } td.main { font-weight: 600; }
   tfoot td { font-weight: bold; border-top: 3px double #7a5a2b; border-bottom: 3px double #7a5a2b; padding: 10px 4px; letter-spacing: .04em; }
   .words { margin: 12px 0 0; font-size: 13px; position: relative; } .words i { font-weight: bold; }
   footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 26px; position: relative; }
