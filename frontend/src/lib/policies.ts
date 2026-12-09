@@ -87,6 +87,15 @@ export const PRICE_LINES: { task: string; what: string; paise: number; after?: s
   ...(process.env.NEXT_PUBLIC_LIBRARY_OPEN === '1'
     ? [{ task: 'library_ask', what: 'Knowledge Library: a science question answered on two book pages', paise: 500, after: ' (questions that are not about science are free; speaking it adds ₹0.50)' }]
     : []),
+  // Mock board exams (owner 2026-12-09, migration mock-exam-fees): listed once the mock exams are open
+  ...(process.env.NEXT_PUBLIC_MOCK_OPEN === '1'
+    ? [
+        { task: 'mock_biology', what: 'Mock board exam: Biology paper (Section A, 30 marks), marked with answers and revision tips', paise: 1000, after: ' per paper' },
+        { task: 'mock_chemistry', what: 'Mock board exam: Chemistry paper (Section B, 25 marks)', paise: 1000, after: ' per paper' },
+        { task: 'mock_physics', what: 'Mock board exam: Physics paper (Section C, 25 marks)', paise: 1000, after: ' per paper' },
+        { task: 'mock_final', what: 'Mock board exam: the full Science paper (80 marks, 3 hours)', paise: 5000, after: ' per paper' },
+      ]
+    : []),
 ];
 
 export function packRows(packs: { price_paise: number; credit_paise: number }[]): [string, string][] {
