@@ -166,7 +166,11 @@ button.mock-option:hover:not(:disabled) { background: #f6ecd2; }
 .mock-scheme li.is-got { color: #2f6b3a; }
 .mock-scheme li.is-missed { color: #9b3a2a; }
 
-/* Only while "Save as PDF" of the statement runs (body.mock-printing is set just for that print). */
+/* Printed statement: keep each question, the header, the marks card and the tables on one page. */
+@media print {
+  .mock-q, .mock-header, .mock-marks-card, .mock-suggest, .mock-table, .mock-total { break-inside: avoid; page-break-inside: avoid; }
+}
+/* Only while "Save as PDF" of the statement runs in place (body.mock-printing; pop-ups blocked). */
 @media print {
   body.mock-printing * { visibility: hidden; }
   body.mock-printing .mock-print, body.mock-printing .mock-print * { visibility: visible; }

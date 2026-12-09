@@ -203,23 +203,26 @@ function PaperView({ name }: { name: string }) {
     }
     return groups;
   }, [p.questions]);
-  const units = p.questions.flatMap((q) => (q.kind === 'case' ? (q.parts ?? []).map((pt) => answerKey(q.item_id, pt.label)) : [answerKey(q.item_id)]));
-  const answered = units.filter((k) => { const a = s.answers[k]; return a?.selectedIndex !== undefined || !!a?.answerText?.trim(); }).length;
-  const blanks = units.length - answered;
+  // Answer spaces: one per question, three for a case question (parts A, B, C). The bar counts QUESTIONS (owner
+  // 2026-12-09: "0/18 answered but 16 questions"): a case question counts once all its parts are answered.
+  const unitsOf = (q: PaperQuestion) => (q.kind === 'case' ? (q.parts ?? []).map((pt) => answerKey(q.item_id, pt.label)) : [answerKey(q.item_id)]);
+  const filled = (k: string) => { const a = s.answers[k]; return a?.selectedIndex !== undefined || !!a?.answerText?.trim(); };
+  const answered = p.questions.filter((q) => unitsOf(q).every(filled)).length;
+  const blanks = p.questions.flatMap(unitsOf).filter((k) => !filled(k)).length;
   const submit = () => { if (blanks && !confirm) { setConfirm(true); return; } void handIn(); };
   const marksTotal = p.questions.reduce((n, q) => n + q.marks, 0);
 
   return (
     <>
       <div className="mock-bar">
-        <span className="mock-bar-title">{info.title} · {answered}/{units.length} answered</span>
+        <span className="mock-bar-title">{info.title} · {answered} of {p.questions.length} questions answered</span>
         <Countdown endsAt={endsAt} onEnd={() => void handIn()} />
         <button type="button" className="mock-btn" disabled={s.phase === 'handing'} onClick={submit}>
           {s.phase === 'handing' ? 'Handing in...' : confirm && blanks ? 'Yes, hand in' : 'Hand in'}
         </button>
       </div>
       {confirm && blanks > 0 && s.phase !== 'handing' && (
-        <p className="mock-confirm">You left {blanks} answer{blanks > 1 ? 's' : ''} blank. Hand in anyway? (Press &quot;Yes, hand in&quot;.)</p>
+        <p className="mock-confirm">You left {blanks} answer{blanks > 1 ? 's' : ''} blank (a case question has 3 parts). Hand in anyway? (Press &quot;Yes, hand in&quot;.)</p>
       )}
       {s.note && <p className="mock-confirm">{s.note}</p>}
       <Sheet>
@@ -408,12 +411,51 @@ function Result({ r, name }: { r: Review; name: string }) {
   );
 }
 
-/** Print only the statement of marks (the print rules apply while body.mock-printing is set). */
+/**
+ * "Save as PDF" (owner test 2026-12-09: page 1 came out blank and every page had the browser's date / URL lines):
+ * the statement alone in a clean print window, with the page's own styles and fonts, zero page margin (Chrome then
+ * prints no header / footer) and 12 mm padding instead. Pop-ups blocked: print in place (body.mock-printing rules).
+ */
 function printStatement() {
-  document.body.classList.add('mock-printing');
-  const done = () => { document.body.classList.remove('mock-printing'); window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  window.print();
+  const node = document.querySelector('.mock-print');
+  const w = node ? window.open('', '_blank') : null;
+  if (!node || !w) {
+    document.body.classList.add('mock-printing');
+    const done = () => { document.body.classList.remove('mock-printing'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+    return;
+  }
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((el) => el.outerHTML).join('\n');
+  w.document.open();
+  w.document.write(`<!doctype html><html class="${document.documentElement.className}"><head><meta charset="utf-8">
+<title>Statement of Marks - VigyanVerse AI</title><base href="${location.origin}/">${styles}
+<style>@page { size: A4; margin: 0; } html, body { background: #fffdf6 !important; margin: 0; }
+body { padding: 12mm; } .mock-sheet { box-shadow: none !important; margin: 0 !important; padding: 0 !important; }
+.no-print { display: none !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style>
+</head><body class="${document.body.className}">${node.outerHTML}</body></html>`);
+  w.document.close();
+  const go = () => { w.focus(); w.print(); };
+  if (w.document.readyState === 'complete') setTimeout(go, 400); else w.addEventListener('load', () => setTimeout(go, 400));
+}
+
+/**
+ * One short NCERT line per question (owner test 2026-12-09: "section 5.2 Nutrition > 5.2.1 Autotrophic Nutrition, p. 81;
+ * section 5.2 Nutrition > 5.2.1 Autotrophic Nutrition, p. 82; ..."): the last part of each section path, once, with
+ * its pages merged ("5.2.1 Autotrophic Nutrition, pp. 81-83").
+ */
+function citeLine(cites: ReviewQuestion['citations']): string {
+  const bySection = new Map<string, number[]>();
+  for (const c of cites) {
+    const name = (c.section ?? '').split('>').pop()!.trim() || 'the chapter';
+    const pages = bySection.get(name) ?? [];
+    for (let p = c.pageStart; p <= (c.pageEnd ?? c.pageStart); p++) pages.push(p);
+    bySection.set(name, pages);
+  }
+  return [...bySection].map(([name, pages]) => {
+    const lo = Math.min(...pages), hi = Math.max(...pages);
+    return `${name}, ${lo === hi ? `p. ${lo}` : `pp. ${lo}-${hi}`}`;
+  }).join('; ');
 }
 
 const pageOf = (p: { page_start: number; page_end: number }) => `p. ${p.page_start}${p.page_end !== p.page_start ? `-${p.page_end}` : ''}`;
@@ -452,9 +494,7 @@ function ReviewBlock({ q }: { q: ReviewQuestion }) {
               <WrittenReview answer={q.answers.find((a) => a.part === pt.label)} points={pt.points ?? []} model={pt.answer ?? null} />
             </div>
           ))}
-          {!!q.citations?.length && (
-            <p className="text-xs opacity-70">NCERT: Ch {q.chapter_number}, {q.citations.map((c) => `${c.section ? `section ${c.section}, ` : ''}p. ${c.pageStart}`).join('; ')}</p>
-          )}
+          {!!q.citations?.length && <p className="text-xs opacity-70">NCERT: Ch {q.chapter_number}, {citeLine(q.citations)}</p>}
         </div>
         <span className={clsx('mock-q-marks is-red')}>{fmt(got)}/{q.marks}</span>
       </div>
