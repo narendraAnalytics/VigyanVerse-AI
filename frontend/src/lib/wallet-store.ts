@@ -59,6 +59,8 @@ export const TASK_LABEL: Record<string, string> = {
   class_exam: 'Online Class: exam answer marked', class_exam_voice: 'Online Class: exam answer marked (voice)',
   class_teach: 'Online Class: a section’s lesson',
   library_ask: 'Library question',
+  mock_biology: 'Mock board exam: Biology paper', mock_chemistry: 'Mock board exam: Chemistry paper',
+  mock_physics: 'Mock board exam: Physics paper', mock_final: 'Mock board exam: Full paper (final)',
 };
 
 /** Price of a task in paise (falls back to the published defaults until the table is read). */
@@ -71,6 +73,8 @@ const DEFAULT_PRICES: Record<string, number> = {
   class_teach: 200,
   // Knowledge Library: one answered question (migration library-price-5, owner 2026-12-05)
   library_ask: 500,
+  // Mock board exams (migration mock-exam-fees, owner 2026-12-09): Rs 10 a subject paper, Rs 50 the final
+  mock_biology: 1000, mock_chemistry: 1000, mock_physics: 1000, mock_final: 5000,
 };
 export function priceOf(task: string): number {
   return wallet.get().prices.find((p) => p.task === task)?.price_paise ?? DEFAULT_PRICES[task] ?? 0;
@@ -91,7 +95,9 @@ export function loadCatalogue(): Promise<void> {
     if (packs.error || prices.error) { catalogue = null; return; }
     // the Library's price is listed only once the Library is open (NEXT_PUBLIC_LIBRARY_OPEN)
     const open = process.env.NEXT_PUBLIC_LIBRARY_OPEN === '1';
-    const list = ((prices.data as TaskPrice[]) ?? []).filter((p) => open || p.task !== 'library_ask');
+    // mock exam fees only once the mock exams are open (NEXT_PUBLIC_MOCK_OPEN)
+    const mockOpen = process.env.NEXT_PUBLIC_MOCK_OPEN === '1';
+    const list = ((prices.data as TaskPrice[]) ?? []).filter((p) => (open || p.task !== 'library_ask') && (mockOpen || !p.task.startsWith('mock_')));
     wallet.set({ packs: (packs.data as Pack[]) ?? [], prices: list });
   })();
   return catalogue;

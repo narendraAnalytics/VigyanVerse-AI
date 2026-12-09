@@ -7,6 +7,8 @@
 // (Rs 0 while testing). MCQs marked by code, written answers by the mock-exam function (key points, code counts).
 // The store never computes a mark: it only shows what the server returns.
 import { api, ApiError, rpc } from './api';
+import { supabase } from './supabase';
+import { openAddMoney } from './wallet-store';
 import { createStore } from './store';
 
 export type MockPaperId = 'biology' | 'chemistry' | 'physics' | 'final';
@@ -63,8 +65,10 @@ interface State {
   pending: number | null;
   review: Review | null;
   note: string | null;
+  /** The student's permanent roll number (students.roll_no, given when the bookplate is made; owner 2026-12-09). */
+  rollNo: number | null;
 }
-const initial: State = { loaded: false, papers: [], attempts: [], phase: 'idle', paper: null, answers: {}, pending: null, review: null, note: null };
+const initial: State = { loaded: false, papers: [], attempts: [], phase: 'idle', paper: null, answers: {}, pending: null, review: null, note: null, rollNo: null };
 export const mockExams = createStore<State>(initial);
 
 /** The feature is hidden on the live site until launch (owner 2026-12-09: testing first). */
@@ -82,8 +86,12 @@ export const answerKey = (itemId: string, part = '') => `${itemId}|${part}`;
 
 export async function loadMockStatus(): Promise<void> {
   try {
-    const r = await rpc<{ papers: PaperStatus[]; attempts: AttemptRow[] }>('mock_status');
-    mockExams.set({ loaded: true, papers: r.papers ?? [], attempts: r.attempts ?? [] });
+    const [r, roll] = await Promise.all([
+      rpc<{ papers: PaperStatus[]; attempts: AttemptRow[] }>('mock_status'),
+      // own row only (RLS); a missing column (before migration student-roll-numbers) just means no roll number yet
+      supabase().from('students').select('roll_no').limit(1).then((x) => (x.error ? null : ((x.data as { roll_no: number | null }[] | null)?.[0]?.roll_no ?? null))),
+    ]);
+    mockExams.set({ loaded: true, papers: r.papers ?? [], attempts: r.attempts ?? [], rollNo: roll });
   } catch {
     mockExams.set({ loaded: true });
   }
@@ -112,6 +120,7 @@ export async function startPaper(paper: MockPaperId): Promise<void> {
     }
     if (r.status === 'no_credits') {
       mockExams.set({ phase: 'idle', note: 'You need more credits for this paper. Top up and try again.' });
+      openAddMoney({ pricePaise: Number(r.price_paise ?? 0), balancePaise: Number(r.balance_paise ?? 0) });
       return;
     }
     mockExams.set({ phase: 'idle', note: START_NOTES[r.status] ?? 'The paper could not start. Please try again.' });

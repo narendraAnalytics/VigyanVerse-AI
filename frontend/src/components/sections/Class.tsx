@@ -101,7 +101,7 @@ export function ClassLeft() {
   return (
     <div className="space-y-5">
       <ChapterTestScreen />
-      {MOCK_OPEN && <MockExamScreen studentName={(auth.profile?.display_name ?? '').trim() || firstName} />}
+      {MOCK_OPEN && auth.user && <MockExamScreen studentName={(auth.profile?.display_name ?? '').trim() || firstName} studentId={auth.user.id} />}
       <Heading />
       <div className="chalkboard">
         <button

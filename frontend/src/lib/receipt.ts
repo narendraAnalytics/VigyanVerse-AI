@@ -16,6 +16,11 @@ const GROUPS: { label: string; match: (task: string) => boolean }[] = [
   { label: 'Bindu explains', match: (t) => t === 'bindu_explain' },
   // its own line (owner 2026-12-05); a spoken Library question's voice-to-text stays under Voice
   { label: 'Library', match: (t) => t === 'library_ask' },
+  // mock board exam fees, one line per paper (owner 2026-12-09: the receipt names the subject paid for)
+  { label: 'Mock board exam: Biology paper', match: (t) => t === 'mock_biology' },
+  { label: 'Mock board exam: Chemistry paper', match: (t) => t === 'mock_chemistry' },
+  { label: 'Mock board exam: Physics paper', match: (t) => t === 'mock_physics' },
+  { label: 'Mock board exam: Full paper (final)', match: (t) => t === 'mock_final' },
 ];
 const OTHER = 'Other';
 /** One refund line per feature (owner 2026-12-06): "Refund: Online Class (AI could not answer)". */

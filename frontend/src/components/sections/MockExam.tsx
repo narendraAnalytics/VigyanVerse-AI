@@ -10,9 +10,11 @@
 import clsx from 'clsx';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, ClipboardList, FileText, Lock, Printer } from 'lucide-react';
+import { CheckCircle2, ClipboardList, FileText, GraduationCap, Lock, Printer } from 'lucide-react';
+import { TeacherAvatar } from '@/components/mascot/Teachers';
+import { teacherForSubject } from '@/lib/class-teachers';
 import { useStore } from '@/lib/store';
-import { rupees } from '@/lib/wallet-store';
+import { isLocked, openAddMoney, rupees, wallet } from '@/lib/wallet-store';
 import { openChapterMap } from '@/lib/class-store';
 import {
   answerKey, closeMockScreen, handIn, loadMockStatus, mockExams, openMockReview, PAPER_INFO, resumeMarking, setAnswer, startPaper,
@@ -21,7 +23,6 @@ import {
 import './class-checks.css';
 import './mock-exam.css';
 
-const PAPERS: MockPaperId[] = ['biology', 'chemistry', 'physics', 'final'];
 const KIND_NAME: Record<MockKind, string> = {
   mcq: 'Multiple choice (1 mark)', ar: 'Assertion-Reason (1 mark)', short2: 'Very short answer (2 marks)',
   short3: 'Short answer (3 marks)', long5: 'Long answer (5 marks)', case: 'Case-based (4 marks)',
@@ -29,9 +30,14 @@ const KIND_NAME: Record<MockKind, string> = {
 /** CBSE's usual word guide for written answers. */
 const WORDS: Partial<Record<MockKind, string>> = { short2: 'about 30-50 words', short3: 'about 50-80 words', long5: 'about 80-120 words' };
 const fmt = (n: number | null | undefined) => (n == null ? '?' : Number.isInteger(Number(n)) ? String(Number(n)) : Number(n).toFixed(1));
-const rollNo = (id: string) => `VV-26-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+/**
+ * ONE roll number per student for every paper, retake and the final (owner 2026-12-09): students.roll_no, given
+ * automatically when the bookplate is made ("VV-100001"). Until that column exists: a fixed number from the account id.
+ */
+const rollNo = (studentId: string, stored: number | null) =>
+  stored ? `VV-${stored}` : `VV-${String(parseInt(studentId.replace(/-/g, '').slice(0, 8), 16) % 10_000_000).padStart(7, '0')}`;
 const dateLine = (iso?: string) => new Date(iso ?? Date.now()).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-const feeLine = (paise: number | null | undefined) => (!paise ? '₹0.00 (free while we test)' : `${rupees(paise)} paid`);
+const feeLine = (paise: number | null | undefined) => (!paise ? '₹0.00 (free)' : `${rupees(paise)} paid`);
 
 // =====================================================================================================================
 // The card on the Online Class page
@@ -58,17 +64,24 @@ export function MockExamHall() {
           </button>
         </p>
       )}
-      <div className="mock-tickets">
-        {PAPERS.map((p) => <Ticket key={p} status={s.papers.find((x) => x.paper === p)} paper={p} />)}
+      <div className="mock-cards">
+        {(['biology', 'chemistry', 'physics'] as const).map((p) => <PaperCard key={p} status={s.papers.find((x) => x.paper === p)} paper={p} />)}
+        <FinalCard status={s.papers.find((x) => x.paper === 'final')} subjects={s.papers.filter((x) => x.paper !== 'final')} />
       </div>
       {s.note && <p className="mock-hall-note">{s.note}</p>}
     </section>
   );
 }
 
-function Ticket({ paper, status }: { paper: MockPaperId; status?: PaperStatus }) {
+/**
+ * One BIG box per subject paper (owner 2026-12-09: "nice design like big boxes"): left = the subject teacher's mascot,
+ * title, section / marks / time pills and the state (score ring, lock, or "Ready" stamp) with the buttons; right = a
+ * clean chapter table (Before | Sections | After), ticks in the subject colour, nothing wrapping.
+ */
+function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physics'; status?: PaperStatus }) {
   const s = useStore(mockExams);
   const info = PAPER_INFO[paper];
+  const teacher = teacherForSubject(paper);
   const done = s.attempts.filter((a) => a.paper === paper && a.status === 'done');
   const first = [...done].reverse().find((a) => a.counted) ?? done[done.length - 1];
   const busy = s.phase === 'starting';
@@ -76,55 +89,151 @@ function Ticket({ paper, status }: { paper: MockPaperId; status?: PaperStatus })
   const complete = chapters.filter((c) => c.done).length;
   const locked = !status?.unlocked;
   const price = status?.price_paise ?? 0;
+  const pct = chapters.length ? Math.round((100 * complete) / chapters.length) : 0;
   return (
-    <div className={clsx('mock-ticket', `is-${paper}`, locked && 'is-locked')}>
-      <div className="mock-ticket-top">
-        <span className="mock-ticket-subject">{info.title}</span>
-        <span className="mock-ticket-meta">{info.section} · {info.marks} marks · {info.minutes} min</span>
-      </div>
-      {first && (
-        <p className="mock-ticket-score">{fmt(first.score)}<small> / {fmt(first.max_score)}</small>
-          <span className="mock-ticket-tag">{first.counted ? 'first attempt' : 'practice'}</span></p>
-      )}
-      {locked ? (
-        paper === 'final' ? (
-          <p className="mock-ticket-why"><Lock className="mr-1 inline h-3.5 w-3.5" aria-hidden />Opens after all three subject papers.</p>
+    <article className={clsx('mock-card', `is-${paper}`, locked && 'is-locked')} aria-label={`${info.title} paper`}>
+      <div className="mock-card-side">
+        <div className="mock-card-id">
+          <span className="mock-card-avatar"><TeacherAvatar teacher={teacher.id} size={46} /></span>
+          <div className="min-w-0">
+            <p className="mock-card-title">{info.title}</p>
+            <p className="mock-card-pills"><span>{info.section}</span><span>{info.marks} marks</span><span>{info.minutes} min</span></p>
+          </div>
+        </div>
+        {first ? (
+          <div className="mock-card-score">
+            <span className="mock-ring">{fmt(first.score)}<small>/{fmt(first.max_score)}</small></span>
+            <span className="mock-card-tag">{first.counted ? 'Your result' : 'Practice'}<br /><small>{done.length} paper{done.length > 1 ? 's' : ''} written</small></span>
+          </div>
+        ) : locked ? (
+          <div className="mock-card-lock">
+            <Lock className="h-5 w-5 shrink-0" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p><b>{complete} of {chapters.length}</b> chapters complete</p>
+              <div className="mock-card-bar" aria-hidden><span style={{ width: `${pct}%` }} /></div>
+            </div>
+          </div>
         ) : (
-          <>
-            <p className="mock-ticket-why"><Lock className="mr-1 inline h-3.5 w-3.5" aria-hidden />{complete} of {chapters.length} chapters complete</p>
-            <ul className="mock-checklist">
-              {chapters.map((c) => (
-                <li key={c.chapter_id} className={clsx(c.done && 'is-done')} title={c.title}>
-                  <span className="mock-ch">Ch {c.number}</span>
-                  <span className={clsx('mock-step', c.pre === 'done' && 'ok')} title="Before-class check">Before</span>
-                  <span className={clsx('mock-step', c.learned === c.sections && c.sections > 0 && 'ok')} title="Sections learned">{c.learned}/{c.sections}</span>
-                  <span className={clsx('mock-step', c.post && 'ok')} title="After-class check">After</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )
-      ) : !status?.bank_ready ? (
-        <p className="mock-ticket-why">Paper being prepared. Coming soon!</p>
-      ) : (
-        <p className="mock-ticket-why">Ready! Exam fee: {price ? rupees(price) : 'free while we test'}.</p>
-      )}
-      <div className="mock-ticket-actions">
-        {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>See the result</button>}
-        {!locked && status?.bank_ready && (
-          <button type="button" className="mock-btn" disabled={busy} onClick={() => void startPaper(paper)}>
-            <FileText className="h-4 w-4" aria-hidden /> {done.length ? 'Sit a new paper' : 'Sit the paper'}
-          </button>
+          <p className="mock-card-ready">{status?.bank_ready ? 'Ready to sit!' : 'Coming soon'}</p>
         )}
+        {!locked && status?.bank_ready && <p className="mock-card-fee">Exam fee: {price ? `${rupees(price)} per paper` : 'free'}</p>}
+        <div className="mock-card-actions">
+          {!locked && status?.bank_ready && <SitButton paper={paper} again={done.length > 0} price={price} minutes={info.minutes} busy={busy} />}
+          {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>See the result</button>}
+        </div>
+      </div>
+      <div className="mock-card-main">
+        <table className="mock-chapters">
+          <caption className="sr-only">{info.title}: what each chapter needs before the paper opens</caption>
+          <thead><tr><th scope="col">Chapter</th><th scope="col">Before</th><th scope="col">Sections</th><th scope="col">After</th></tr></thead>
+          <tbody>
+            {chapters.map((c) => {
+              const learned = c.sections > 0 && c.learned === c.sections;
+              return (
+                <tr key={c.chapter_id} className={clsx(c.done && 'is-done')}>
+                  <th scope="row"><span className="mock-ch-no">{c.number}</span><span className="mock-ch-name" title={c.title}>{c.title}</span></th>
+                  <td><Step ok={c.pre === 'done'} label={c.pre === 'done' ? fmt(c.pre_score) + '/' + fmt(c.pre_max) : 'to do'} /></td>
+                  <td><Step ok={learned} label={`${c.learned}/${c.sections}`} /></td>
+                  <td><Step ok={c.post} label={c.post ? fmt(c.post_score) + '/' + fmt(c.post_max) : 'to do'} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {locked && <p className="mock-card-hint">Every chapter needs its before-class check, all sections and its after-class check.</p>}
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Start a paper (fee charged by the server at the start; owner 2026-12-09: Rs 10 a subject, Rs 50 the final). One tap
+ * asks first (the fee and the timer start together); a known balance below the fee shows the lock and opens Top up.
+ */
+function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId; again: boolean; price: number; minutes: number; busy: boolean }) {
+  const w = useStore(wallet);
+  const [ask, setAsk] = useState(false);
+  const fee = price ? rupees(price) : 'free';
+  const label = paper === 'final' ? (again ? 'Sit a new final paper' : 'Sit the final paper') : (again ? 'Sit a new paper' : 'Sit the paper');
+  if (price && isLocked(w, `mock_${paper}`)) {
+    return (
+      <button type="button" className="class-locked-btn" onClick={() => openAddMoney({ pricePaise: price, balancePaise: w.balancePaise ?? 0 })}
+        title={`This paper costs ${fee}. Top up your credits first.`}>
+        <Lock className="h-4 w-4" aria-hidden /> {label} ({fee}): top up first
+      </button>
+    );
+  }
+  if (!ask) {
+    return (
+      <button type="button" className="mock-btn" disabled={busy} onClick={() => setAsk(true)}>
+        <FileText className="h-4 w-4" aria-hidden /> {label} ({fee})
+      </button>
+    );
+  }
+  const time = minutes >= 120 ? `${minutes / 60}-hour` : `${minutes}-minute`;
+  return (
+    <div className="mock-confirm-start" role="group" aria-label="Start the paper?">
+      <p>{price ? <>Start now? <b>{fee}</b> will be taken from your credits and the {time} timer starts.</> : <>Start now? The {time} timer starts.</>}</p>
+      <div className="mock-card-actions">
+        <button type="button" className="mock-btn" disabled={busy} onClick={() => { setAsk(false); void startPaper(paper); }}>
+          {price ? `Yes, pay ${fee} and start` : 'Yes, start'}
+        </button>
+        <button type="button" className="mock-btn is-soft" onClick={() => setAsk(false)}>Not now</button>
       </div>
     </div>
+  );
+}
+
+function Step({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span className={clsx('mock-stepchip', ok && 'is-ok')}>
+      <span aria-hidden>{ok ? '✓' : '○'}</span> {label}
+      <span className="sr-only">{ok ? ' done' : ' not done yet'}</span>
+    </span>
+  );
+}
+
+/** The final: a wide gold box; the three subject papers are its steps. */
+function FinalCard({ status, subjects }: { status?: PaperStatus; subjects: PaperStatus[] }) {
+  const s = useStore(mockExams);
+  const info = PAPER_INFO.final;
+  const done = s.attempts.filter((a) => a.paper === 'final' && a.status === 'done');
+  const first = [...done].reverse().find((a) => a.counted) ?? done[done.length - 1];
+  const ready = !!status?.unlocked && !!status?.bank_ready;
+  return (
+    <article className={clsx('mock-card is-final', !status?.unlocked && 'is-locked')} aria-label="Full paper">
+      <div className="mock-final-head">
+        <span className="mock-card-avatar is-cap"><GraduationCap className="h-7 w-7" aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <p className="mock-card-title">The Final: {info.title}</p>
+          <p className="mock-card-pills"><span>{info.section}</span><span>{info.marks} marks</span><span>3 hours</span></p>
+        </div>
+        {first && <span className="mock-ring">{fmt(first.score)}<small>/{fmt(first.max_score)}</small></span>}
+      </div>
+      <ol className="mock-final-steps">
+        {(['biology', 'chemistry', 'physics'] as const).map((p) => {
+          const st = subjects.find((x) => x.paper === p);
+          return (
+            <li key={p} className={clsx(st?.finished && 'is-ok')}>
+              <span aria-hidden>{st?.finished ? '✓' : <Lock className="inline h-3.5 w-3.5" />}</span> {PAPER_INFO[p].title} paper
+              <span className="sr-only">{st?.finished ? ' written' : ' not written yet'}</span>
+            </li>
+          );
+        })}
+        <li className={clsx('is-goal', ready && 'is-ok')}>🎓 Final</li>
+      </ol>
+      <div className="mock-card-actions">
+        {ready ? <SitButton paper="final" again={done.length > 0} price={status?.price_paise ?? 0} minutes={info.minutes} busy={s.phase === 'starting'} /> : <p className="mock-card-hint">Write all three subject papers first. The final is the full board paper: 39 questions, 80 marks.</p>}
+        {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>See the result</button>}
+      </div>
+    </article>
   );
 }
 
 // =====================================================================================================================
 // The whole-screen paper
 // =====================================================================================================================
-export function MockExamScreen({ studentName }: { studentName: string }) {
+export function MockExamScreen({ studentName, studentId }: { studentName: string; studentId: string }) {
   const s = useStore(mockExams);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -133,9 +242,9 @@ export function MockExamScreen({ studentName }: { studentName: string }) {
     <div role="dialog" aria-modal="true" aria-label="Mock board exam" className="mock-screen">
       <div className="mx-auto w-full max-w-4xl">
         {s.phase === 'starting' && <Sheet><p className="py-16 text-center font-hand text-xl">The invigilator is handing out your paper...</p></Sheet>}
-        {(s.phase === 'writing' || s.phase === 'handing') && s.paper && <PaperView name={studentName} />}
+        {(s.phase === 'writing' || s.phase === 'handing') && s.paper && <PaperView name={studentName} roll={rollNo(studentId, s.rollNo)} />}
         {s.phase === 'marking' && <Marking />}
-        {s.phase === 'review' && s.review && <Result r={s.review} name={studentName} />}
+        {s.phase === 'review' && s.review && <Result r={s.review} name={studentName} roll={rollNo(studentId, s.rollNo)} />}
       </div>
     </div>,
     document.body,
@@ -146,8 +255,8 @@ function Sheet({ children, className }: { children: ReactNode; className?: strin
   return <div className={clsx('mock-sheet', className)}>{children}</div>;
 }
 
-function PaperHeader({ paper, name, attemptId, date, minutes, marks, fee }: {
-  paper: MockPaperId; name: string; attemptId: string; date?: string; minutes: number; marks: number; fee: number | null;
+function PaperHeader({ paper, name, roll, date, minutes, marks, fee }: {
+  paper: MockPaperId; name: string; roll: string; date?: string; minutes: number; marks: number; fee: number | null;
 }) {
   const info = PAPER_INFO[paper];
   return (
@@ -165,7 +274,7 @@ function PaperHeader({ paper, name, attemptId, date, minutes, marks, fee }: {
       <p className="mock-subtitle">{paper === 'final' ? 'Full Paper: Section A Biology, Section B Chemistry, Section C Physics' : `${info.section}: ${info.title}`}</p>
       <dl className="mock-facts">
         <div><dt>Candidate</dt><dd>{name}</dd></div>
-        <div><dt>Roll No.</dt><dd className="font-mono">{rollNo(attemptId)}</dd></div>
+        <div><dt>Roll No.</dt><dd className="font-mono">{roll}</dd></div>
         <div><dt>Date</dt><dd>{dateLine(date)}</dd></div>
         <div><dt>Time allowed</dt><dd>{minutes >= 120 ? `${minutes / 60} hours` : `${minutes} minutes`}</dd></div>
         <div><dt>Maximum marks</dt><dd>{marks}</dd></div>
@@ -189,7 +298,7 @@ function Countdown({ endsAt, onEnd }: { endsAt: number; onEnd: () => void }) {
   );
 }
 
-function PaperView({ name }: { name: string }) {
+function PaperView({ name, roll }: { name: string; roll: string }) {
   const s = useStore(mockExams);
   const p = s.paper!;
   const [confirm, setConfirm] = useState(false);
@@ -226,7 +335,7 @@ function PaperView({ name }: { name: string }) {
       )}
       {s.note && <p className="mock-confirm">{s.note}</p>}
       <Sheet>
-        <PaperHeader paper={p.paper} name={name} attemptId={p.attempt_id} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise} />
+        <PaperHeader paper={p.paper} name={name} roll={roll} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise} />
         <section className="mock-instructions">
           <p className="mock-h">General Instructions:</p>
           <ol>
@@ -347,7 +456,7 @@ function Marking() {
 // =====================================================================================================================
 // Statement of marks + suggestions + answer key
 // =====================================================================================================================
-function Result({ r, name }: { r: Review; name: string }) {
+function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
   const pct = r.max_score ? Math.round((100 * Number(r.score)) / Number(r.max_score)) : 0;
   const minutes = Math.round(r.limit_seconds / 60);
   const goRevise = (chapterId: string) => { closeMockScreen(); openChapterMap(chapterId); };
@@ -359,7 +468,7 @@ function Result({ r, name }: { r: Review; name: string }) {
         <button type="button" className="mock-btn" onClick={closeMockScreen}>Back to class</button>
       </div>
       <Sheet className="mock-print">
-        <PaperHeader paper={r.paper} name={name} attemptId={r.attempt_id} date={r.submitted_at} minutes={minutes} marks={Number(r.max_score)} fee={r.fee_paise} />
+        <PaperHeader paper={r.paper} name={name} roll={roll} date={r.submitted_at} minutes={minutes} marks={Number(r.max_score)} fee={r.fee_paise} />
         <section className="mock-marks-card">
           <div className="mock-total">
             <span className="mock-total-ring">{fmt(r.score)}<small>/{fmt(r.max_score)}</small></span>
