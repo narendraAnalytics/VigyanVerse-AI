@@ -384,6 +384,7 @@ const AR_BANNER = [
 ];
 
 function QuestionBlock({ q, showArBanner }: { q: PaperQuestion; showArBanner: boolean }) {
+  const t = textFor(q.subject);
   const s = useStore(mockExams);
   const disabled = s.phase !== 'writing';
   return (
@@ -394,8 +395,8 @@ function QuestionBlock({ q, showArBanner }: { q: PaperQuestion; showArBanner: bo
       <div className="mock-q-row">
         <span className="mock-q-no">{q.n}.</span>
         <div className="min-w-0 flex-1">
-          {q.kind === 'case' ? <div className="mock-source"><p className="mock-source-label">Read the source and answer the questions that follow.</p><p>{q.stem}</p></div>
-            : <p className="mock-q-stem">{q.kind === 'ar' ? arStem(q.stem) : q.stem}</p>}
+          {q.kind === 'case' ? <div className="mock-source"><p className="mock-source-label">Read the source and answer the questions that follow.</p><p>{t(q.stem)}</p></div>
+            : <p className="mock-q-stem">{q.kind === 'ar' ? arStem(t(q.stem)) : t(q.stem)}</p>}
           {(q.kind === 'mcq' || q.kind === 'ar') && q.options && (
             <div className="mock-options" role="radiogroup" aria-label={`Question ${q.n}`}>
               {q.options.map((o, i) => {
@@ -403,7 +404,7 @@ function QuestionBlock({ q, showArBanner }: { q: PaperQuestion; showArBanner: bo
                 return (
                   <button key={i} type="button" role="radio" aria-checked={on} disabled={disabled}
                     className={clsx('mock-option', on && 'is-on')} onClick={() => setAnswer(q.item_id, '', { selectedIndex: i })}>
-                    <span className="mock-bubble">{'ABCD'[i]}</span><span>{o}</span>
+                    <span className="mock-bubble">{'ABCD'[i]}</span><span>{t(o)}</span>
                   </button>
                 );
               })}
@@ -414,7 +415,7 @@ function QuestionBlock({ q, showArBanner }: { q: PaperQuestion; showArBanner: bo
           )}
           {q.kind === 'case' && (q.parts ?? []).map((pt) => (
             <div key={pt.label} className="mock-part">
-              <p className="mock-q-stem"><b>{pt.label}.</b> {pt.question} <span className="mock-part-marks">({pt.marks})</span></p>
+              <p className="mock-q-stem"><b>{pt.label}.</b> {t(pt.question)} <span className="mock-part-marks">({pt.marks})</span></p>
               <AnswerBox itemId={q.item_id} part={pt.label} rows={pt.marks > 1 ? 4 : 2} disabled={disabled} />
             </div>
           ))}
@@ -557,6 +558,29 @@ body { padding: 12mm; } .mock-sheet { box-shadow: none !important; margin: 0 !im
 }
 
 /**
+ * Chemical formulae as the NCERT book prints them (owner 2026-12-09: "h2c4, but 2 and 4 must be low"): the number after
+ * an element symbol or a closing bracket is written low (C4H8 -> C₄H₈, Ca(OH)2 -> Ca(OH)₂), a charge is written high
+ * (Ca2+ -> Ca²⁺, OH- -> OH⁻). Only real element symbols, so "Ch 4", roll numbers or R1 / R2 are never touched; only
+ * Chemistry questions use it (Physics keeps V2 / R1 as they are). Display only: the student types normally.
+ */
+const ELEMENTS = "H|He|Li|Be|B|C|N|O|F|Ne|Na|Mg|Al|Si|P|S|Cl|Ar|K|Ca|Mn|Fe|Co|Ni|Cu|Zn|Br|Ag|Sn|I|Ba|Pt|Au|Hg|Pb|Cr";
+const SUB = "₀₁₂₃₄₅₆₇₈₉", SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const toSub = (d: string) => [...d].map((x) => SUB[Number(x)]).join("");
+const toSup = (d: string) => [...d].map((x) => SUP[Number(x)]).join("");
+// Charges first (Ca2+ -> Ca²⁺, Na+ -> Na⁺, OH- -> OH⁻, NH4+ -> NH₄⁺), then the counts (C4H8 -> C₄H₈); a charge is only read
+// when a space / punctuation / the end follows, so "C-C bond" or "H-bond" stay as they are.
+// String.raw: a plain template string eats the backslashes (`d` would become "d").
+const CHARGE = new RegExp(String.raw`(?<![A-Za-z])(OH|NH4|${ELEMENTS})(\d?)([+-])(?=[\s,.;:)]|$)`, "g");
+const COUNT = new RegExp(String.raw`(?<![a-wyz])(${ELEMENTS}|\))(\d{1,2})(?!\d)`, "g");
+export function chemText(text: string): string {
+  let out = text.replace(CHARGE, (_m, el: string, n: string, sign: string) => el + toSup(n) + (sign === "+" ? "⁺" : "⁻"));
+  for (let i = 0; i < 3; i++) out = out.replace(COUNT, (_m, el: string, n: string) => el + toSub(n));
+  return out;
+}
+const plain = (s: string) => s;
+const textFor = (subject: string) => (subject === "chemistry" ? chemText : plain);
+
+/**
  * One short NCERT line per question (owner test 2026-12-09: "section 5.2 Nutrition > 5.2.1 Autotrophic Nutrition, p. 81;
  * section 5.2 Nutrition > 5.2.1 Autotrophic Nutrition, p. 82; ..."): the last part of each section path, once, with
  * its pages merged ("5.2.1 Autotrophic Nutrition, pp. 81-83").
@@ -564,14 +588,15 @@ body { padding: 12mm; } .mock-sheet { box-shadow: none !important; margin: 0 !im
 function citeLine(cites: ReviewQuestion['citations']): string {
   const bySection = new Map<string, number[]>();
   for (const c of cites) {
-    const name = (c.section ?? '').split('>').pop()!.trim() || 'the chapter';
+    const name = (c.section ?? '').split('>').pop()!.trim();
     const pages = bySection.get(name) ?? [];
     for (let p = c.pageStart; p <= (c.pageEnd ?? c.pageStart); p++) pages.push(p);
     bySection.set(name, pages);
   }
-  return [...bySection].map(([name, pages]) => {
-    const lo = Math.min(...pages), hi = Math.max(...pages);
-    return `${name}, ${lo === hi ? `p. ${lo}` : `pp. ${lo}-${hi}`}`;
+  return [...bySection].map(([name, list]) => {
+    const lo = Math.min(...list), hi = Math.max(...list);
+    const pages = lo === hi ? `p. ${lo}` : `pp. ${lo}-${hi}`;
+    return name ? `${name}, ${pages}` : pages;
   }).join('; ');
 }
 
@@ -579,13 +604,14 @@ const pageOf = (p: { page_start: number; page_end: number }) => `p. ${p.page_sta
 const secOf = (ref?: string) => (ref ? ref.split(':')[0] : '');
 
 function ReviewBlock({ q }: { q: ReviewQuestion }) {
+  const t = textFor(q.subject);
   const got = q.answers.reduce((n, a) => n + Number(a.marks_awarded ?? 0), 0);
   return (
     <div className="mock-q mock-review">
       <div className="mock-q-row">
         <span className="mock-q-no">{q.n}.</span>
         <div className="min-w-0 flex-1 space-y-2">
-          {q.kind === 'case' ? <div className="mock-source"><p>{q.stem}</p></div> : <p className="mock-q-stem">{q.kind === 'ar' ? arStem(q.stem) : q.stem}</p>}
+          {q.kind === 'case' ? <div className="mock-source"><p>{t(q.stem)}</p></div> : <p className="mock-q-stem">{q.kind === 'ar' ? arStem(t(q.stem)) : t(q.stem)}</p>}
           {(q.kind === 'mcq' || q.kind === 'ar') && q.options && (() => {
             const sel = q.answers[0]?.selected_index ?? null;
             return (
@@ -593,22 +619,22 @@ function ReviewBlock({ q }: { q: ReviewQuestion }) {
                 <div className="mock-options">
                   {q.options.map((o, i) => (
                     <div key={i} className={clsx('mock-option is-static', i === q.answer_index && 'is-right', sel === i && i !== q.answer_index && 'is-wrong')}>
-                      <span className="mock-bubble">{'ABCD'[i]}</span><span>{o}</span>
+                      <span className="mock-bubble">{'ABCD'[i]}</span><span>{t(o)}</span>
                       {i === q.answer_index && <CheckCircle2 className="ml-auto h-4 w-4 shrink-0" aria-label="right answer" />}
                     </div>
                   ))}
                 </div>
-                <p className="text-sm">{sel === null ? 'You left this blank.' : sel === q.answer_index ? 'Your answer is right.' : `You chose ${'ABCD'[sel]}.`} {q.explanation}</p>
+                <p className="text-sm">{sel === null ? 'You left this blank.' : sel === q.answer_index ? 'Your answer is right.' : `You chose ${'ABCD'[sel]}.`} {t(q.explanation ?? '')}</p>
               </>
             );
           })()}
           {(q.kind === 'short2' || q.kind === 'short3' || q.kind === 'long5') && (
-            <WrittenReview answer={q.answers[0]} points={q.points ?? []} model={q.explanation} />
+            <WrittenReview t={t} answer={q.answers[0]} points={q.points ?? []} model={q.explanation} />
           )}
           {q.kind === 'case' && (q.parts ?? []).map((pt) => (
             <div key={pt.label} className="mock-part">
-              <p className="mock-q-stem"><b>{pt.label}.</b> {pt.question} <span className="mock-part-marks">({pt.marks})</span></p>
-              <WrittenReview answer={q.answers.find((a) => a.part === pt.label)} points={pt.points ?? []} model={pt.answer ?? null} />
+              <p className="mock-q-stem"><b>{pt.label}.</b> {t(pt.question)} <span className="mock-part-marks">({pt.marks})</span></p>
+              <WrittenReview t={t} answer={q.answers.find((a) => a.part === pt.label)} points={pt.points ?? []} model={pt.answer ?? null} />
             </div>
           ))}
           {!!q.citations?.length && <p className="text-xs opacity-70">NCERT: Ch {q.chapter_number}, {citeLine(q.citations)}</p>}
@@ -619,12 +645,12 @@ function ReviewBlock({ q }: { q: ReviewQuestion }) {
   );
 }
 
-function WrittenReview({ answer, points, model }: { answer?: ReviewQuestion['answers'][number]; points: { id: string; point: string; page_start: number; page_end: number; ref?: string; numeric?: { answer: string } }[]; model: string | null }) {
+function WrittenReview({ t, answer, points, model }: { t: (s: string) => string; answer?: ReviewQuestion['answers'][number]; points: { id: string; point: string; page_start: number; page_end: number; ref?: string; numeric?: { answer: string } }[]; model: string | null }) {
   return (
     <div className="space-y-1.5">
       <div className="mock-your-answer">
         <p className="mock-label">Your answer</p>
-        <p className={clsx(!answer?.answer_text && 'italic opacity-60')}>{answer?.answer_text || 'Left blank'}</p>
+        <p className={clsx(!answer?.answer_text && 'italic opacity-60')}>{answer?.answer_text ? t(answer.answer_text) : 'Left blank'}</p>
         {answer?.status === 'failed' && <p className="text-xs text-[#9b3a2a]">The examiner could not check this answer (0 given).</p>}
         {answer?.nice && answer.answer_text && <p className="mock-examiner">{answer.nice}</p>}
       </div>
@@ -635,12 +661,12 @@ function WrittenReview({ answer, points, model }: { answer?: ReviewQuestion['ans
           return (
             <li key={p.id + i} className={clsx(st === 'explained' ? 'is-got' : 'is-missed')}>
               <span aria-hidden>{st === 'explained' ? '✓' : st === 'wrong' ? '✗' : '–'}</span>
-              <span>{p.point} <span className="opacity-60">{p.numeric ? '(checked by the calculator: the number and its unit)' : <>(NCERT {secOf(p.ref) ? `${secOf(p.ref)}, ` : ''}{pageOf(p)})</>}</span>{st === 'wrong' ? ' · your answer had this wrong' : st === 'missing' ? (p.numeric ? ' · not found in your answer' : ' · missing in your answer') : ''}</span>
+              <span>{t(p.point)} <span className="opacity-60">{p.numeric ? '(checked by the calculator: the number and its unit)' : <>(NCERT {secOf(p.ref) ? `${secOf(p.ref)}, ` : ''}{pageOf(p)})</>}</span>{st === 'wrong' ? ' · your answer had this wrong' : st === 'missing' ? (p.numeric ? ' · not found in your answer' : ' · missing in your answer') : ''}</span>
             </li>
           );
         })}
       </ul>
-      {model && <p className="text-sm"><span className="mock-label">Model answer: </span>{model}</p>}
+      {model && <p className="text-sm"><span className="mock-label">Model answer: </span>{t(model)}</p>}
     </div>
   );
 }

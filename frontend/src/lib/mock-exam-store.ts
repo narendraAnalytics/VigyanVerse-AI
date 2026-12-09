@@ -8,7 +8,7 @@
 // The store never computes a mark: it only shows what the server returns.
 import { api, ApiError, rpc } from './api';
 import { supabase } from './supabase';
-import { openAddMoney } from './wallet-store';
+import { loadActivity, openAddMoney, refreshBalance } from './wallet-store';
 import { createStore } from './store';
 
 export type MockPaperId = 'biology' | 'chemistry' | 'physics' | 'final';
@@ -108,6 +108,10 @@ export async function startPaper(paper: MockPaperId): Promise<void> {
   try {
     const r = await rpc<{ status: string; paper?: Paper; balance_paise?: number; price_paise?: number }>('start_mock_paper', { p_paper: paper });
     if ((r.status === 'started' || r.status === 'resumed') && r.paper) {
+      // The fee is charged inside start_mock_paper (a database call, not an Edge Function), so no balancePaise comes
+      // back: re-read the balance + recent activity, which also refreshes this month's receipt (owner test 2026-12-09:
+      // after paying Rs 10 the pill still said Rs 10 and the receipt was stale).
+      if (r.status === 'started') void Promise.all([refreshBalance(), loadActivity()]);
       let answers: State['answers'] = {};
       try { answers = JSON.parse(localStorage.getItem(draftKey(r.paper.attempt_id)) ?? '{}'); } catch { /* new */ }
       mockExams.set({ phase: 'writing', paper: r.paper, answers });
