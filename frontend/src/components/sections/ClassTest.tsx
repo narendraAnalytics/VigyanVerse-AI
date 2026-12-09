@@ -225,9 +225,12 @@ function Countdown({ endsAt, onEnd }: { endsAt: number; onEnd: () => void }) {
   const left = Math.max(0, Math.round((endsAt - now) / 1000));
   useEffect(() => { if (left === 0) onEnd(); }, [left, onEnd]);
   const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
+  // Three calm colours (owner 2026-12-09): green = plenty of time, amber = last 3 minutes, brick = last minute.
+  // Smooth fade between them and ONE soft pulse when a colour changes (no blinking); the numbers always stay.
+  const stage = left > 180 ? 'is-calm' : left > 60 ? 'is-soon' : 'is-last';
   return (
-    <span className={clsx('rounded-full px-3 py-0.5 font-mono text-sm', left <= 60 ? 'bg-[#b8471f] text-[#fdf8ea]' : 'bg-[#efe3c4]')}
-      aria-label={`${mm} minutes ${ss} seconds left`}>
+    <span className={clsx('test-timer', stage)} aria-label={`${mm} minutes ${ss} seconds left`}>
+      <span aria-hidden className="test-timer-dot" />
       {mm}:{ss}
     </span>
   );

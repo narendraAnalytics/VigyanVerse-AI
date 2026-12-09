@@ -124,3 +124,37 @@
   .check-box:hover { transform: none; }
   .precheck-note.is-nudged { animation: none; opacity: 1; transform: none; }
 }
+
+/* The test timer (owner 2026-12-09): three calm colours instead of one flat chip.
+   is-calm (> 3 min) = the before box's mint green; is-soon (3-1 min) = the after box's gold; is-last (last minute) =
+   soft brick. Colours fade (transition) and each change gives ONE gentle pulse (a different keyframe per stage, so it
+   runs once when the class arrives); never a constant blink. The numbers stay for colour-blind students. */
+.test-timer {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.15rem 0.75rem;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9rem; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--timer-ink); background: var(--timer-paper);
+  border: 1.5px solid var(--timer-edge);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--timer-edge) 55%, transparent);
+  transition: color 0.8s ease, background-color 0.8s ease, border-color 0.8s ease;
+}
+.test-timer-dot {
+  width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--timer-dot);
+  transition: background-color 0.8s ease;
+}
+.test-timer.is-calm { --timer-ink: #2f6b3a; --timer-paper: #e6f2df; --timer-edge: #7fb08a; --timer-dot: #4f9a5c; }
+.test-timer.is-soon { --timer-ink: #7a4a12; --timer-paper: #fff1c4; --timer-edge: #d9a441; --timer-dot: #c98a1e;
+  animation: timer-pulse-soon 0.9s ease-out 1; }
+.test-timer.is-last { --timer-ink: #fdf8ea; --timer-paper: #b8471f; --timer-edge: #8f3416; --timer-dot: #ffd9b8;
+  animation: timer-pulse-last 0.9s ease-out 1; }
+@keyframes timer-pulse-soon {
+  0% { transform: scale(1); } 35% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(217, 164, 65, 0.35); } 100% { transform: scale(1); }
+}
+@keyframes timer-pulse-last {
+  0% { transform: scale(1); } 35% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(184, 71, 31, 0.3); } 100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .test-timer.is-soon, .test-timer.is-last { animation: none; }
+}
