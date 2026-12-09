@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Atom, BookOpen, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation } from 'lucide-react';
+import { Atom, BookOpen, FileText, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation } from 'lucide-react';
 import { visibleSections, type SectionId } from '@/lib/sections';
 import { useAuth } from '@/lib/auth';
 
@@ -24,6 +24,7 @@ const ICONS: Partial<Record<SectionId, { Icon: typeof Atom; anim: string }>> = {
   story: { Icon: Lightbulb, anim: 'nav-anim-glow' },
   tutor: { Icon: MessageCircleQuestion, anim: 'nav-anim-hop' },
   class: { Icon: Presentation, anim: 'nav-anim-chalk' },
+  exams: { Icon: FileText, anim: 'nav-anim-write' },
   library: { Icon: Library, anim: 'nav-anim-hop' },
   learning: { Icon: NotebookPen, anim: 'nav-anim-write' },
 };
@@ -37,6 +38,7 @@ const NOTES: Partial<Record<SectionId, { paper: string; ink: string; edge: strin
   story: { paper: '#f3dcb8', ink: '#6a4316', edge: '#c99a5a' },
   tutor: { paper: '#f6c8d5', ink: '#7a2347', edge: '#d97c9c' },
   class: { paper: '#cfe6d6', ink: '#1f4a35', edge: '#7fb08f' },
+  exams: { paper: '#fbe0d4', ink: '#7a2e1f', edge: '#d99a86' },
   library: { paper: '#ede5cd', ink: '#7e2229', edge: '#c4332b' },
   learning: { paper: '#e6d1ef', ink: '#5b2a70', edge: '#b48ac8' },
 };

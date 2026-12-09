@@ -145,6 +145,12 @@ function writeLocal(k: string, v: string | null) {
 // ---------------------------------------------------------------------------
 // Loading
 // ---------------------------------------------------------------------------
+let pendingMap: string | null = null;
+/** Open a chapter's map now, or as soon as the class has loaded (used from the Exam Hall before going to /class). */
+export function openChapterMapSoon(chapterId: string) {
+  if (classroom.get().loaded) openChapterMap(chapterId); else pendingMap = chapterId;
+}
+
 export async function loadClass(userId: string, force = false): Promise<void> {
   const s = classroom.get();
   if ((s.loaded || s.loading) && !force && uid === userId) return;
@@ -186,6 +192,8 @@ export async function loadClass(userId: string, force = false): Promise<void> {
       resume: ((topics.data as ClassTopic[] | null) ?? []).find((t) => t.id === resumeId) ?? null,
       resumeAt,
     });
+    // A chapter asked for from another page (Exam Hall: 'Revise it in the Online Class') opens once the class is loaded.
+    if (pendingMap) { const id = pendingMap; pendingMap = null; openChapterMap(id); }
   } catch {
     classroom.set({ loading: false, error: 'Could not open the classroom. Check your connection and try again.' });
   }

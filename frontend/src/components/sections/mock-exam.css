@@ -245,3 +245,20 @@ button.mock-option:hover:not(:disabled) { background: #f6ecd2; }
 }
 .mock-chapters tbody th:hover .mock-ch-note { opacity: 1; transform: translateY(0) rotate(-1.5deg); }
 @media (prefers-reduced-motion: reduce) { .mock-ch-note { transition: opacity 0.15s ease; } }
+
+/* EXAM HALL page (owner 2026-12-09): admit card, My results, and the one-line link left in the Online Class. */
+.mock-admit { padding: 0.8rem 1rem; border: 3px double #7a2e1f; border-radius: 6px; background: #fff8ec; color: #3b2a1a; }
+.mock-admit-title { font-family: var(--font-display, serif); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; font-size: 0.85rem; color: #7a2e1f; }
+.mock-admit-roll { margin-top: 0.3rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; font-size: 1.5rem; letter-spacing: 0.08em; color: #7a2e1f; }
+.mock-results { margin-top: 0.5rem; display: grid; gap: 0.35rem; }
+.mock-results li { display: grid; grid-template-columns: 1fr auto auto auto auto; gap: 0.5rem; align-items: center; padding: 0.4rem 0.6rem; border-radius: 8px; background: #fffaf0; border: 1px solid #e6d3b0; font-size: 0.88rem; }
+.mock-results-paper { font-weight: 700; color: #7a2e1f; }
+.mock-results-date { font-size: 0.78rem; opacity: 0.7; white-space: nowrap; }
+.mock-results-score { font-family: var(--font-hand); font-weight: 700; font-size: 1.15rem; color: #b3261e; }
+.mock-results-tag { font-size: 0.68rem; font-weight: 600; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid #d99a86; }
+.mock-hall-link {
+  margin-top: 0.9rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.9rem; border-radius: 3px 3px 14px 3px;
+  color: #5a3412; background: #fff4c7; border: 1.5px solid rgba(201, 154, 46, 0.7); box-shadow: 2px 3px 0 rgba(90, 52, 18, 0.15);
+  font-family: var(--font-hand); font-size: 1.1rem; transition: transform 0.15s ease;
+}
+.mock-hall-link:hover { transform: translateY(-1px) rotate(-0.4deg); }

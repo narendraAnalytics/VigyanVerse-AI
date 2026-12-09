@@ -15,7 +15,8 @@ import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { useStore } from '@/lib/store';
 import { isLocked, openAddMoney, rupees, wallet } from '@/lib/wallet-store';
-import { openChapterMap } from '@/lib/class-store';
+import { useRouter } from 'next/navigation';
+import { openChapterMapSoon } from '@/lib/class-store';
 import {
   answerKey, closeMockScreen, handIn, loadMockStatus, mockExams, openMockReview, PAPER_INFO, resumeMarking, setAnswer, startPaper,
   type MockKind, type MockPaperId, type PaperQuestion, type PaperStatus, type Review, type ReviewQuestion,
@@ -468,7 +469,9 @@ function Marking() {
 function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
   const pct = r.max_score ? Math.round((100 * Number(r.score)) / Number(r.max_score)) : 0;
   const minutes = Math.round(r.limit_seconds / 60);
-  const goRevise = (chapterId: string) => { closeMockScreen(); openChapterMap(chapterId); };
+  const router = useRouter();
+  // The statement opens in the Exam Hall: go to the Online Class with that chapter's map open.
+  const goRevise = (chapterId: string) => { closeMockScreen(); openChapterMapSoon(chapterId); router.push('/class'); };
   return (
     <>
       <div className="mock-bar">

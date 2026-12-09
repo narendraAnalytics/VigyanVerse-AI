@@ -3,7 +3,7 @@
 // (account, bookplate, parent permission slip) reached by links.
 
 export type SectionId =
-  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library'
+  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library' | 'exams'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
 
@@ -38,6 +38,9 @@ export const SECTIONS: Section[] = [
   { id: 'library', path: '/library', label: 'Library', order: 6.3, color: 'var(--library)', main: false },
   // Bindu's Class (owner 2026-12-01): shown signed OUT too (a preview + "Sign in to join the class"); using it needs sign-in. Last in the navbar (owner 2026-12-02).
   { id: 'class', path: '/class', label: 'Online Class', order: 6.5, color: 'var(--class)', main: true },
+  // Exam Hall (owner 2026-12-09): the mock board exams on their own page, right after Online Class, signed in only;
+  // only while the mock exams are open (NEXT_PUBLIC_MOCK_OPEN, baked in at build time).
+  { id: 'exams', path: '/exams', label: 'Exam Hall', order: 6.6, color: 'var(--exams)', main: process.env.NEXT_PUBLIC_MOCK_OPEN === '1' },
   // Back matter: reached from the balance pill and the account menu (signed in).
   { id: 'wallet', path: '/wallet', label: 'Credits', order: 7, color: 'var(--emerald)', main: false },
   // The fine print (policy pages), linked from the footer under the book on every page.
@@ -53,7 +56,7 @@ export const SECTIONS: Section[] = [
 export const MAIN_SECTIONS = SECTIONS.filter((s) => s.main);
 
 /** Sections that only appear in the navbar (and arrow-key / swipe order) once signed in. */
-export const SIGNED_IN_ONLY: SectionId[] = ['tutor', 'learning'];
+export const SIGNED_IN_ONLY: SectionId[] = ['tutor', 'learning', 'exams'];
 
 export function visibleSections(signedIn: boolean): Section[] {
   return signedIn ? MAIN_SECTIONS : MAIN_SECTIONS.filter((s) => !SIGNED_IN_ONLY.includes(s.id));
