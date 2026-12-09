@@ -365,6 +365,12 @@ function PaperView({ name, roll }: { name: string; roll: string }) {
           </section>
         ))}
         <p className="mock-end">*** End of the question paper ***</p>
+        {/* The same warning right above the bottom button (owner 2026-12-09: it was only at the top, so a student who
+            pressed the bottom "Hand in" had to scroll up to see it). */}
+        {confirm && blanks > 0 && s.phase !== 'handing' && (
+          <p className="mock-confirm" role="alert">You left {blanks} answer{blanks > 1 ? 's' : ''} blank (a case question has 3 parts). Hand in anyway? Press &quot;Yes, hand in&quot; below, or go back and answer them.</p>
+        )}
+        {s.note && <p className="mock-confirm" role="alert">{s.note}</p>}
         <div className="flex justify-center pb-2">
           <button type="button" className="mock-btn" disabled={s.phase === 'handing'} onClick={submit}>
             {s.phase === 'handing' ? 'Handing in...' : confirm && blanks ? 'Yes, hand in' : 'Hand in my paper'}
