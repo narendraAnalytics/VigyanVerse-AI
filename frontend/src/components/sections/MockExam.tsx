@@ -131,7 +131,7 @@ function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physic
               const learned = c.sections > 0 && c.learned === c.sections;
               return (
                 <tr key={c.chapter_id} className={clsx(c.done && 'is-done')}>
-                  <th scope="row"><span className="mock-ch-no">{c.number}</span><span className="mock-ch-name" title={c.title}>{c.title}</span></th>
+                  <th scope="row"><span className="mock-ch-no">{c.number}</span><span className="mock-ch-name">{c.title}</span><span className="mock-ch-note" aria-hidden>{c.title}</span></th>
                   <td><Step ok={c.pre === 'done'} label={c.pre === 'done' ? fmt(c.pre_score) + '/' + fmt(c.pre_max) : 'to do'} /></td>
                   <td><Step ok={learned} label={`${c.learned}/${c.sections}`} /></td>
                   <td><Step ok={c.post} label={c.post ? fmt(c.post_score) + '/' + fmt(c.post_max) : 'to do'} /></td>
@@ -156,11 +156,19 @@ function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId;
   const fee = price ? rupees(price) : 'free';
   const label = paper === 'final' ? (again ? 'Sit a new final paper' : 'Sit the final paper') : (again ? 'Sit a new paper' : 'Sit the paper');
   if (price && isLocked(w, `mock_${paper}`)) {
+    // Hand-written sticky note on hover / focus (owner 2026-12-09: never the browser's black-and-white tooltip).
+    const left = w.balancePaise ?? 0;
+    const note = left > 0
+      ? `This paper costs ${fee} and you have ${rupees(left)}. Top up a little, then sit your paper!`
+      : `This paper costs ${fee}. Top up your credits first, then sit your paper!`;
     return (
-      <button type="button" className="class-locked-btn" onClick={() => openAddMoney({ pricePaise: price, balancePaise: w.balancePaise ?? 0 })}
-        title={`This paper costs ${fee}. Top up your credits first.`}>
-        <Lock className="h-4 w-4" aria-hidden /> {label} ({fee}): top up first
-      </button>
+      <span className="precheck-lock">
+        <button type="button" className="class-locked-btn" aria-describedby={`mock-fee-note-${paper}`}
+          onClick={() => openAddMoney({ pricePaise: price, balancePaise: left })}>
+          <Lock className="h-4 w-4" aria-hidden /> {label} ({fee}): top up first
+        </button>
+        <span id={`mock-fee-note-${paper}`} role="note" className="precheck-note">{note}</span>
+      </span>
     );
   }
   if (!ask) {

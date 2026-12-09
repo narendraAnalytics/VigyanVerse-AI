@@ -228,3 +228,20 @@ button.mock-option:hover:not(:disabled) { background: #f6ecd2; }
 /* "Start now? Rs 10 will be taken ..." before a paper starts (owner 2026-12-09: paid papers) */
 .mock-confirm-start { display: grid; gap: 0.45rem; padding: 0.6rem 0.75rem; border-radius: 3px 3px 12px 3px; background: #fff4c7; border: 1.5px solid rgba(201, 154, 46, 0.7); color: #5a3412; font-size: 0.9rem; box-shadow: 2px 3px 0 rgba(90, 52, 18, 0.15); }
 .mock-confirm-start p { font-family: var(--font-hand); font-size: 1.05rem; line-height: 1.3; }
+
+/* Hand-written notes, never the browser's black-and-white tooltip (owner 2026-12-09).
+   - the locked "Sit the paper (Rs 10): top up first" uses .precheck-lock / .precheck-note (class-checks.css);
+     inside a card it opens upward from the button, so it stays inside the box.
+   - a long chapter name cut short with "..." shows in full on a sticky note on hover. */
+.mock-card .precheck-note { max-width: min(16rem, 70vw); }
+.mock-chapters tbody th { position: relative; }
+.mock-ch-note {
+  position: absolute; left: 2.1rem; bottom: calc(100% + 0.3rem); z-index: 20; width: max-content; max-width: 15rem;
+  white-space: normal; pointer-events: none; padding: 0.2rem 0.6rem 0.25rem; border-radius: 3px 10px 3px 3px;
+  font-family: var(--font-hand); font-weight: 700; font-size: 0.95rem; line-height: 1.25; color: #5a3412;
+  background: linear-gradient(transparent 92%, rgba(201, 154, 46, 0.35) 92%) 0 0 / 100% 1.25em, #fff4c7;
+  border: 1.5px solid rgba(201, 154, 46, 0.7); box-shadow: 2px 3px 0 rgba(90, 52, 18, 0.18);
+  opacity: 0; transform: translateY(4px) rotate(0deg); transition: opacity 0.15s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.mock-chapters tbody th:hover .mock-ch-note { opacity: 1; transform: translateY(0) rotate(-1.5deg); }
+@media (prefers-reduced-motion: reduce) { .mock-ch-note { transition: opacity 0.15s ease; } }
