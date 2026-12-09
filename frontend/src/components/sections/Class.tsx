@@ -29,6 +29,8 @@ import {
 } from '@/lib/class-store';
 import { RecallBoard, TeachBoard } from './ClassTeach';
 import { ChapterTestScreen } from './ClassTest';
+import { MockExamHall, MockExamScreen } from './MockExam';
+import { MOCK_OPEN } from '@/lib/mock-exam-store';
 import { loadChapterTests, noteActiveDay } from '@/lib/chapter-test-store';
 import { ExamBoard, ExamNotebook } from './ClassExam';
 import { SubjectChoice } from './ClassLessons';
@@ -99,6 +101,7 @@ export function ClassLeft() {
   return (
     <div className="space-y-5">
       <ChapterTestScreen />
+      {MOCK_OPEN && <MockExamScreen studentName={(auth.profile?.display_name ?? '').trim() || firstName} />}
       <Heading />
       <div className="chalkboard">
         <button
@@ -227,6 +230,8 @@ export function ClassLeft() {
         )}
       </div>
 
+      {/* Mock board exams (2026-12-09): on the opening boards, hidden on the live site until launch. */}
+      {MOCK_OPEN && (s.stage === 'greet' || s.stage === 'suggest' || s.stage === 'pick') && <MockExamHall />}
       {s.talk.length > 0 && <ClassTalk />}
     </div>
   );

@@ -288,6 +288,9 @@ export const api = {
     call<Quiz>('quiz-generate', body),
   answerEvaluate: (body: { assessmentId: string; answers: { questionId: string; selectedIndex?: number; answerText?: string }[] }) =>
     call<Graded>('answer-evaluate', body),
+  /** Mock board exams: hand in (then marking) or continue marking (featur-final.txt). */
+  mockExam: (body: { action: 'submit'; attemptId: string; answers: { itemId: string; part: string; selectedIndex?: number; answerText?: string }[] } | { action: 'mark'; attemptId: string }) =>
+    call<{ status: 'marking' | 'done'; attemptId: string; pending?: number; score?: number; maxScore?: number }>('mock-exam', body),
   learningAdvice: (language: Lang) => call<Advice>('learning-advice', { language }),
   documentProcess: (documentId: string) =>
     call<{ documentId: string; status: 'ready'; text: string; confidence: number; needsReview: boolean; uncertain: string[] }>('document-process', { documentId }),

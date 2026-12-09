@@ -11,6 +11,7 @@ import { explainerUrl } from './explainers';
 import { hasCredits, isLocked, priceOf, wallet } from './wallet-store';
 import { HEAD_TEACHER, teacherForSubject, type Teacher, type TeacherId } from './class-teachers';
 import { chapterTests, testOffer } from './chapter-test-store';
+import { mockExams } from './mock-exam-store';
 
 export interface ClassTopic {
   id: string; chapter_id: string; section_no: string; title: string; sort: number;
@@ -353,14 +354,17 @@ export function clearIdle() {
 // Owner 2026-12-08: during a before / after-class check the teacher said "Take your time ... tell me when you are
 // ready" (the class's idle nudge kept running under the check screen). A check is closed book and quiet: while it (or
 // its result / review) is open no teacher voice plays and no nudge fires; when it closes the teacher waits again.
-const testOpen = () => chapterTests.get().phase !== 'idle';
+// A mock board exam paper (2026-12-09) is quiet in the same way.
+const testOpen = () => chapterTests.get().phase !== 'idle' || mockExams.get().phase !== 'idle';
 let testWasOpen = false;
-chapterTests.subscribe(() => {
+const onTestChange = () => {
   const open = testOpen();
   if (open === testWasOpen) return;
   testWasOpen = open;
   if (open) { stopVoice(); clearIdle(); } else armIdle();
-});
+};
+chapterTests.subscribe(onTestChange);
+mockExams.subscribe(onTestChange);
 
 function nudge() {
   idleTimer = undefined;

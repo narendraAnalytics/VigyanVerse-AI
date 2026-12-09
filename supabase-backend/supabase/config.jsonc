@@ -508,6 +508,7 @@
   "functions": {
     "partner-enquiry": { "verify_jwt": false },
     "class-check": { "verify_jwt": false },
+    "mock-exam": { "verify_jwt": false },
     "library-ask": { "verify_jwt": false },
     "tutor-chat": { "verify_jwt": false },
     "quiz-generate": { "verify_jwt": false },
