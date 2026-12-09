@@ -6,8 +6,8 @@
 //   ChapterTestScreen  the whole-screen test (closed book: nothing else is reachable), the result and the answer review,
 //                  drawn as an OPEN BOOK (owner 2026-12-08): question on the left page, the answers on the right.
 // Owner rules: no marks talk, guessing is fine; never a ranking or a "you are weak" label; a drop is shown gently.
-// Explanations (owner 2026-12-08): after the AFTER-class check only, for both tests (right / not quite + why + NCERT
-// page); after the before-class check only the score, so the before / after number still shows what the class taught.
+// Explanations (right / not quite + why + NCERT page): owner 2026-12-09 (migration pre-check-review) = right after the
+// BEFORE-class check too (was: only after the after-class check); after the after-class check both tests show.
 import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ClipboardCheck, Eye, Lock, Play, RotateCcw, Trophy } from 'lucide-react';
@@ -16,7 +16,7 @@ import { useStore } from '@/lib/store';
 import { classroom, startChapter } from '@/lib/class-store';
 import { teacherForSubject } from '@/lib/class-teachers';
 import {
-  answerQuestion, chapterTests, closeTestScreen, goToQuestion, openReview, skipPreTest, startTest, submitTest, testOffer,
+  answerQuestion, chapterTests, closeTestScreen, goToQuestion, openReview, startTest, submitTest, testOffer,
   type TestResult,
 } from '@/lib/chapter-test-store';
 import type { QuizReview } from '@/lib/api';
@@ -60,7 +60,9 @@ export function ChapterChecks({ chapterId, done, total }: { chapterId: string; d
   } else if (g?.pre_score != null && (g.pre_status === 'done' || g.pre_status === 'expired')) {
     before = <>
       <p className="check-score">{fmt(g.pre_score)}<small>of</small>{fmt(g.pre_max)}</p>
-      <p className="check-sub">Your starting point. The answers open after the after-class check.</p>
+      <p className="check-sub">Your starting point.</p>
+      <div><button type="button" className="check-btn is-soft" onClick={() => void openReview(chapterId)}>
+        <Eye className="h-4 w-4" aria-hidden /> See the answers</button></div>
     </>;
   } else if (g?.pre_status === 'skipped' || g?.pre_status === 'expired' || done > 0) {
     before = <p className="check-sub">{g?.pre_status === 'skipped' ? 'Skipped. ' : 'Not taken. '}It is only for the very start of a chapter.</p>;
@@ -124,36 +126,40 @@ export function ChapterChecks({ chapterId, done, total }: { chapterId: string; d
   );
 }
 
-/** Before the first section: why the quick check, the two boxes, and "Skip, start the lesson". Replaces the start buttons. */
+/**
+ * Before the first section: why the quick check, the two boxes, and a LOCKED "Start the lesson" (owner 2026-12-09: the
+ * before-class check can no longer be skipped). The lesson opens once the check is handed in (the board then shows the
+ * normal start button); hover / focus / tap shows a hand-written note. class-store's `needsPreCheck` guards every other way in.
+ */
 export function PreTestOffer({ chapterId, resume, done, total }: { chapterId: string; resume: boolean; done: number; total: number }) {
   const c = useChapter(chapterId);
-  const t = useStore(chapterTests);
-  const [busy, setBusy] = useState(false);
+  const [nudge, setNudge] = useState(0);
   if (!c) return null;
   const teacher = teacherForSubject(c.subject_code);
-  const skip = async () => {
-    setBusy(true);
-    await skipPreTest(chapterId);
-    setBusy(false);
-    void startChapter(chapterId);
-  };
+  const note = resume ? 'First finish your before-class check, then the lesson opens!' : 'First complete the before-class check, then the lesson opens!';
   return (
     <div className="space-y-2">
       <p className="chalk text-lg">
         {resume ? (
           <>You started the <span className="chalk-yellow">quick check</span> for this chapter. Let’s finish it while the time lasts.</>
         ) : (
-          <>Before we start, try <span className="chalk-yellow">10 quick questions</span>. No marks, and guessing is fine!
-            It shows what you already know, so at the end you can see how much you learned. It is free and takes about 10 minutes, in one go.</>
+          <>Before the first lesson, answer <span className="chalk-yellow">10 quick questions</span>. No marks, and guessing is fine!
+            It shows what you already know, so at the end you can see how much you learned. It is free and takes about 10 minutes, in one go.
+            Then the lesson opens.</>
         )}
       </p>
       <p className="chalk text-sm opacity-75">During the check, {teacher.title}, the tutor and the Library wait outside, so it shows what YOU know.</p>
       <ChapterChecks chapterId={chapterId} done={done} total={total} />
-      {!resume && (
-        <div className="board-actions flex flex-wrap gap-2 pt-1">
-          <button type="button" className={BOARD_GHOST} disabled={busy || t.phase === 'starting'} onClick={() => void skip()}>Skip, start the lesson</button>
-        </div>
-      )}
+      <div className="board-actions flex flex-wrap gap-2 pt-1">
+        <span className="precheck-lock">
+          {/* aria-disabled (not disabled) so it can still take focus / a tap and show the note */}
+          <button type="button" className="class-locked-btn" aria-disabled="true" aria-describedby={`precheck-note-${chapterId}`}
+            onClick={() => setNudge((n) => n + 1)}>
+            <Lock className="h-4 w-4" aria-hidden /> Start the lesson
+          </button>
+          <span key={nudge} id={`precheck-note-${chapterId}`} role="note" className={clsx('precheck-note', nudge > 0 && 'is-nudged')}>{note}</span>
+        </span>
+      </div>
     </div>
   );
 }
@@ -337,8 +343,12 @@ function ResultCard({ r }: { r: TestResult }) {
               {knewALot ? 'You already knew a lot! Let’s still go through the chapter: there is more to find.'
                 : 'That is your starting point. Let’s learn the rest together!'}
             </p>
-            <p className="text-sm opacity-70">The answers and explanations open after the after-class check, so this check stays fair.</p>
-            <div><button type="button" className="ink-button" onClick={begin}>Start the lesson</button></div>
+            <p className="text-sm opacity-70">Every question now has its answer, a short explanation and the NCERT page.</p>
+            {t.note && <p className="text-sm text-[#b8471f]">{t.note}</p>}
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" className="ink-button" onClick={() => void openReview(r.chapterId, { fromResult: true })}>See the answers</button>
+              <button type="button" className="ghost-button" onClick={begin}>Start the lesson</button>
+            </div>
           </div>
         }
       />
@@ -465,7 +475,11 @@ function Review() {
           <button type="button" className="ghost-button" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
           <button type="button" className="ghost-button" disabled={i >= qs.length - 1} onClick={() => setI(i + 1)}>Next</button>
         </div>
-        <button type="button" className="ink-button" onClick={closeTestScreen}>Back to class</button>
+        {r.fromResult && !r.post ? (
+          <button type="button" className="ink-button" onClick={() => { closeTestScreen(); void startChapter(r.chapterId); }}>Start the lesson</button>
+        ) : (
+          <button type="button" className="ink-button" onClick={closeTestScreen}>Back to class</button>
+        )}
       </div>
     </div>
   );

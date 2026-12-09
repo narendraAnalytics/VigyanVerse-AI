@@ -32,6 +32,9 @@ BEGIN
   SELECT k.chapter_id, count(*) INTO v_ch, v_sections FROM public.class_key_points k
   GROUP BY k.chapter_id ORDER BY count(*) LIMIT 1;
   IF v_ch IS NULL THEN RAISE EXCEPTION 'setup: no class sections'; END IF;
+  -- Every chapter has a real saved bank since 2026-12-08: set it aside for the fake one (the test always rolls back,
+  -- so the real rows come back untouched).
+  DELETE FROM public.chapter_test_items WHERE chapter_id = v_ch;
 
   FOR i IN 1..30 LOOP
     INSERT INTO public.questions (chapter_id, type, language, stem, options, source_chunk_ids, purpose)
@@ -132,13 +135,12 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO v_n FROM public.evaluation_results;
   IF v_n <> 0 THEN RAISE EXCEPTION 'FAIL: student reads % per-question test results', v_n; END IF;
-  BEGIN
-    PERFORM public.quiz_review(v_pre);
-    RAISE EXCEPTION 'FAIL: pre-test review before the post-test';
-  EXCEPTION WHEN raise_exception THEN
-    GET STACKED DIAGNOSTICS v_txt = MESSAGE_TEXT;
-    IF v_txt <> 'review_after_post' THEN RAISE; END IF;
-  END;
+  -- 2026-12-09 (migration pre-check-review): the pre-test's answers open right after it is handed in.
+  v_res := public.quiz_review(v_pre);
+  IF jsonb_array_length(v_res->'questions') <> 10 THEN RAISE EXCEPTION 'FAIL pre review: % questions', jsonb_array_length(v_res->'questions'); END IF;
+  IF (v_res->'questions'->0->>'correct_index') IS NULL AND (v_res->'questions'->0->>'correct_answer') IS NULL THEN
+    RAISE EXCEPTION 'FAIL pre review: no answer key';
+  END IF;
   v_res := public.start_chapter_test(v_ch, 'chapter_pre');
   IF v_res->>'status' <> 'pre_closed' THEN RAISE EXCEPTION 'FAIL second pre: %', v_res; END IF;
   RESET ROLE;

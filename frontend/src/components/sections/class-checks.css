@@ -75,7 +75,52 @@
 }
 .check-box.is-locked:hover .check-note,
 .check-box.is-locked:focus-visible .check-note { opacity: 1; transform: translateY(0) scale(1) rotate(-1.5deg); }
+/* The locked "Start the lesson" under the boxes (owner 2026-12-09: the before-class check comes first, no skipping).
+   Hover / focus shows a student's hand-written sticky note ABOVE the button (it sits over the boxes, never off the page);
+   a tap / click shows it for a moment (.is-nudged, re-mounted per tap so the wiggle replays). */
+.precheck-lock { position: relative; display: inline-flex; }
+.precheck-lock .class-locked-btn { cursor: not-allowed; }
+.precheck-note {
+  position: absolute; left: -0.2rem; bottom: calc(100% + 0.55rem); z-index: 30;
+  width: max-content; max-width: min(17rem, 80vw);
+  pointer-events: none; white-space: normal;
+  padding: 0.3rem 0.8rem 0.35rem;
+  border-radius: 3px 12px 3px 3px;
+  font-family: var(--font-hand); font-weight: 700; font-size: 1.05rem; line-height: 1.25;
+  color: #5a3412;
+  background: linear-gradient(transparent 92%, rgba(201, 154, 46, 0.35) 92%) 0 0 / 100% 1.25em, #fff4c7;
+  border: 1.5px solid rgba(201, 154, 46, 0.7);
+  box-shadow: 2px 3px 0 rgba(90, 52, 18, 0.18), 0 8px 18px -8px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(6px) scale(0.92) rotate(0deg);
+  transform-origin: 1.5rem 100%;
+  transition: opacity 0.16s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* the tape strip on top, and a little pencil arrow pointing down at the button */
+.precheck-note::before {
+  content: ''; position: absolute; top: -0.42rem; left: 50%; width: 1.9rem; height: 0.6rem;
+  translate: -50% 0; rotate: -4deg; background: #ecd9a3; opacity: 0.85; border-radius: 1px;
+}
+.precheck-note::after {
+  content: '\2193'; position: absolute; left: 1.4rem; bottom: -1.15rem;
+  font-family: var(--font-hand); font-size: 1rem; color: #fff4c7; text-shadow: 0 1px 0 rgba(90, 52, 18, 0.6);
+}
+.precheck-lock:hover .precheck-note,
+.precheck-lock:focus-within .precheck-note { opacity: 1; transform: translateY(0) scale(1) rotate(-1.5deg); }
+.precheck-note.is-nudged { animation: precheck-nudge 2.6s ease both; }
+@keyframes precheck-nudge {
+  0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+  10% { opacity: 1; transform: translateY(0) scale(1) rotate(-3deg); }
+  16% { transform: translateY(0) scale(1) rotate(2deg); }
+  22%, 85% { opacity: 1; transform: translateY(0) scale(1) rotate(-1.5deg); }
+  100% { opacity: 0; transform: translateY(0) scale(1) rotate(-1.5deg); }
+}
+/* while hovered / focused the note stays up even after the tap animation ends */
+.precheck-lock:hover .precheck-note.is-nudged,
+.precheck-lock:focus-within .precheck-note.is-nudged { animation: none; opacity: 1; transform: translateY(0) scale(1) rotate(-1.5deg); }
+
 @media (prefers-reduced-motion: reduce) {
-  .check-box, .check-btn, .check-note { transition: opacity 0.16s ease; }
+  .check-box, .check-btn, .check-note, .precheck-note { transition: opacity 0.16s ease; }
   .check-box:hover { transform: none; }
+  .precheck-note.is-nudged { animation: none; opacity: 1; transform: none; }
 }

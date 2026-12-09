@@ -47,7 +47,7 @@ interface State {
   answers: Record<string, TestAnswer>;
   index: number;
   result: TestResult | null;
-  review: null | { chapterId: string; pre: QuizReview | null; post: QuizReview | null };
+  review: null | { chapterId: string; pre: QuizReview | null; post: QuizReview | null; fromResult?: boolean };
   /** A short note for the board (e.g. "the time is over"); errors in plain words. */
   note: string | null;
 }
@@ -196,16 +196,25 @@ export async function skipPreTest(chapterId: string): Promise<void> {
   await loadChapterTests(true);
 }
 
-/** Both tests with the right answers and NCERT pages: only after the first post-test (the server refuses before). */
-export async function openReview(chapterId: string): Promise<void> {
+/** A handed-in before-class check (the server's quiz_review needs it submitted). */
+export const preHandedIn = (g: Gain | undefined) =>
+  !!g?.pre_assessment && g.pre_score != null && (g.pre_status === 'done' || g.pre_status === 'expired');
+
+/**
+ * The right answers, explanations and NCERT pages. Owner 2026-12-09 (migration pre-check-review): the before-class
+ * check's answers open right after it is handed in (before: only after the after-class check); after the after-class
+ * check both tests show. `fromResult` = opened from the before-class result, so the review ends on "Start the lesson".
+ */
+export async function openReview(chapterId: string, opts: { fromResult?: boolean } = {}): Promise<void> {
   const g = chapterTests.get().gains[chapterId];
-  if (!g?.post_assessment) return;
+  const hasPre = preHandedIn(g);
+  if (!g || (!hasPre && !g.post_assessment)) return;
   try {
     const [pre, post] = await Promise.all([
-      g.pre_assessment && g.pre_status === 'done' ? rpc<QuizReview>('quiz_review', { p_assessment: g.pre_assessment }) : Promise.resolve(null),
-      rpc<QuizReview>('quiz_review', { p_assessment: g.post_assessment }),
+      hasPre ? rpc<QuizReview>('quiz_review', { p_assessment: g.pre_assessment }) : Promise.resolve(null),
+      g.post_assessment ? rpc<QuizReview>('quiz_review', { p_assessment: g.post_assessment }) : Promise.resolve(null),
     ]);
-    chapterTests.set({ phase: 'review', review: { chapterId, pre, post } });
+    chapterTests.set({ phase: 'review', review: { chapterId, pre, post, fromResult: !!opts.fromResult } });
   } catch {
     chapterTests.set({ note: 'The answers could not be loaded. Please try again.' });
   }

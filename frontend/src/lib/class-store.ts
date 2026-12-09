@@ -10,7 +10,7 @@ import { supabase } from './supabase';
 import { explainerUrl } from './explainers';
 import { hasCredits, isLocked, priceOf, wallet } from './wallet-store';
 import { HEAD_TEACHER, teacherForSubject, type Teacher, type TeacherId } from './class-teachers';
-import { chapterTests } from './chapter-test-store';
+import { chapterTests, testOffer } from './chapter-test-store';
 
 export interface ClassTopic {
   id: string; chapter_id: string; section_no: string; title: string; sort: number;
@@ -674,6 +674,27 @@ export function chapterProgress(chapterId: string, s = classroom.get()): { done:
   return { done: parts.filter((t) => isDone(s.entries[t.id])).length, total: parts.length };
 }
 
+export const PRECHECK_LINE = 'Before the lesson, please take the before-class check. It is free, and guessing is fine! Then we start.';
+
+/**
+ * The before-class check comes FIRST (owner 2026-12-09: no skipping it). While the chapter still offers it (bank ready,
+ * nothing learned yet, not taken), no lesson of the chapter starts: every way in (start, continue, lesson path, arrows,
+ * next chapter, resume) is sent back to the chapter board, where the check waits. Unknown / not-ready banks never block.
+ */
+export function needsPreCheck(chapterId: string, s = classroom.get()): boolean {
+  const { done, total } = chapterProgress(chapterId, s);
+  const offer = testOffer(chapterId, done, total);
+  return offer === 'pre' || offer === 'pre_resume';
+}
+function sendToPreCheck(chapterId: string) {
+  stopVoice();
+  clearIdle();
+  // Board first, so the line is tagged with this chapter's teacher (currentTeacher reads chapterId).
+  classroom.set({ stage: 'map', chapterId, door: null, already: false, resume: null });
+  say('bindu', PRECHECK_LINE);
+  armIdle();
+}
+
 /** Where a chapter continues: the first open part without 4 dots (or the first part when all are done). */
 export function resumePart(chapterId: string, s = classroom.get()): ClassTopic | null {
   const parts = chapterParts(chapterId, s);
@@ -818,6 +839,8 @@ export async function startPart(topicId: string, opts: { intro?: boolean; lead?:
   if (!t) return;
   stopVoice();
   clearIdle();
+  // The before-class check first (owner 2026-12-09), before anything is paid or played.
+  if (needsPreCheck(t.chapter_id, s)) { sendToPreCheck(t.chapter_id); return; }
   // Credits gate first (owner 2026-12-04): no lesson either when the lesson + one check cannot be paid.
   if (cannotPayCheck(t)) { await pauseAtDoor(t); return; }
   // The teacher TEACHES first when the part has a lesson (recorded, Rs 2 once per section: paid before anything plays).
@@ -1412,6 +1435,7 @@ export async function continueNow() {
 export async function resumeLessonAt(t: ClassTopic, at: SavedStep, opts: { welcome?: boolean } = {}) {
   stopVoice();
   clearIdle();
+  if (at.step !== 'done' && needsPreCheck(t.chapter_id)) { sendToPreCheck(t.chapter_id); return; }
   if (at.step !== 'done' && cannotPayCheck(t)) { await pauseAtDoor(t, at); return; }
   if (classroom.get().topicId !== t.id) chooseTopic(t.id, { noAsk: true });
   classroom.set({ resumeAt: null, doorAt: null, boardShown: (t.board ?? []).length, viva: 'off' });
