@@ -63,7 +63,8 @@ export function ExamsRight() {
   const preview = usePreview();
   const { ready } = useReady();
   const s = useStore(mockExams);
-  useEffect(() => { if (!preview && ready && MOCK_OPEN && !s.loaded) void loadMockStatus(); }, [preview, ready, s.loaded]);
+  // Re-read every time the Exam Hall opens: a chapter finished in the Online Class (same tab, no reload) must show here.
+  useEffect(() => { if (!preview && ready && MOCK_OPEN) void loadMockStatus(); }, [preview, ready]);
   const done = s.attempts.filter((a) => a.status === 'done');
   const fee = (paper: string) => s.papers.find((p) => p.paper === paper)?.price_paise ?? 0;
   return (
