@@ -3,6 +3,7 @@
 import { ExternalLink, Globe, Handshake, Lightbulb, Mail } from 'lucide-react';
 import { STORY } from '@/lib/story';
 import { PartnerFormLink } from '@/components/policy/PolicyDocument';
+import { MockDonePill } from './MockDonePill';
 
 const C = 'var(--story)';
 
@@ -91,7 +92,11 @@ export function StoryNext({ bookHeading = false }: { bookHeading?: boolean }) {
             <span>
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-display text-lg">{p.title}</span>
-                <span className="rounded-full px-2 py-px font-hand text-[0.85rem] leading-tight" style={{ color: C, boxShadow: `inset 0 0 0 1px ${C}` }}>planned</span>
+                {p.title === 'Online mock exams' ? (
+                  <MockDonePill color={C} />
+                ) : (
+                  <span className="rounded-full px-2 py-px font-hand text-[0.85rem] leading-tight" style={{ color: C, boxShadow: `inset 0 0 0 1px ${C}` }}>planned</span>
+                )}
               </span>
               <span className="block max-w-[54ch] text-[0.95rem] leading-snug text-ink-soft">{p.text}</span>
             </span>

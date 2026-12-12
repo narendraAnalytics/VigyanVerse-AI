@@ -1,0 +1,125 @@
+@layer components {
+  .mock-done {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    --x1: 4rem;
+    --x2: 4.6rem;
+    --x3: 9.4rem;
+    --x4: 7.6rem;
+    --x5: 7.8rem;
+  }
+  .mock-done-pill {
+    position: relative;
+    display: inline-block;
+    border-radius: 9999px;
+    padding: 1px 0.5rem;
+  }
+  .mock-done-strike {
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: 52%;
+    height: 2px;
+    border-radius: 2px;
+    background: #5a3412;
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+  /* "done" is drawn by CSS so it is not in the page text; its space is reserved so nothing jumps */
+  .mock-done-word {
+    position: relative;
+    display: inline-block;
+    min-width: 2.7rem;
+    font-size: 1.05rem;
+    line-height: 1.1;
+    color: #0f7a55;
+    clip-path: inset(-6px 100% -6px 0);
+  }
+  .mock-done-word::before {
+    content: attr(data-word);
+  }
+  .mock-done-tick {
+    align-self: center;
+    width: 1.15rem;
+    height: 1.25rem;
+    margin-left: -0.2rem;
+    overflow: visible;
+  }
+  .mock-done-tick path {
+    fill: none;
+    stroke: #0f7a55;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .mock-done-pencil {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    width: 1.35rem;
+    height: 1.35rem;
+    color: #8a5a22;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(0, -100%);
+    filter: drop-shadow(0 1px 0 rgb(255 244 199 / 0.9));
+  }
+
+  .mock-done.is-final .mock-done-strike { transform: scaleX(1); }
+  .mock-done.is-final .mock-done-pill { opacity: 0.55; }
+  .mock-done.is-final .mock-done-word { clip-path: inset(-6px 0 -6px 0); }
+  .mock-done.is-final .mock-done-tick path { stroke-dashoffset: 0; }
+
+  .mock-done.is-go .mock-done-strike {
+    animation: mock-strike 0.8s 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  .mock-done.is-go .mock-done-pill {
+    animation: mock-pill-dim 0.5s 1.05s ease forwards;
+  }
+  .mock-done.is-go .mock-done-word {
+    animation: mock-write 1.4s 1.4s linear forwards;
+  }
+  .mock-done.is-go .mock-done-pencil {
+    animation: mock-pencil 4.4s ease-in-out forwards;
+  }
+  .mock-done.is-go .mock-done-tick path {
+    animation: mock-tick 0.5s 3.05s ease-out forwards;
+  }
+
+  @keyframes mock-strike { to { transform: scaleX(1); } }
+  @keyframes mock-pill-dim { to { opacity: 0.55; } }
+  @keyframes mock-tick { to { stroke-dashoffset: 0; } }
+  @keyframes mock-write { to { clip-path: inset(-6px 0 -6px 0); } }
+  @keyframes mock-pencil {
+    0%   { opacity: 0; transform: translate(-6px, -100%); }
+    7%   { opacity: 1; transform: translate(0, -100%); }
+    12%  { transform: translate(calc(var(--x1) * 0.3), calc(-100% - 2px)); }
+    17%  { transform: translate(calc(var(--x1) * 0.55), calc(-100% + 1px)); }
+    22%  { transform: translate(calc(var(--x1) * 0.8), calc(-100% - 2px)); }
+    25%  { transform: translate(var(--x1), -100%); }
+    30%  { transform: translate(var(--x2), calc(-100% - 10px)); }
+    32%  { transform: translate(var(--x2), -100%); }
+    40%  { transform: translate(calc(var(--x2) + (var(--x4) - var(--x2)) * 0.3), calc(-100% - 5px)); }
+    48%  { transform: translate(calc(var(--x2) + (var(--x4) - var(--x2)) * 0.55), calc(-100% + 1px)); }
+    56%  { transform: translate(calc(var(--x2) + (var(--x4) - var(--x2)) * 0.8), calc(-100% - 4px)); }
+    64%  { transform: translate(var(--x4), -100%); }
+    68%  { transform: translate(var(--x5), calc(-100% - 14px)); }
+    70%  { transform: translate(var(--x5), calc(-100% - 6px)); }
+    75%  { transform: translate(calc(var(--x5) + (var(--x3) - var(--x5)) * 0.35), calc(-100% + 2px)); }
+    81%  { opacity: 1; transform: translate(var(--x3), calc(-100% - 8px)); }
+    92%  { opacity: 1; transform: translate(calc(var(--x3) + 6px), calc(-100% - 18px)) rotate(8deg); }
+    100% { opacity: 0; transform: translate(calc(var(--x3) + 12px), calc(-100% - 24px)) rotate(14deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mock-done.is-go .mock-done-strike,
+    .mock-done.is-go .mock-done-pill,
+    .mock-done.is-go .mock-done-word,
+    .mock-done.is-go .mock-done-tick path,
+    .mock-done.is-go .mock-done-pencil { animation: none; }
+  }
+}
