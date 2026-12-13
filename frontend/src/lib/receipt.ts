@@ -20,6 +20,7 @@ const GROUPS: { label: string; match: (task: string) => boolean }[] = [
   { label: 'Bindu explains', match: (t) => t === 'bindu_explain' },
   // its own line (owner 2026-12-05); a spoken Library question's voice-to-text stays under Voice
   { label: 'Library', match: (t) => t === 'library_ask' },
+  { label: 'Homework checks', match: (t) => t === 'homework_check' },
   // mock board exam fees, one line per paper (owner 2026-12-09: the receipt names the subject paid for)
   { label: 'Mock board exam: Biology paper', match: (t) => t === 'mock_biology' },
   { label: 'Mock board exam: Chemistry paper', match: (t) => t === 'mock_chemistry' },

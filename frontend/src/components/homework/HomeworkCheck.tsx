@@ -1,0 +1,504 @@
+'use client';
+// Check my homework (owner 2026-12-12): the panel in the AI Tutor's photo box + the teacher's report. The report is
+// an open book (two pages, one on phones) with page turns, "written" piece by piece with a moving pencil: correct = green, wrong = red, the
+// teacher's explanation = violet; the marks are stamped in a red circle when the writing ends. Reduced motion = all at once.
+// Marks and points come from the server (code). Teachers are AI: the badge always says so.
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useDropzone } from 'react-dropzone';
+import { BookOpen, ChevronLeft, ChevronRight, FileImage, ImagePlus, Lock, Pencil, PencilLine, RotateCw, X } from 'lucide-react';
+import { useStore } from '@/lib/store';
+import { isLocked, priceOf, rupees, wallet, hasCredits } from '@/lib/wallet-store';
+import { teacherForSubject, teacherById } from '@/lib/class-teachers';
+import { TeacherAvatar } from '@/components/mascot/Teachers';
+import {
+  clearHomework, homework, openHomeworkReport, pickHomeworkPhoto, sendHomework, setHomeworkMarks, turnHomeworkPhoto, type HwReport,
+} from '@/lib/homework-store';
+import './homework.css';
+
+const SUBJECT_COLOR: Record<string, string> = { physics: 'var(--physics)', chemistry: 'var(--chemistry)', biology: 'var(--biology)' };
+const MARK_CHOICES: (number | null)[] = [null, 1, 2, 3, 5];
+const READ_STEPS = ['Looking at your photo', 'Reading your writing, line by line', 'Finding the marking points', 'Writing your report'];
+
+// ---------------------------------------------------------------- the panel (in the Tutor's photo box)
+export function HomeworkPanel() {
+  const h = useStore(homework);
+  const locked = isLocked(useStore(wallet), 'homework_check');
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    accept: { 'image/png': [], 'image/jpeg': [], 'image/webp': [] }, multiple: false, disabled: locked,
+    onDrop: (files) => { if (files[0]) void pickHomeworkPhoto(files[0]); },
+  });
+  // Free for now (owner 2026-12-12): price 0 in task_prices; set a price later and these texts show it again.
+  const price = priceOf('homework_check');
+  const busy = h.phase === 'sending' || h.phase === 'working';
+  const stepNow = Math.min(READ_STEPS.length - 1, Math.floor(h.seconds / 6));
+
+  return (
+    <div className="mt-3">
+      <p className="text-sm text-ink-soft">One answer per photo, with the question written above it. Flat page, good light, no people in the photo. Your AI teacher marks it point by point. The photo is not saved.</p>
+      {/* the question's TOTAL (what it is marked out of), not the student's score: a switch, so it never looks like a result */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+        <span>This question is worth</span>
+        <div role="radiogroup" aria-label="Marks this question is worth" className="hw-seg">
+          {MARK_CHOICES.map((m) => (
+            <button key={String(m)} type="button" role="radio" aria-checked={h.marks === m} disabled={busy} onClick={() => setHomeworkMarks(m)}>
+              {m === null ? 'Auto' : m}
+            </button>
+          ))}
+        </div>
+        <span>marks</span>
+      </div>
+      <p className="mt-1 text-xs text-ink-faint">
+        {h.marks === null ? 'Auto: your teacher reads the marks next to the question on your photo, like “(3 marks)”.' : `Your answer will be marked out of ${h.marks}.`}
+      </p>
+
+      {busy && h.image ? (
+        <div className="mt-3 flex flex-wrap items-start gap-4" aria-live="polite">
+          <div className="hw-scan"><img src={h.image} alt="Your homework photo being read" /><span aria-hidden className="hw-scan-band" /><span aria-hidden className="hw-scan-lens" /></div>
+          <div>
+            <p className="flex items-center gap-2 font-hand text-lg text-image"><Pencil aria-hidden className="hw-wait-pencil h-5 w-5" /> Your AI teacher is reading your page… {h.seconds}s</p>
+            <ul className="hw-steps mt-1">
+              {READ_STEPS.map((s, i) => (
+                <li key={s} className={i < stepNow ? 'is-done' : i === stepNow ? 'is-now' : ''}>{i < stepNow ? '✓' : i === stepNow ? '✎' : '○'} {s}</li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-ink-faint">Diagrams can take up to a minute.</p>
+          </div>
+        </div>
+      ) : h.image && h.phase !== 'idle' ? (
+        <div className="mt-3 flex flex-wrap items-start gap-4">
+          <img src={h.image} alt="Your homework photo" className="hw-preview" />
+          <div className="flex flex-col items-start gap-2">
+            <button type="button" className="hw-go" onClick={() => void sendHomework()}>
+              <PencilLine aria-hidden className="h-5 w-5" />
+              <span className="flex flex-col items-start leading-tight">
+                <span>Check my homework</span>
+                <span className="hw-go-sub">{price > 0 ? rupees(price) : 'Free for now'} · your AI teacher marks it</span>
+              </span>
+            </button>
+            <button type="button" className="hw-act" onClick={() => void turnHomeworkPhoto(1)}><RotateCw aria-hidden className="h-4 w-4" /> Turn the photo</button>
+            <button type="button" className="hw-act" onClick={clearHomework}><ImagePlus aria-hidden className="h-4 w-4" /> Choose another photo</button>
+            {h.phase === 'result' && h.row?.report && <button type="button" className="hw-act" onClick={() => openHomeworkReport(true)}><BookOpen aria-hidden className="h-4 w-4" /> Open the report again</button>}
+          </div>
+        </div>
+      ) : locked ? (
+        <button type="button" onClick={() => hasCredits('homework_check', 'check your homework')} className="mt-3 flex w-full flex-col items-center rounded-md border-2 border-dashed border-pencil/40 bg-white/30 px-4 py-5 text-sm">
+          <Lock aria-hidden className="h-6 w-6 text-pencil" />
+          <span className="mt-1 font-semibold text-pencil">Locked: no credits</span>
+          <span className="text-xs text-ink-faint">A homework check costs {rupees(price)}</span>
+        </button>
+      ) : (
+        <div {...getRootProps()} className={`mt-3 flex cursor-pointer flex-col items-center rounded-md border-2 border-dashed px-4 py-5 text-center text-sm transition ${isDragActive ? 'border-image bg-image/10' : 'border-image/35 bg-white/40 hover:border-image'}`}>
+          <input {...getInputProps()} aria-label="Upload a photo of your homework" />
+          <FileImage aria-hidden className="h-6 w-6 text-ink-faint" />
+          <span className="mt-1">{h.phase === 'preparing' ? 'Getting your photo ready…' : <>Drop a photo of your homework or <span className="underline">choose one</span></>}</span>
+          <span className="text-xs text-ink-faint">PNG, JPEG or WebP{price > 0 ? ` · checking it costs ${rupees(price)} · unreadable or non-science photos are free` : ' · free for now'}</span>
+        </div>
+      )}
+      {h.note && <p role={h.note.kind === 'error' ? 'alert' : 'status'} className={`mt-2 font-hand ${h.note.kind === 'error' ? 'text-pencil' : 'text-image'}`}>{h.note.text}</p>}
+      {h.open && h.row?.report && <HomeworkReportView report={h.row.report} teacherId={h.row.teacher} date={h.row.created_at} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the writing clock
+// The report is an open BOOK (owner 2026-12-12: "book style, page turn, no scrolling"): two pages side by side on wide
+// screens (one page on phones), turned with ◀ ▶ / arrow keys. The report is cut into small UNITS (a heading travels with
+// its first line); a hidden page measures every unit and they are packed onto as many pages as they need, so a page never
+// scrolls. The teacher writes the pages on screen; turning early shows the earlier pages complete.
+interface Seg { start: number; text: string }
+interface Range { start: number; end: number }
+interface Unit { key: string; pieces: [string, string | null | undefined][]; el: ReactNode }
+interface Script { map: Map<string, Seg>; total: number; unit: Range[]; marksEnd: number }
+const WriteCtx = createContext<{ script: Script; t: number }>({ script: { map: new Map(), total: 0, unit: [], marksEnd: 0 }, t: 0 });
+const CPS = 85; // characters a second
+const PAUSE = 14; // a short breath between pieces
+const TURN_MS = 850; // one page turn
+
+function pointNote(p: HwReport['points'][number]): string {
+  const second = p.secondOpinion === 'agreed' ? ' Double-checked by a second examiner.' : p.secondOpinion === 'unavailable' && p.unsure ? ' (I was not fully sure I read this right.)' : '';
+  if (p.awarded > 0) return `${p.evidence ? `“${p.evidence}”` : 'Shown'}${p.where ? ` (${p.where})` : ''}.${second}`;
+  if (p.refused === 'code found a mistake on that line') return `${p.why || 'The working on this line has a mistake.'} The calculator check agrees.`;
+  if (p.refused === 'crossed out') return 'This part is crossed out, so it cannot earn the mark.';
+  if (p.refused === 'second examiner did not find it') return `${p.why ? `${p.why} ` : ''}A second examiner could not find it clearly on your page.`;
+  return p.why || 'This is not on your page yet.';
+}
+
+function buildScript(units: Unit[], r: HwReport): Script {
+  const map = new Map<string, Seg>();
+  let t = 0;
+  const unit = units.map((u) => {
+    const start = t;
+    for (const [id, raw] of u.pieces) {
+      const text = raw?.trim();
+      if (text) { map.set(id, { start: t, text }); t += text.length + PAUSE; }
+    }
+    return { start, end: t };
+  });
+  const last = r.points[r.points.length - 1];
+  const lastSeg = last ? map.get(`pw${last.id}`) ?? map.get(`p${last.id}`) : undefined;
+  return { map, total: t, unit, marksEnd: lastSeg ? lastSeg.start + lastSeg.text.length : 0 };
+}
+
+function Ink({ id, className }: { id: string; className?: string }) {
+  const { script, t } = useContext(WriteCtx);
+  const seg = script.map.get(id);
+  const v = seg ? Math.max(0, Math.min(seg.text.length, Math.floor(t - seg.start))) : 0;
+  const writing = !!seg && v > 0 && v < seg.text.length;
+  if (!seg || v === 0) return null;
+  return <span className={className}>{seg.text.slice(0, v)}{writing && <Pencil aria-hidden className="hw-caret" />}</span>;
+}
+/** true once the writing has reached this piece (headings, ticks and boxes appear then) */
+function useReached(id: string) {
+  const { script, t } = useContext(WriteCtx);
+  const seg = script.map.get(id);
+  return !!seg && t >= seg.start;
+}
+function Show({ when, children }: { when: string; children: ReactNode }) {
+  return useReached(when) ? <>{children}</> : null;
+}
+function Head({ first, title }: { first: string; title: string }) {
+  return useReached(first) ? <h2 className="hw-h2">{title}</h2> : null;
+}
+function Mark({ ok }: { ok: boolean }) {
+  return (
+    <span className="hw-mark" aria-label={ok ? 'correct' : 'not earned'}>
+      <svg viewBox="0 0 24 24" className={ok ? 'hw-good' : 'hw-bad'} stroke="currentColor">
+        {ok ? <path pathLength={1} d="M4 13 L10 19 L20 5" /> : <path pathLength={1} d="M5 5 L19 19 M19 5 L5 19" />}
+      </svg>
+    </span>
+  );
+}
+function MarksCircle({ r }: { r: HwReport }) {
+  return (
+    <div className="hw-marks" aria-label={`${r.marks} out of ${r.totalMarks} marks`}>
+      <svg viewBox="0 0 92 92"><circle pathLength={1} cx="46" cy="46" r="40" /></svg>
+      <span>{r.marks}/{r.totalMarks}</span>
+    </div>
+  );
+}
+function MarksHead({ r, first }: { r: HwReport; first: string }) {
+  const { script, t } = useContext(WriteCtx);
+  const reached = useReached(first);
+  if (!reached) return null;
+  return (
+    <div className="hw-marks-head">
+      <h2 className="hw-h2 !mt-0">Marks, point by point</h2>
+      {t >= script.marksEnd ? <MarksCircle r={r} /> : <div className="hw-marks hw-marks-wait">marks when<br />I finish</div>}
+    </div>
+  );
+}
+function PointRow({ p }: { p: HwReport['points'][number] }) {
+  if (!useReached(`p${p.id}`)) return null;
+  const ok = p.awarded > 0;
+  return (
+    <div className="hw-point">
+      <Mark ok={ok} />
+      <p>
+        <Ink id={`p${p.id}`} className={ok ? 'hw-good' : 'hw-bad'} />
+        {p.source === 'teacher'
+          ? <span className="hw-source hw-source-teacher">Teacher’s point</span>
+          : <span className="hw-source hw-source-ncert"><BookOpen aria-hidden className="h-3.5 w-3.5" /> {p.cite ?? 'NCERT'}</span>}
+        <Ink id={`pw${p.id}`} className="hw-comment hw-teach" />
+      </p>
+      <span className={`hw-score ${ok ? 'hw-good' : 'hw-bad'}`}>{p.awarded}/{p.marks}</span>
+    </div>
+  );
+}
+function EndResult({ r, teacher }: { r: HwReport; teacher: ReturnType<typeof teacherForSubject> }) {
+  const { script, t } = useContext(WriteCtx);
+  if (t < script.total) return null;
+  const cite = r.citations.map((c) => `NCERT Ch ${c.chapterNumber ?? '?'} · p. ${c.pages}`).join('; ');
+  return (
+    <section className="hw-end">
+      <h2 className="hw-h2">Your result</h2>
+      <div className="flex items-center gap-4">
+        <MarksCircle r={r} />
+        <div className="hw-sign">
+          <TeacherAvatar teacher={teacher.id} size={40} />
+          <span>{teacher.title}<br /><span className="hw-meta">your AI teacher</span></span>
+        </div>
+      </div>
+      <p className="hw-meta mt-2">
+        {cite ? `Marking points from your textbook: ${cite}. ` : ''}Practice marks by an AI teacher; marks are counted by code from the points above. Ask your school teacher if you are unsure.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="hw-btn" onClick={() => clearHomework()}>Check another answer</button>
+        <button type="button" className="hw-btn hw-btn-main" onClick={() => clearHomework()}>Close the book</button>
+      </div>
+    </section>
+  );
+}
+
+/** The report cut into units, in writing order. A section heading always sits in its first unit (never alone at a page foot). */
+function buildUnits(r: HwReport, teacher: ReturnType<typeof teacherForSubject>, date: string): Unit[] {
+  const U: Unit[] = [];
+  const stepOf = (n: number) => r.feedback.steps.find((s) => s.line === n);
+  U.push({
+    key: 'q', pieces: [['q', r.question]],
+    el: (
+      <>
+        <header className="hw-head">
+          <p className="hw-title">Homework Report</p>
+          <p className="hw-meta">
+            <span className="hw-chip" style={{ background: SUBJECT_COLOR[r.subject] }}>{r.subject[0].toUpperCase() + r.subject.slice(1)}</span>
+            <span>{new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          </p>
+          <div className="hw-meta"><TeacherAvatar teacher={teacher.id} size={34} /> Marked by {teacher.title} <span className="hw-ai-pill">AI teacher</span></div>
+        </header>
+        <Head first="q" title="The question" />
+        <p><Ink id="q" /></p>
+      </>
+    ),
+  });
+  r.lines.filter((l) => !l.isQuestion).forEach((l, i) => {
+    const s = stepOf(l.n);
+    const tone = l.struck || s?.verdict === 'crossed_out' ? 'hw-struck' : s?.verdict === 'mistake' ? 'hw-bad' : s?.verdict === 'good' ? 'hw-good' : '';
+    U.push({
+      key: `l${l.n}`, pieces: [[`l${l.n}`, l.text], [`lc${l.n}`, s?.comment]],
+      el: (
+        <>
+          {i === 0 && <Head first={`l${l.n}`} title="What I read on your page" />}
+          <p><span className="hw-n">{l.n}</span><Ink id={`l${l.n}`} className={`${tone} ${l.unsure ? 'hw-unsure' : ''}`} /><Ink id={`lc${l.n}`} className="hw-comment hw-teach" /></p>
+        </>
+      ),
+    });
+  });
+  r.feedback.steps.filter((s) => s.line == null && !s.labelId && s.verdict === 'missing').forEach((s, i) => {
+    U.push({ key: `ms${i}`, pieces: [[`ms${i}`, s.comment]], el: <p className="hw-bad"><Ink id={`ms${i}`} /></p> });
+  });
+  r.points.forEach((p, i) => {
+    U.push({
+      key: `p${p.id}`, pieces: [[`p${p.id}`, p.text], [`pw${p.id}`, pointNote(p)]],
+      el: <>{i === 0 && <MarksHead r={r} first={`p${p.id}`} />}<PointRow p={p} /></>,
+    });
+  });
+  r.diagram.labels.forEach((lb, i) => {
+    U.push({
+      key: `lb${lb.id}`, pieces: [[`lb${lb.id}`, lb.text], [`lbw${lb.id}`, lb.why || r.feedback.steps.find((s) => s.labelId === lb.id)?.comment]],
+      el: (
+        <>
+          {i === 0 && <Head first={`lb${lb.id}`} title="Your diagram labels" />}
+          <Show when={`lb${lb.id}`}>
+            <div className="hw-point">
+              {lb.correctPlace === null ? <span /> : <Mark ok={lb.correctPlace} />}
+              <p><Ink id={`lb${lb.id}`} className={lb.correctPlace === false ? 'hw-bad' : 'hw-good'} /><Ink id={`lbw${lb.id}`} className="hw-comment hw-teach" /></p>
+              <span />
+            </div>
+          </Show>
+        </>
+      ),
+    });
+  });
+  r.diagram.issues.forEach((x, i) => {
+    U.push({
+      key: `di${i}`, pieces: [[`di${i}`, x]],
+      el: <>{i === 0 && r.diagram.labels.length === 0 && <Head first="di0" title="Your diagram" />}<p className="hw-bad"><Ink id={`di${i}`} /></p></>,
+    });
+  });
+  const fw = r.firstWrongStep;
+  if (fw) {
+    U.push({
+      key: 'fw', pieces: [['fw1', fw.wrote], ['fw2', fw.shouldBe], ['fw3', fw.why]],
+      el: (
+        <Show when="fw1">
+          <h2 className="hw-h2">Your first wrong step</h2>
+          <div className="hw-box hw-box-bad">
+            <p className="hw-h3">You wrote{fw.line != null ? ` (line ${fw.line})` : ''}</p>
+            <p><Ink id="fw1" className="hw-struck" /></p>
+            {fw.shouldBe && <><p className="hw-h3">It should be</p><p><Ink id="fw2" className="hw-good" /></p></>}
+            <p><Ink id="fw3" className="hw-teach" /></p>
+            {fw.confirmedByCode && <Show when="fw3"><p className="hw-meta">✓ Checked by our calculator, not only by the AI.</p></Show>}
+          </div>
+        </Show>
+      ),
+    });
+  }
+  U.push({
+    key: 'ov', pieces: [['ov', r.feedback.overall], ['me', r.feedback.mistakeExplained]],
+    el: <Show when="ov"><h2 className="hw-h2">Teacher’s explanation</h2><div className="hw-box hw-box-teach"><p><Ink id="ov" className="hw-teach" /></p><p><Ink id="me" className="hw-teach" /></p></div></Show>,
+  });
+  if (r.feedback.correctWorking.length) {
+    U.push({
+      key: 'cw', pieces: r.feedback.correctWorking.map((c, i) => [`cw${i}`, c] as [string, string]),
+      el: <Show when="cw0"><h2 className="hw-h2">The correct way</h2><div className="hw-box hw-box-good">{r.feedback.correctWorking.map((_, i) => <p key={i}><Ink id={`cw${i}`} className="hw-good" /></p>)}</div></Show>,
+    });
+  }
+  U.push({ key: 'ck', pieces: [['ck', r.feedback.checkYourself]], el: <><Head first="ck" title="Check yourself next time" /><p><Ink id="ck" className="hw-teach" /></p></> });
+  U.push({ key: 'cn', pieces: [['cn', r.feedback.conceptNote]], el: <><Head first="cn" title="The science behind it" /><p><Ink id="cn" className="hw-teach" /></p></> });
+  const ph = [r.feedback.photoNote, r.feedback.unclearWords.length ? `Please check these words I was not sure of: ${r.feedback.unclearWords.join(', ')}.` : ''].filter(Boolean).join(' ');
+  U.push({ key: 'ph', pieces: [['ph', ph]], el: <><Head first="ph" title="About your photo" /><p><Ink id="ph" className="hw-teach" /></p></> });
+  U.push({ key: 'end', pieces: [], el: <EndResult r={r} teacher={teacher} /> });
+  return U;
+}
+
+function Page({ units, idx, side, num }: { units: Unit[]; idx: number[] | null; side: 'left' | 'right'; num: number }) {
+  return (
+    <div className={`hw-page hw-page-${side}`}>
+      {idx ? idx.map((i) => <div key={units[i].key} className="hw-unit">{units[i].el}</div>) : <p className="hw-blank">Space for your own notes ✎</p>}
+      {idx && <span className="hw-pno">{num}</span>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the report (an open book)
+function useWide() {
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 900px)');
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+function HomeworkReportView({ report: r, teacherId, date }: { report: HwReport; teacherId: string | null; date: string }) {
+  const teacher = teacherId ? teacherById(teacherId as never) : teacherForSubject(r.subject);
+  const units = useMemo(() => buildUnits(r, teacher, date), [r, teacher, date]);
+  const script = useMemo(() => buildScript(units, r), [units, r]);
+  const wide = useWide();
+
+  // pack the units onto pages: a hidden page measures each unit, a new page starts when the next one would not fit
+  const spreadRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState<number[][]>([units.map((_, i) => i)]);
+  useLayoutEffect(() => {
+    const m = measureRef.current;
+    const sp = spreadRef.current;
+    if (!m || !sp) return;
+    const pack = () => {
+      const cs = getComputedStyle(m);
+      const room = m.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const out: number[][] = [];
+      let cur: number[] = [];
+      let used = 0;
+      Array.from(m.children).forEach((c, i) => {
+        const h = (c as HTMLElement).offsetHeight;
+        if (cur.length && used + h > room) { out.push(cur); cur = []; used = 0; }
+        cur.push(i);
+        used += h;
+      });
+      if (cur.length) out.push(cur);
+      setPages((prev) => (JSON.stringify(prev) === JSON.stringify(out) ? prev : out));
+    };
+    pack();
+    void document.fonts?.ready.then(pack);
+    const ro = new ResizeObserver(pack);
+    ro.observe(sp);
+    return () => ro.disconnect();
+  }, [units, wide]);
+
+  // a view = what is on screen: two pages side by side (wide) or one page (phones)
+  const views = useMemo(() => {
+    const ids = pages.map((_, i) => i);
+    if (!wide) return ids.map((i) => [i] as (number | null)[]);
+    const out: (number | null)[][] = [];
+    for (let i = 0; i < ids.length; i += 2) out.push([i, i + 1 < ids.length ? i + 1 : null]);
+    return out;
+  }, [pages, wide]);
+  const [at, setAt] = useState(0);
+  const [turn, setTurn] = useState<{ dir: 'fwd' | 'back'; from: number } | null>(null);
+  const view = Math.min(at, views.length - 1);
+
+  // the clock: write the pages on screen, from where this view starts (earlier pages stay complete)
+  const [t, setT] = useState(0);
+  const tRef = useRef(0);
+  const setClock = (v: number) => { tRef.current = v; setT(v); };
+  const shownUnits = views[view].flatMap((p) => (p === null ? [] : pages[p] ?? []));
+  const goalStart = shownUnits.length ? script.unit[shownUnits[0]].start : 0;
+  const goalEnd = shownUnits.length ? script.unit[shownUnits[shownUnits.length - 1]].end : 0;
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setClock(script.total); return; }
+    const from = Math.max(tRef.current, goalStart);
+    if (from >= goalEnd) { if (from !== tRef.current) setClock(from); return; }
+    setClock(from);
+    let raf = 0;
+    const begin = performance.now() + (turn ? TURN_MS : 250);
+    const step = (now: number) => {
+      const next = Math.min(goalEnd, from + (Math.max(0, now - begin) / 1000) * CPS);
+      if (tRef.current > next) return; // "Show all at once" jumped ahead: stop writing
+      setClock(next);
+      if (next < goalEnd) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // the turn flag is read only when a view starts; it must not restart the clock
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [script, goalStart, goalEnd]);
+
+  const go = (dir: 'fwd' | 'back') => {
+    if (turn) return;
+    const next = view + (dir === 'fwd' ? 1 : -1);
+    if (next < 0 || next >= views.length) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setAt(next); return; }
+    setTurn({ dir, from: view });
+    setAt(next);
+    window.setTimeout(() => setTurn(null), TURN_MS);
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') clearHomework();
+      else if (e.key === 'ArrowRight') goRef.current('fwd');
+      else if (e.key === 'ArrowLeft') goRef.current('back');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const allWritten = t >= script.total;
+  const viewWritten = t >= goalEnd;
+  const cur = views[view];
+  const old = turn ? views[turn.from] ?? null : null;
+  const P = (p: number | null, side: 'left' | 'right') => <Page units={units} idx={p === null ? null : pages[p] ?? null} side={side} num={(p ?? 0) + 1} />;
+  const label = wide
+    ? `Pages ${(cur[0] ?? 0) + 1}${cur[1] !== null ? `–${(cur[1] ?? 0) + 1}` : ''} of ${pages.length}`
+    : `Page ${view + 1} of ${pages.length}`;
+
+  return createPortal(
+    <div className="hw-overlay" role="dialog" aria-modal="true" aria-label="Your homework report" onClick={(e) => { if (e.target === e.currentTarget) clearHomework(); }}>
+      <WriteCtx.Provider value={{ script, t }}>
+        <div className={`hw-book ${wide ? 'hw-book-wide' : 'hw-book-narrow'}`}>
+          <div ref={spreadRef} className="hw-spread">
+            {/* the measuring page: every unit fully written, never seen */}
+            <WriteCtx.Provider value={{ script, t: script.total }}>
+              <div ref={measureRef} className="hw-page hw-page-left hw-measure" aria-hidden>
+                {units.map((u) => <div key={u.key} className="hw-unit">{u.el}</div>)}
+              </div>
+            </WriteCtx.Provider>
+            {wide ? (
+              <>
+                {/* under the turning leaf: forward = old left + new right, back = new left + old right */}
+                {P(turn?.dir === 'fwd' && old ? old[0] : cur[0], 'left')}
+                {P(turn?.dir === 'back' && old ? old[1] : cur[1], 'right')}
+                {turn && old && (
+                  <div className={`hw-leaf hw-leaf-${turn.dir}`} aria-hidden>
+                    {turn.dir === 'fwd' ? (
+                      <><div className="hw-face">{P(old[1], 'right')}</div><div className="hw-face hw-face-back">{P(cur[0], 'left')}</div></>
+                    ) : (
+                      <><div className="hw-face">{P(old[0], 'left')}</div><div className="hw-face hw-face-back">{P(cur[1], 'right')}</div></>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div key={view} className={turn?.dir === 'back' ? 'page-turn-back hw-one' : turn ? 'page-turn-fwd hw-one' : 'hw-one'}>
+                {P(cur[0], 'right')}
+              </div>
+            )}
+          </div>
+        </div>
+        <nav className="hw-nav" aria-label="Turn the pages">
+          <button type="button" className="hw-turn" onClick={() => go('back')} disabled={view === 0 || !!turn} aria-label="Previous page"><ChevronLeft className="h-5 w-5" /></button>
+          <span className="hw-nav-label">{label}</span>
+          <button type="button" className={`hw-turn ${viewWritten && view < views.length - 1 && !turn ? 'hw-turn-ready' : ''}`} onClick={() => go('fwd')} disabled={view >= views.length - 1 || !!turn} aria-label="Next page"><ChevronRight className="h-5 w-5" /></button>
+          {!allWritten && <button type="button" className="hw-btn hw-btn-light" onClick={() => setClock(script.total)}>Show all at once</button>}
+          <button type="button" className="hw-close" onClick={() => clearHomework()}><X aria-hidden className="h-4 w-4" /> Close</button>
+        </nav>
+      </WriteCtx.Provider>
+    </div>,
+    document.body,
+  );
+}

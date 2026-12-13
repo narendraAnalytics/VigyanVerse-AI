@@ -1,0 +1,177 @@
+import { describe, expect, it, vi } from 'vitest';
+import { checkArithmetic, checkEquations, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
+import type { AicResult } from '../src/shared/aicredits.ts';
+
+const L = (n: number, text: string, extra: Partial<HomeworkRead['lines'][number]> = {}) => ({ n, text, isQuestion: false, struck: false, unsure: false, ...extra });
+const photo = { rotation: 0, blur: 'none', light: 'good', angle: 'straight', handwriting: 'neat', cutOff: false, face: false, otherWorkOnPage: false };
+
+// the planted-mistake page from the bake-off (checkhand.txt): 220 x 0.5 written as 11 W
+const bulb: HomeworkRead = {
+  readable: true, photo, subject: 'physics', marksOnPage: 3,
+  question: 'A small electric bulb is connected to a 220 V supply and draws a current of 0.5 A. Calculate the power of the bulb. (3 marks)',
+  lines: [L(1, 'Q. A small electric bulb ... (3 marks)', { isQuestion: true }), L(2, 'Given : V = 220 V'), L(3, 'I = 0.5 A'), L(4, 'Formula : P = V x I'), L(5, 'P = 220 x 0.5'), L(6, 'P = 11 W'), L(7, '∴ Power of the bulb = 11 W')],
+  diagram: { present: false, drawing: '', labels: [] },
+};
+const feedback = { overall: 'Good method, one slip.', steps: [], mistakeExplained: '', correctWorking: [], checkYourself: '', conceptNote: '', photoNote: '', unclearWords: [] };
+const bulbJudge = (p3Found: boolean, p3Line = 6): HomeworkJudge => ({
+  totalMarks: 3,
+  scheme: [{ id: 'p1', marks: 1, text: 'P = VI', source: 'P1' }, { id: 'p2', marks: 1, text: 'P = 220 x 0.5', source: 'teacher' }, { id: 'p3', marks: 1, text: 'P = 110 W', source: 'teacher' }],
+  points: [
+    { pointId: 'p1', found: true, line: 4, labelId: null, quote: 'P = V x I', unsure: false, why: '' },
+    { pointId: 'p2', found: true, line: 5, labelId: null, quote: 'P = 220 × 0·5', unsure: false, why: '' },
+    { pointId: 'p3', found: p3Found, line: p3Line, labelId: null, quote: 'P = 11 W', unsure: false, why: '' },
+  ],
+  labelVerdicts: [], drawingIssues: [], firstWrongStep: null, mistakeType: 'calculation', feedback,
+});
+
+describe('homework code checks', () => {
+  it('recomputes arithmetic across two lines and on one line', () => {
+    expect(checkArithmetic(bulb.lines.slice(1))).toEqual([{ line: 6, expr: '220 x 0.5', computed: 110, written: 11, ok: false }]);
+    expect(checkArithmetic([L(1, 'R = 12 / 4 = 3 ohm')])[0].ok).toBe(true);
+  });
+
+  it('atom-counts equations, skips crossed-out and word equations, checks formulas against the question', () => {
+    const lines = [L(1, 'Fe + H2O -> Fe3O4 + H2', { isQuestion: true }), L(2, 'Ans: Fe + 2H₂O → Fe₃O₄ + H₂', { struck: true }), L(3, '3Fe + 4H2O -> Fe3O4 + 4H2'), L(4, 'Iron + steam -> iron oxide + hydrogen'), L(5, '3Fe + 4H2O(g) -> Fe2O3 + 4H2')];
+    const r = checkEquations(lines, 'Balance: Fe + H2O -> Fe3O4 + H2 (3 marks)');
+    expect(r.map((e) => [e.line, e.ok])).toEqual([[3, true], [5, false]]);
+    expect(r[1].formulasOk).toBe(false);
+  });
+
+  it('code refuses a point the model gave on a line with a wrong calculation, and names the first wrong step', () => {
+    const s = scoreHomework(bulb, bulbJudge(true));
+    expect(s.points.map((p) => p.awarded)).toEqual([1, 1, 0]);
+    expect(s.points[2].refused).toBe('code found a mistake on that line');
+    expect(s.firstWrongStep).toMatchObject({ line: 6, confirmedByCode: true });
+  });
+
+  it('refuses quotes from the question, crossed-out lines and quotes that are not on the line', () => {
+    const page = { ...bulb, lines: [...bulb.lines.slice(0, 4), L(5, 'P = 220 x 0.5', { struck: true }), ...bulb.lines.slice(5)] };
+    const j = bulbJudge(false);
+    j.points[0] = { ...j.points[0], line: 1, quote: 'Q. A small' };
+    const s = scoreHomework(page, j);
+    expect(s.points.map((p) => p.refused)).toEqual(['quote is from the question', 'crossed out', '']);
+  });
+
+  it('a quote may run on to the next lines (wrapped handwriting) but must start on the named line (owner test 2026-12-12)', () => {
+    const page: HomeworkRead = {
+      ...bulb, subject: 'biology', marksOnPage: 3, question: 'Why can a person with damaged pancreatic cells develop high blood sugar? (3 marks)',
+      lines: [L(1, 'Q. Why can a person ... (3 marks)', { isQuestion: true }), L(2, 'Ans:- Pancreas is a gland in our body. It'), L(3, 'produces a hormone called insulin. Insulin'),
+        L(4, 'helps cells take up glucose. If the pan-'), L(5, 'creatic cells are damaged, less insulin', { struck: true }), L(6, 'glucose is not absorbed by the cells'), L(7, 'and it remains in the blood.')],
+    };
+    const j: HomeworkJudge = {
+      ...bulbJudge(true), totalMarks: 3,
+      scheme: [{ id: 'p1', marks: 1, text: 'pancreas makes insulin', source: 'teacher' }, { id: 'p2', marks: 1, text: 'less insulin', source: 'teacher' }, { id: 'p3', marks: 1, text: 'glucose stays in blood', source: 'teacher' }],
+      points: [
+        { pointId: 'p1', found: true, line: 2, labelId: null, quote: 'Pancreas is a gland in our body. It produces a hormone called insulin.', unsure: false, why: '' },
+        { pointId: 'p2', found: true, line: 4, labelId: null, quote: 'If the pancreatic cells are damaged', unsure: false, why: '' },
+        { pointId: 'p3', found: true, line: 6, labelId: null, quote: 'glucose is not absorbed by the cells and it remains in the blood.', unsure: false, why: '' },
+      ],
+    };
+    const s = scoreHomework(page, j);
+    expect(s.points.map((p) => [p.awarded, p.refused, p.where])).toEqual([[1, '', 'lines 2-3'], [0, 'crossed out', 'lines 4-5'], [1, '', 'lines 6-7']]);
+    // the quote must START on the named line
+    const late = scoreHomework(page, { ...j, points: [{ ...j.points[0], line: 3 }, j.points[1], j.points[2]] });
+    expect(late.points[0]).toMatchObject({ awarded: 0, refused: 'quote not on that line' });
+  });
+
+  it('labels: wrong place and missing labels earn nothing, the drawing needs a diagram', () => {
+    const page: HomeworkRead = { ...bulb, question: 'Draw a labelled diagram of the human heart. (2 marks)', lines: [L(1, 'Draw a labelled diagram of the human heart.', { isQuestion: true })], diagram: { present: true, drawing: 'a heart', labels: [{ id: 'L1', text: 'Aorta', pointsTo: 'arch', unsure: false }, { id: 'L2', text: 'Pulmonary vein', pointsTo: 'right side', unsure: false }] } };
+    const j: HomeworkJudge = {
+      ...bulbJudge(false), totalMarks: 2,
+      scheme: [{ id: 'p1', marks: 1, text: 'drawing', source: 'teacher' }, { id: 'p2', marks: 0.5, text: 'Aorta', source: 'teacher' }, { id: 'p3', marks: 0.5, text: 'Pulmonary vein', source: 'teacher' }],
+      points: [
+        { pointId: 'p1', found: true, line: 0, labelId: null, quote: '', unsure: false, why: '' },
+        { pointId: 'p2', found: true, line: null, labelId: 'L1', quote: 'Aorta', unsure: false, why: '' },
+        { pointId: 'p3', found: true, line: null, labelId: 'L2', quote: 'Pulmonary vein', unsure: false, why: '' },
+      ],
+      labelVerdicts: [{ labelId: 'L1', correctPlace: true, why: '' }, { labelId: 'L2', correctPlace: false, why: 'left atrium side' }],
+    };
+    expect(scoreHomework(page, j).points.map((p) => p.awarded)).toEqual([1, 0.5, 0]);
+  });
+
+  it('the scheme must add up to the total in half marks', () => {
+    expect(schemeOk(bulbJudge(false), 3)).toBe(true);
+    expect(schemeOk(bulbJudge(false), 5)).toBe(false);
+    expect(schemeOk({ ...bulbJudge(false), scheme: [{ id: 'p1', marks: 0.3, text: 'xxx', source: 't' }], totalMarks: 0.3 }, null)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- the run, with fake models
+const reply = (content: unknown, model = 'anthropic/claude-haiku-5.5'): AicResult => ({ content: JSON.stringify(content), model, inputTokens: 10, outputTokens: 10, costInr: 0.01, latencyMs: 5 });
+const prismScience = { answers: { lane: { type: 'choice', choice: 'science', confidence: 0.95, probabilities: { science: 0.95 } } }, inputTokens: 5, latencyMs: 5, costInr: 0 } as never;
+
+function deps(over: Partial<HomeworkDeps> & { replies: AicResult[] }): HomeworkDeps & { charges: number } {
+  const queue = [...over.replies];
+  const d = {
+    charges: 0,
+    aic: vi.fn(async () => { const r = queue.shift(); if (!r) throw new Error('no more replies'); return r; }),
+    decide: vi.fn(async () => prismScience),
+    retrieve: vi.fn(async () => ({ status: 'none' as const, hits: [] })),
+    beforeCharge: vi.fn(async () => { d.charges++; return true; }),
+    ...over,
+  };
+  return d;
+}
+
+describe('runHomework', () => {
+  it('a turned photo stops before any charge', async () => {
+    const d = deps({ replies: [reply({ ...bulb, photo: { ...photo, rotation: 180 } })] });
+    const r = await runHomework('data:image/png;base64,AA', null, d);
+    expect(r).toMatchObject({ kind: 'turn', rotation: 180 });
+    expect(d.charges).toBe(0);
+  });
+
+  it('an unreadable photo and a non-science page are free', async () => {
+    const d1 = deps({ replies: [reply({ readable: false, reason: 'too blurry', retakeTip: 'more light' })] });
+    expect(await runHomework('x', null, d1)).toMatchObject({ kind: 'unreadable', tip: 'more light' });
+    const d2 = deps({ replies: [reply({ ...bulb, subject: 'other', question: 'Write a letter to your friend about your holidays.' })], decide: vi.fn(async () => { throw new Error('prism down'); }) });
+    expect(await runHomework('x', null, d2)).toMatchObject({ kind: 'declined', lane: 'other_subject' });
+    expect(d1.charges + d2.charges).toBe(0);
+  });
+
+  it('a science question beyond the book (Mars) is marked, not declined: teacher points, no textbook (owner 2026-12-12)', async () => {
+    const d = deps({ replies: [reply({ ...bulb, subject: 'physics', question: 'Why does Mars look red? (3 marks)' }), reply(bulbJudge(true))] });
+    const r = await runHomework('x', null, d);
+    expect(r.kind).toBe('done');
+    if (r.kind !== 'done') return;
+    expect(r.report).toMatchObject({ subject: 'physics', inBook: 'none', citations: [] });
+    expect(d.charges).toBe(1);
+  });
+
+  it('reads, charges once, judges, and code counts 2 of 3', async () => {
+    const d = deps({ replies: [reply(bulb), reply(bulbJudge(true))] });
+    const r = await runHomework('x', null, d);
+    expect(r.kind).toBe('done');
+    if (r.kind !== 'done') return;
+    expect(r.report).toMatchObject({ marks: 2, totalMarks: 3, marksFrom: 'page', subject: 'physics', inBook: 'none' });
+    expect(d.charges).toBe(1);
+  });
+
+  it('an unusable judge reply falls back to Muse Ember; both failing is "failed" after the charge', async () => {
+    const bad = reply({ totalMarks: 5, scheme: [], points: [] });
+    const ok = await runHomework('x', null, deps({ replies: [reply(bulb), bad, reply(bulbJudge(true), 'meta/muse-ember')] }));
+    expect(ok.kind === 'done' && ok.report.models.judge).toBe('meta/muse-ember');
+    const failed = await runHomework('x', null, deps({ replies: [reply(bulb), bad, bad] }));
+    expect(failed).toMatchObject({ kind: 'failed', charged: true });
+  });
+
+  it('an unsure earned point is dropped when the second examiner (Ember) does not find it', async () => {
+    const j = bulbJudge(false);
+    j.points[0].unsure = true;
+    const r = await runHomework('x', null, deps({ replies: [reply(bulb), reply(j), reply({ points: [{ pointId: 'p1', found: false }] }, 'meta/muse-ember')] }));
+    expect(r.kind === 'done' && r.report.points[0]).toMatchObject({ awarded: 0, secondOpinion: 'disagreed' });
+  });
+});
+
+describe('homeworkSearchText', () => {
+  it('drops "Q.", "(3 marks)" and drawing instructions, and adds the start of the answer (owner test 2026-12-12)', async () => {
+    const { homeworkSearchText } = await import('../src/agents/homework.ts');
+    const insulin = homeworkSearchText({
+      question: 'Q. Why can a person with damaged pancreatic cells develop high blood sugar ? (3 marks)',
+      lines: [L(1, 'Q. Why can ...', { isQuestion: true }), L(2, 'Ans:- Pancreas is a gland in our body. It'), L(3, 'produces a hormone called insulin.'), L(4, 'wrong line', { struck: true })],
+    });
+    expect(insulin).toBe('. Why can a person with damaged pancreatic cells develop high blood sugar ? - Pancreas is a gland in our body. It produces a hormone called insulin.');
+    const heart = homeworkSearchText({ question: 'Draw a neat labelled diagram of the human heart. (5 marks)', lines: [L(1, 'Aorta')] });
+    expect(heart).toBe('a of the human heart. Aorta');
+  });
+});

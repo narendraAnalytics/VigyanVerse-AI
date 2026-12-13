@@ -5,8 +5,9 @@ import { useDropzone } from 'react-dropzone';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { clsx } from 'clsx';
-import { BookMarked, Check, FileImage, ImageIcon, Lightbulb, Loader2, Lock, MessageCircle, Mic, Plus, Presentation, SendHorizontal, Square, Trash2, Volume2, X } from 'lucide-react';
+import { BookMarked, Check, FileImage, ImageIcon, Lightbulb, Loader2, Lock, MessageCircle, Mic, PencilLine, Plus, Presentation, SendHorizontal, Square, Trash2, Volume2, X } from 'lucide-react';
 import { useStore } from '@/lib/store';
+import { HomeworkPanel } from '@/components/homework/HomeworkCheck';
 import { useAuth } from '@/lib/auth';
 import { useConsent } from '@/lib/consent';
 import { chat, markLessonsSaved, displayTitle, IMAGE_TITLE_PREFIX, isImageTitle, loadConversations, newConversation, openConversation, openImage, send, splitImageQuestion, type ChatMessage } from '@/lib/tutor-store';
@@ -163,6 +164,9 @@ function Notes() {
   const { user } = useAuth();
   const { consent } = useConsent();
   const preview = usePreview();
+  // 'homework' = Check my homework (owner 2026-12-12): its own button next to 'Ask about a photo' (not a dropdown
+  // choice); the photo types are book-style pills, not a white browser dropdown. The homework photo is never stored.
+  const [mode, setMode] = useState<'photo' | 'homework'>('photo');
   const [kind, setKind] = useState<DocKind>('notes');
   useEffect(() => { if (!preview) void loadDocs(); }, [preview]);
   // No credits for a photo read: lock the drop area before any file is picked or uploaded.
@@ -174,6 +178,7 @@ function Notes() {
     disabled: !!d.busy || !consent.document_upload || locked,
     onDrop: async (files) => {
       if (!files[0] || !user) return;
+      if (mode === 'homework') return;
       const id = await uploadAndRead(files[0], kind, user.id);
       if (id) void openImage(id);
     },
@@ -181,19 +186,25 @@ function Notes() {
 
   return (
     <section aria-labelledby="notes-h" className="paper-graph mt-7 rounded-lg border-[1.5px] border-image/25 p-4">
-      <h2 id="notes-h" className="flex items-center gap-2 font-display text-xl text-image"><ImageIcon aria-hidden className="h-5 w-5" /> Ask about an image</h2>
-      <p className="mt-1 text-sm text-ink-soft">Upload a photo of your notes, a textbook page, a diagram or a question paper. The answers then come only from that photo.</p>
+      <h2 id="notes-h" className="flex items-center gap-2 font-display text-xl text-image"><ImageIcon aria-hidden className="h-5 w-5" /> Photos</h2>
+      <div role="tablist" aria-label="What do you want to do with a photo?" className="mt-3 flex flex-wrap gap-2">
+        <button type="button" role="tab" aria-selected={mode === 'photo'} onClick={() => setMode('photo')} className="photo-mode"><ImageIcon aria-hidden className="h-4 w-4" /> Ask about a photo</button>
+        <button type="button" role="tab" aria-selected={mode === 'homework'} onClick={() => setMode('homework')} className="photo-mode"><PencilLine aria-hidden className="h-4 w-4" /> Check my homework</button>
+      </div>
+      {mode === 'photo' && <p className="mt-2 text-sm text-ink-soft">Upload a photo of your notes, a textbook page, a diagram or a question paper. The answers then come only from that photo.</p>}
       {!consent.document_upload ? (
         <p className="font-hand mt-2 text-pencil">A parent needs to allow photo uploads first.</p>
       ) : (
         <>
-          <label className="mt-3 flex items-center gap-3 text-sm text-ink-soft">
-            This photo is
-            <select value={kind} onChange={(e) => setKind(e.target.value as DocKind)} className="field !w-auto !py-1">
-              {Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </label>
-          {locked ? (
+          {mode === 'photo' && (
+            <div role="radiogroup" aria-label="This photo is" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+              This photo is:
+              {(Object.entries(KIND_LABEL) as [DocKind, string][]).map(([k, v]) => (
+                <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className="photo-kind">{v}</button>
+              ))}
+            </div>
+          )}
+          {mode === 'homework' ? <HomeworkPanel /> : locked ? (
             <button
               type="button"
               onClick={() => hasCredits('photo_read', 'read a photo of your notes')}
@@ -221,7 +232,7 @@ function Notes() {
             )}
           </div>
           )}
-          {!locked && !d.busy && <PhotoBudget />}
+          {mode === 'photo' && !locked && !d.busy && <PhotoBudget />}
         </>
       )}
       {d.error && <p role="alert" className="mt-2 text-sm text-pencil">{d.error}</p>}

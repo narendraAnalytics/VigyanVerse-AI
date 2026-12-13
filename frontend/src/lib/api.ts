@@ -296,6 +296,8 @@ export const api = {
     call<{ documentId: string; status: 'ready'; text: string; confidence: number; needsReview: boolean; uncertain: string[] }>('document-process', { documentId }),
   documentAsk: (body: { documentId: string; question: string; language: Lang; wantsDetail?: boolean; title?: string }) =>
     call<DocAnswer>('document-ask', body),
+  /** Check my homework: starts the check and returns its row id at once (the app then polls homework_checks). */
+  homeworkCheck: (body: { image: string; marks: number | null }) => call<{ id: string }>('homework-check', body),
   libraryAsk: (body: { question: string; spoken: boolean }) =>
     call<import('./library-store').LibraryReply>('library-ask', body),
   voiceTranscribe: (body: { audioBase64: string; mime: string; seconds: number; language: Lang | 'auto'; purpose?: 'question' | 'class' }) =>

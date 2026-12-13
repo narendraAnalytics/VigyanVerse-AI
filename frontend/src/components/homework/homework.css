@@ -1,0 +1,216 @@
+/* NOT in a Tailwind layer (like library.css): this file loads before globals.css, so a layered copy sat under Tailwind's
+   base reset and every padding here became 0 (the writing crossed the margin line). "@media all" only groups the rules. */
+/* Check my homework: the teacher's report (owner 2026-12-12: "written with a pencil", correct = green, wrong = red,
+   explanation = another nice colour, real teacher-report headings). Own file like library.css. */
+@media all {
+  /* The report is an OPEN BOOK (owner 2026-12-12): leather boards, two ruled pages and a turning leaf; one page on phones. */
+  .hw-overlay {
+    position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 10px; padding: 2vh 10px; background: rgba(43, 35, 28, 0.6); backdrop-filter: blur(2px); overflow: hidden;
+  }
+  .hw-book {
+    --hw-good: #1d7a46; --hw-bad: #c0392b; --hw-teach: #5b3fa8; --hw-ink: #2b2a33; --hw-paper: #fffdf6;
+    position: relative; padding: 12px; border-radius: 12px; color: var(--hw-ink);
+    background: linear-gradient(135deg, #7a4f2e, #5a3820 60%, #4a2e1a); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(255, 220, 170, 0.12);
+  }
+  .hw-book-wide { width: min(1160px, 96vw); height: min(720px, calc(96vh - 64px)); }
+  .hw-book-narrow { width: min(560px, 96vw); height: calc(96vh - 64px); padding: 8px; }
+  .hw-spread { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 100%; perspective: 2400px; }
+  .hw-book-narrow .hw-spread { grid-template-columns: 1fr; }
+  .hw-one { height: 100%; min-height: 0; }
+  .hw-one > .hw-page { height: 100%; border-radius: 4px; }
+
+  .hw-page {
+    position: relative; height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(43, 42, 51, 0.2) transparent;
+    background-color: var(--hw-paper); background-attachment: local;
+    background-image:
+      linear-gradient(90deg, transparent 46px, rgba(192, 57, 43, 0.35) 46px, rgba(192, 57, 43, 0.35) 48px, transparent 48px),
+      repeating-linear-gradient(180deg, transparent 0 31px, rgba(80, 110, 160, 0.16) 31px 32px);
+    padding: 22px 28px 40px 66px; font-family: var(--font-hand, 'Kalam', cursive); line-height: 32px; font-size: 1.02rem;
+  }
+  /* the spine: each page darkens toward the middle fold */
+  .hw-page-left { border-radius: 4px 0 0 4px; box-shadow: inset -26px 0 30px -22px rgba(60, 40, 20, 0.45); }
+  .hw-page-right { border-radius: 0 4px 4px 0; box-shadow: inset 26px 0 30px -22px rgba(60, 40, 20, 0.45); }
+  .hw-book-narrow .hw-page-right { box-shadow: inset 14px 0 18px -16px rgba(60, 40, 20, 0.4); }
+  @media (max-width: 640px) { .hw-page { padding: 16px 14px 36px 48px; background-image: linear-gradient(90deg, transparent 32px, rgba(192, 57, 43, 0.35) 32px, rgba(192, 57, 43, 0.35) 34px, transparent 34px), repeating-linear-gradient(180deg, transparent 0 31px, rgba(80, 110, 160, 0.16) 31px 32px); } }
+  .hw-pno { position: absolute; bottom: 8px; font-family: var(--font-body, sans-serif); font-size: 0.75rem; color: rgba(43, 42, 51, 0.45); }
+  .hw-page-left .hw-pno { left: 18px; }
+  .hw-page-right .hw-pno { right: 18px; }
+  .hw-unit { display: flow-root; }
+  .hw-measure { position: absolute; left: 0; top: 0; width: 50%; height: 100%; visibility: hidden; pointer-events: none; overflow: hidden; }
+  .hw-book-narrow .hw-measure { width: 100%; }
+  .hw-blank { margin-top: 40%; text-align: center; color: rgba(43, 42, 51, 0.28); }
+
+  /* the turning leaf: forward = the right page lifts at the spine and lands on the left; back = the other way */
+  .hw-leaf { position: absolute; top: 0; bottom: 0; width: 50%; transform-style: preserve-3d; z-index: 3; pointer-events: none; }
+  .hw-leaf-fwd { left: 50%; transform-origin: left center; animation: hw-flip-fwd 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) both; }
+  .hw-leaf-back { left: 0; transform-origin: right center; animation: hw-flip-back 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) both; }
+  .hw-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+  .hw-face > .hw-page { overflow: hidden; }
+  .hw-face-back { transform: rotateY(180deg); }
+  .hw-face::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, 0.18), transparent 40%); opacity: 0; animation: hw-leaf-shade 0.85s ease-in-out both; }
+  @keyframes hw-flip-fwd { from { transform: rotateY(0deg); } to { transform: rotateY(-180deg); } }
+  @keyframes hw-flip-back { from { transform: rotateY(0deg); } to { transform: rotateY(180deg); } }
+  @keyframes hw-leaf-shade { 50% { opacity: 1; } }
+
+  /* page turning controls under the book */
+  .hw-nav { display: flex; align-items: center; gap: 10px; color: #fdf3e1; font-family: var(--font-body, sans-serif); font-size: 0.9rem; }
+  .hw-turn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; background: rgba(255, 253, 246, 0.95); color: #2b2a33; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); }
+  .hw-turn:disabled { opacity: 0.35; }
+  .hw-turn-ready { animation: hw-nudge 1.4s ease-in-out infinite; }
+  @keyframes hw-nudge { 0%, 100% { transform: translateX(0); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3); } 50% { transform: translateX(4px); box-shadow: 0 0 0 6px rgba(255, 214, 102, 0.35); } }
+  .hw-close {
+    display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; border-radius: 999px; padding: 6px 16px 6px 12px;
+    background: #c0392b; color: #fff; font-weight: 600; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+  }
+  .hw-close:hover { background: #a93226; }
+  .hw-close:focus-visible, .hw-turn:focus-visible { outline: 3px solid #ffd666; outline-offset: 2px; }
+  .hw-nav-label { min-width: 8.5rem; text-align: center; }
+  .hw-nav .hw-btn-light { background: transparent; color: #fdf3e1; border-color: rgba(253, 243, 225, 0.7); }
+  .hw-marks-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: 4px; }
+  .hw-end { margin-top: 6px; }
+  .hw-sign { display: flex; align-items: center; gap: 8px; line-height: 1.3; }
+  .hw-head { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; border-bottom: 2px double rgba(43, 42, 51, 0.35); padding-bottom: 8px; margin-bottom: 6px; }
+  .hw-title { font-family: var(--font-display, serif); font-size: 1.6rem; line-height: 1.2; letter-spacing: 0.01em; }
+  .hw-meta { font-family: var(--font-body, sans-serif); font-size: 0.8rem; line-height: 1.5; color: rgba(43, 42, 51, 0.7); }
+  .hw-chip { display: inline-block; border-radius: 999px; padding: 0 10px; font-size: 0.78rem; line-height: 1.6rem; color: #fff;  font-family: var(--font-body, sans-serif); }
+  .hw-head .hw-meta { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .hw-ai-pill { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 0.68rem; line-height: 1.25rem; background: #f3e9c6; color: #6b4a10; font-family: var(--font-body, sans-serif); }
+
+  .hw-h2 { position: relative; display: inline-block; margin-top: 18px; font-family: var(--font-display, serif); font-size: 1.15rem; line-height: 32px; color: var(--hw-ink); }
+  .hw-h2::after { content: ''; position: absolute; left: 0; right: 0; bottom: 3px; height: 2px; background: currentColor; opacity: 0.5; transform-origin: left; animation: hw-underline 0.6s ease-out both; }
+  .hw-h3 { font-family: var(--font-body, sans-serif); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(43, 42, 51, 0.6); margin-top: 6px; }
+
+  .hw-good { color: var(--hw-good); }
+  .hw-bad { color: var(--hw-bad); }
+  .hw-teach { color: var(--hw-teach); }
+  .hw-struck { text-decoration: line-through; text-decoration-color: var(--hw-bad); color: rgba(43, 42, 51, 0.5); }
+  .hw-unsure { text-decoration: underline dotted rgba(91, 63, 168, 0.7); text-underline-offset: 5px; }
+  .hw-n { display: inline-block; width: 1.8em; color: rgba(43, 42, 51, 0.45); font-family: var(--font-body, sans-serif); font-size: 0.8rem; }
+  .hw-comment { display: block; padding-left: 1.8em; font-size: 0.95rem; }
+
+  .hw-point { display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; align-items: start; }
+  .hw-score { font-family: var(--font-body, sans-serif); font-size: 0.85rem; white-space: nowrap; padding-top: 2px; }
+  .hw-source { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; border-radius: 999px; padding: 0 9px; font-size: 0.72rem; line-height: 1.35rem; font-family: var(--font-body, sans-serif); vertical-align: middle; white-space: nowrap; }
+  /* textbook point: a green book badge with the chapter and page (owner 2026-12-12: 'where are the NCERT badges') */
+  .hw-source-ncert { background: #e3f3e8; color: #1d6b3f; border: 1px solid #a9d8b9; font-weight: 600; }
+  .hw-source-teacher { background: rgba(91, 63, 168, 0.1); color: var(--hw-teach); }
+
+  .hw-box { margin-top: 6px; border-radius: 6px; padding: 4px 12px; }
+  .hw-box-bad { border: 1.5px dashed rgba(192, 57, 43, 0.55); background: rgba(192, 57, 43, 0.04); }
+  .hw-box-teach { border-left: 4px solid rgba(91, 63, 168, 0.5); background: rgba(91, 63, 168, 0.04); }
+  .hw-box-good { border-left: 4px solid rgba(29, 122, 70, 0.5); background: rgba(29, 122, 70, 0.04); }
+
+  .hw-mark svg { width: 22px; height: 22px; margin-top: 4px; }
+  .hw-mark path { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: hw-draw 0.45s ease-out forwards; }
+
+  .hw-caret { display: inline-block; width: 18px; height: 18px; margin-left: 2px; vertical-align: -2px; color: #8a5a2b; transform-origin: 20% 90%; animation: hw-wiggle 0.28s ease-in-out infinite alternate; }
+
+  .hw-marks {
+    position: relative; flex: none; width: 92px; height: 92px; display: grid; place-items: center; color: var(--hw-bad);
+    font-family: var(--font-hand, 'Kalam', cursive); font-size: 1.55rem; line-height: 1; transform: rotate(-8deg);
+  }
+  .hw-marks svg { position: absolute; inset: 0; }
+  .hw-marks circle { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: hw-draw 0.9s ease-out forwards; }
+  .hw-marks span { animation: hw-stamp 0.5s 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+  .hw-marks-wait { color: rgba(43, 42, 51, 0.35); font-size: 0.8rem; text-align: center; font-family: var(--font-body, sans-serif); transform: none; }
+
+  .hw-btn { border-radius: 999px; padding: 4px 16px; font-family: var(--font-body, sans-serif); font-size: 0.9rem; border: 1.5px solid currentColor; background: #fff; }
+  .hw-btn-main { background: var(--hw-ink); color: #fff; border-color: var(--hw-ink); }
+
+  .hw-wait-pencil { animation: hw-write-move 1.6s ease-in-out infinite; }
+  .hw-preview { max-height: 280px; width: auto; max-width: 100%; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); background: #fff; }
+  /* "This question is worth [Auto | 1 | 2 | 3 | 5] marks": one connected switch on one line */
+  .hw-seg { display: inline-flex; border: 1.5px solid var(--image); border-radius: 999px; overflow: hidden; background: rgba(255, 253, 246, 0.7); }
+  .hw-seg button { padding: 0 11px; line-height: 1.7rem; font-size: 0.85rem; color: var(--image); transition: background 0.15s; }
+  .hw-seg button + button { border-left: 1px solid color-mix(in srgb, var(--image) 30%, transparent); }
+  .hw-seg button:hover:not(:disabled) { background: color-mix(in srgb, var(--image) 10%, transparent); }
+  .hw-seg button[aria-checked='true'] { background: var(--image); color: #fffdf6; font-weight: 600; }
+  .hw-seg button:disabled { opacity: 0.6; }
+  .hw-seg button:focus-visible { outline: 2px solid var(--image); outline-offset: -3px; }
+
+  /* short screens (laptops at 650 px or less): smaller ruling so a page holds more before it has to scroll */
+  @media (max-height: 700px) {
+    .hw-page { line-height: 27px; font-size: 0.93rem; padding-top: 14px; background-image: linear-gradient(90deg, transparent 46px, rgba(192, 57, 43, 0.35) 46px, rgba(192, 57, 43, 0.35) 48px, transparent 48px), repeating-linear-gradient(180deg, transparent 0 26px, rgba(80, 110, 160, 0.16) 26px 27px); }
+    .hw-h2 { line-height: 27px; margin-top: 10px; }
+    .hw-marks { width: 72px; height: 72px; font-size: 1.25rem; }
+  }
+  @keyframes hw-draw { to { stroke-dashoffset: 0; } }
+  @keyframes hw-underline { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes hw-wiggle { from { transform: rotate(-8deg) translateY(0); } to { transform: rotate(6deg) translateY(-2px); } }
+  @keyframes hw-stamp { from { transform: scale(2.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes hw-write-move { 0%, 100% { transform: translateX(-10px) rotate(-10deg); } 50% { transform: translateX(10px) rotate(8deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .hw-h2::after, .hw-mark path, .hw-marks circle, .hw-marks span, .hw-caret, .hw-wait-pencil, .hw-turn-ready { animation: none; stroke-dashoffset: 0; }
+    .hw-leaf { display: none; }
+  }
+}
+
+/* "Your page is being read" (owner 2026-12-12: the student should SEE the photo being read): a scanning band sweeps the
+   photo top to bottom with a magnifier, faint lines light up behind it, and the steps tick off one by one. */
+@media all {
+  .hw-scan { position: relative; display: inline-block; overflow: hidden; border-radius: 6px; line-height: 0; }
+  .hw-scan img { max-height: 300px; width: auto; max-width: 100%; filter: saturate(0.9); }
+  .hw-scan::before { /* a soft wash over the part already read */
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 100%; transform-origin: top;
+    background: linear-gradient(180deg, rgba(91, 63, 168, 0.10), rgba(91, 63, 168, 0.04));
+    animation: hw-read-wash 3.2s linear infinite;
+  }
+  .hw-scan-band {
+    position: absolute; left: -4%; right: -4%; height: 34px; top: -34px;
+    background: linear-gradient(180deg, transparent, rgba(255, 214, 102, 0.55) 45%, rgba(255, 214, 102, 0.75) 50%, rgba(255, 214, 102, 0.55) 55%, transparent);
+    box-shadow: 0 0 18px rgba(255, 200, 60, 0.45); mix-blend-mode: multiply; animation: hw-scan-move 3.2s linear infinite;
+  }
+  .hw-scan-lens {
+    position: absolute; width: 46px; height: 46px; border-radius: 50%; border: 3px solid #8a5a2b; background: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.7), 0 2px 6px rgba(0, 0, 0, 0.25); top: -40px; left: 10%;
+    animation: hw-scan-move 3.2s linear infinite, hw-lens-sweep 1.6s ease-in-out infinite alternate;
+  }
+  .hw-scan-lens::after { content: ''; position: absolute; width: 22px; height: 5px; border-radius: 3px; background: #8a5a2b; right: -18px; bottom: -6px; transform: rotate(45deg); }
+  .hw-steps { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.9rem; line-height: 1.9rem; }
+  .hw-steps li { display: flex; align-items: center; gap: 8px; color: rgba(43, 42, 51, 0.45); transition: color 0.3s; }
+  .hw-steps li.is-now { color: #5b3fa8; font-weight: 600; }
+  .hw-steps li.is-done { color: #1d7a46; }
+  @keyframes hw-scan-move { from { top: -40px; } to { top: 100%; } }
+  @keyframes hw-read-wash { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes hw-lens-sweep { from { left: 6%; } to { left: 78%; } }
+  @media (prefers-reduced-motion: reduce) { .hw-scan::before, .hw-scan-band, .hw-scan-lens { animation: none; display: none; } }
+}
+
+/* The AI Tutor's photo box (owner 2026-12-12): "Ask about a photo" | "Check my homework" as two separate buttons, and
+   the photo types as pills on the paper (no white browser dropdown). Unlayered like the rest of this file. */
+@media all {
+  .photo-mode {
+    display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 14px;
+    border: 1.5px dashed color-mix(in srgb, var(--image) 40%, transparent); background: rgba(255, 253, 246, 0.65);
+    color: var(--image); font-family: var(--font-display, serif); font-size: 0.98rem; transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
+  }
+  .photo-mode:hover { background: rgba(255, 253, 246, 0.95); transform: translateY(-1px); }
+  .photo-mode[aria-selected='true'] {
+    border-style: solid; border-color: var(--image); background: var(--image); color: #fffdf6;
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--image) 55%, #000 45%), 0 6px 14px rgba(0, 0, 0, 0.12);
+  }
+  .photo-kind {
+    border-radius: 999px; padding: 0 12px; line-height: 1.75rem; font-size: 0.85rem; color: var(--image);
+    border: 1.5px solid color-mix(in srgb, var(--image) 35%, transparent); background: rgba(255, 253, 246, 0.6); transition: background 0.2s;
+  }
+  .photo-kind:hover { background: rgba(255, 253, 246, 0.95); }
+  .photo-kind[aria-checked='true'] { background: var(--image); border-color: var(--image); color: #fffdf6; }
+  /* next to the photo preview: the main button raised like a book tab, the others paper pills (owner 2026-12-12) */
+  .hw-go {
+    display: inline-flex; align-items: center; gap: 10px; border-radius: 10px; padding: 9px 18px 9px 14px;
+    background: var(--image); color: #fffdf6; font-family: var(--font-display, serif); font-size: 1.05rem; text-align: left;
+    box-shadow: 0 4px 0 color-mix(in srgb, var(--image) 55%, #000 45%), 0 8px 18px rgba(0, 0, 0, 0.15); transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .hw-go:hover { transform: translateY(-1px); box-shadow: 0 5px 0 color-mix(in srgb, var(--image) 55%, #000 45%), 0 10px 22px rgba(0, 0, 0, 0.18); }
+  .hw-go:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--image) 55%, #000 45%); }
+  .hw-go-sub { font-family: var(--font-body, sans-serif); font-size: 0.72rem; opacity: 0.85; }
+  .hw-act {
+    display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 4px 14px 4px 11px; font-size: 0.88rem;
+    color: var(--image); border: 1.5px solid color-mix(in srgb, var(--image) 35%, transparent); background: rgba(255, 253, 246, 0.75);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .hw-act:hover { background: #fffdf6; border-color: var(--image); }
+  .hw-go:focus-visible, .hw-act:focus-visible { outline: 2px solid var(--image); outline-offset: 3px; }
+  .photo-mode:focus-visible, .photo-kind:focus-visible { outline: 2px solid var(--image); outline-offset: 2px; }
+}

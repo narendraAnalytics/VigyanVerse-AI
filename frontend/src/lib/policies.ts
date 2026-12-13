@@ -84,6 +84,8 @@ export const PRICE_LINES: { task: string; what: string; paise: number; after?: s
   { task: 'class_answer_voice', what: 'Online Class: answering your teacher’s question (spoken reply)', paise: 150, after: ', plus ₹0.50 if you speak it (₹2 in all)' },
   { task: 'class_exam_voice', what: 'Online Class: a 3- or 5-mark exam answer marked point by point (spoken feedback)', paise: 400, after: ' (₹3 with the teacher muted; speaking the answer ₹1 per 30 seconds)' },
   { task: 'class_answer', what: 'Online Class: answering with the teacher muted', paise: 100 },
+  // Check my homework (migration homework-price-4, owner 2026-12-13)
+  { task: 'homework_check', what: 'Check my homework: your AI teacher marks a photo of one written answer, point by point', paise: 400, after: ' (free if the photo cannot be read or is not science)' },
   ...(process.env.NEXT_PUBLIC_LIBRARY_OPEN === '1'
     ? [{ task: 'library_ask', what: 'Knowledge Library: a science question answered on two book pages', paise: 500, after: ' (questions that are not about science are free; speaking it adds ₹0.50)' }]
     : []),
@@ -155,7 +157,7 @@ const FAQ: PolicyDoc = {
         ['What are credits?',
           `Credits pay for the AI tasks. 1 credit = ₹1. You top up once and each task takes a little from your credits. Credits do not expire while your account is open.`],
         ['How much does each task cost?',
-          `A typed question to the tutor: ${cost('tutor_turn')}. A question about your photo: ${cost('photo_question')}. Reading an uploaded photo: ${cost('photo_read')}. A spoken question: ${cost('voice_input')}, plus the answer. Hearing an answer read aloud (Listen): ${cost('voice_read')}. "Bindu explains" lesson: ${cost('bindu_explain')} (replays free). A quiz: ${cost('quiz_batch')} for every 5 questions. The full list is on the Pricing page.`],
+          `A typed question to the tutor: ${cost('tutor_turn')}. A question about your photo: ${cost('photo_question')}. Reading an uploaded photo: ${cost('photo_read')}. A spoken question: ${cost('voice_input')}, plus the answer. Hearing an answer read aloud (Listen): ${cost('voice_read')}. "Bindu explains" lesson: ${cost('bindu_explain')} (replays free). A quiz: ${cost('quiz_batch')} for every 5 questions. Check my homework (a teacher marks a photo of your written answer): ${cost('homework_check')}, free if the photo cannot be read. The full list is on the Pricing page.`],
         ['Which packs can I buy?',
           `Packs start at ${inr(smallestPack.price_paise)} (about ${Math.floor(smallestPack.credit_paise / PRICE_LINES[0].paise)} tutor questions). The bigger packs give extra credits: ${bonusPacks}.`],
         ['How do I pay? Is it safe?',
@@ -457,6 +459,7 @@ export const POLICIES: PolicyDoc[] = [
             ['Resend', 'Sends the 6-digit sign-up and password reset codes to your email, and partnership form messages to our inbox'],
             ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, check your Online Class and written exam answers, and the voice features'],
             ['Anthropic and Amazon (United States)', 'Make the AI models (Claude and Amazon Nova) that write Knowledge Library answers, reached through an AI service partner in India'],
+            ['Anthropic and Meta (United States)', 'Make the AI models (Claude and Muse) that read and mark a photo of your homework in Check my homework, reached through an AI service partner in India. Only the photo goes to them, never your name, email or any id, and we do not keep the photo: only the marks and the written feedback are saved, and you can delete them'],
             ['Vercel', 'Hosts the website'],
             ['Razorpay', 'Processes payments'],
             ['Google / GitHub', 'Sign-in, only if you choose it'],

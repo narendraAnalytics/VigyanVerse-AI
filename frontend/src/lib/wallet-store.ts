@@ -59,6 +59,7 @@ export const TASK_LABEL: Record<string, string> = {
   class_exam: 'Online Class: exam answer marked', class_exam_voice: 'Online Class: exam answer marked (voice)',
   class_teach: 'Online Class: a section’s lesson',
   library_ask: 'Library question',
+  homework_check: 'Homework check',
   mock_biology: 'Mock board exam: Biology paper', mock_chemistry: 'Mock board exam: Chemistry paper',
   mock_physics: 'Mock board exam: Physics paper', mock_final: 'Mock board exam: Full paper (final)',
 };
@@ -73,6 +74,8 @@ const DEFAULT_PRICES: Record<string, number> = {
   class_teach: 200,
   // Knowledge Library: one answered question (migration library-price-5, owner 2026-12-05)
   library_ask: 500,
+  // Check my homework: Rs 4 a check (migration homework-price-4, owner 2026-12-13; free until then)
+  homework_check: 400,
   // Mock board exams (migration mock-exam-fees, owner 2026-12-09): Rs 10 a subject paper, Rs 50 the final
   mock_biology: 1000, mock_chemistry: 1000, mock_physics: 1000, mock_final: 5000,
 };

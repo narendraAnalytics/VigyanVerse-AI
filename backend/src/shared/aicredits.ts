@@ -16,9 +16,15 @@ import { readEnv, requireEnv } from './env.ts';
 export const AIC_MODELS = {
   writer: 'anthropic/claude-haiku-5.5',
   check: 'amazon/nova-micro-v1',
+  // Homework check (owner 2026-12-12, bake-off in checkhand.txt): Haiku 5.5 main, Muse Ember backup + second reader.
+  // Ember on AICredits ignores every reasoning control (3-10k hidden tokens): give it max_tokens ~14000.
+  homeworkMain: 'anthropic/claude-haiku-5.5',
+  homeworkBackup: 'meta/muse-ember',
 } as const;
 
-export interface AicMessage { role: 'system' | 'user' | 'assistant'; content: string }
+/** OpenAI-style content parts: text, or an image as a data URL (homework-check sends the photo this way). */
+export type AicPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+export interface AicMessage { role: 'system' | 'user' | 'assistant'; content: string | AicPart[] }
 
 export interface AicResult {
   content: string;
