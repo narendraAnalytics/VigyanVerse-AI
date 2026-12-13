@@ -46,7 +46,7 @@ export const STORY = {
   },
   next: {
     heading: 'What’s next',
-    intro: 'Here is what we want to build next. These are plans, so there are no dates yet.',
+    intro: 'Here is what we are building. Items marked done are live; the rest are plans, so there are no dates yet.',
     plans: [
       { title: 'Online mock exams', text: 'Board-style practice papers on the website: click the MCQs, and type your written answers or send a photo of each one. MCQs are marked by code, written answers against the marking points.' },
       { title: 'Check my handwritten answer', text: 'Take a photo of an answer you wrote on paper, diagram included, and see which points you got, which you missed and where your first wrong step is.' },
@@ -57,7 +57,7 @@ export const STORY = {
       { title: '1:1 learning', text: 'One-to-one learning shaped around one student: their weak chapters, their pace and their exam date.' },
       { title: 'More videos and diagrams', text: 'New explainer videos, and drawn diagrams for more topics such as the glass slab, the prism and electric circuits.' },
     ] as StoryItem[],
-    promise: 'Nothing on this page is on sale yet. A new feature is added to the Pricing page only when it is ready, and we never charge for a plan.',
+    promise: 'Features marked done are ready to use and are listed on the Pricing page. Everything else here is still a plan: a feature goes on the Pricing page only when it is ready, and we never charge for a plan.',
   },
   work: {
     heading: 'Work with us',
