@@ -56,11 +56,34 @@ interface HomeworkState {
   /** the report is open (portal) */
   open: boolean;
   turnedBySystem: boolean;
+  /** a SAVED report opened from the shelf (shown on top; closing it keeps the photo box as it was) */
+  viewing: HwRow | null;
+}
+
+/** One saved check on the "My checked homework" shelf (numbers only: the report is read when it is opened). */
+export interface HwShelfItem {
+  id: string; created_at: string; subject: 'physics' | 'chemistry' | 'biology' | null; question: string | null;
+  marks: number | null; total_marks: number | null;
+}
+interface ShelfState {
+  /** the account the list belongs to (a different sign-in never sees it) */
+  owner: string | null;
+  items: HwShelfItem[] | null;
+  loading: boolean;
+  error: string | null;
+  /** the item whose report is being fetched, or whose delete is being asked / done */
+  opening: string | null;
+  confirmDelete: string | null;
+  deleting: string | null;
 }
 
 export const homework = createStore<HomeworkState>({
-  phase: 'idle', image: null, marks: null, row: null, note: null, seconds: 0, open: false, turnedBySystem: false,
+  phase: 'idle', image: null, marks: null, row: null, note: null, seconds: 0, open: false, turnedBySystem: false, viewing: null,
 });
+export const homeworkShelf = createStore<ShelfState>({
+  owner: null, items: null, loading: false, error: null, opening: null, confirmDelete: null, deleting: null,
+});
+export const SHELF_SIZE = 10;
 
 const MAX_SIDE = 1600;
 const POLL_MS = 2500;
@@ -116,7 +139,7 @@ export function setHomeworkMarks(marks: number | null) {
 }
 
 export function clearHomework() {
-  homework.set({ phase: 'idle', image: null, row: null, note: null, open: false, seconds: 0, turnedBySystem: false });
+  homework.set({ viewing: null, phase: 'idle', image: null, row: null, note: null, open: false, seconds: 0, turnedBySystem: false });
 }
 
 const FREE_NOTE: Partial<Record<HwStatus, string>> = {
@@ -166,6 +189,7 @@ async function finish(row: HwRow) {
   switch (row.status) {
     case 'done':
       homework.set({ phase: 'result', row, open: true });
+      void loadHomeworkShelf();
       return;
     case 'turn': {
       // the reader saw a sideways / upside-down page (free): turn it and send once more, by ourselves
@@ -196,6 +220,55 @@ async function finish(row: HwRow) {
 
 export function openHomeworkReport(open: boolean) {
   homework.set({ open });
+}
+
+/** Close whatever report is on screen: a saved one just closes; the new one gives a fresh photo box (owner 2026-12-13). */
+export function closeHomeworkReport() {
+  if (homework.get().viewing) homework.set({ viewing: null });
+  else clearHomework();
+}
+
+// ---------------------------------------------------------------- the shelf: the last SHELF_SIZE finished checks
+// RLS: a student reads / deletes only their own homework_checks rows. The photo was never stored.
+export async function loadHomeworkShelf(): Promise<void> {
+  const { data: auth } = await supabase().auth.getSession();
+  const uid = auth.session?.user.id ?? null;
+  if (!uid) { homeworkShelf.set({ owner: null, items: null, loading: false, error: null }); return; }
+  const first = homeworkShelf.get().owner !== uid;
+  homeworkShelf.set(first ? { owner: uid, items: null, loading: true, error: null, confirmDelete: null } : { loading: true, error: null });
+  const { data, error } = await supabase().from('homework_checks')
+    .select('id, created_at, subject, question, marks, total_marks')
+    .eq('status', 'done').order('created_at', { ascending: false }).limit(SHELF_SIZE);
+  if (homeworkShelf.get().owner !== uid) return;
+  if (error) { homeworkShelf.set({ loading: false, error: 'Your shelf could not be loaded. Please try again.' }); return; }
+  homeworkShelf.set({ loading: false, items: (data as HwShelfItem[] | null) ?? [] });
+}
+
+/** Open a saved report again (free: no AI call, it is read from the student's own row). */
+export async function openSavedHomework(id: string): Promise<void> {
+  if (homeworkShelf.get().opening) return;
+  homeworkShelf.set({ opening: id, error: null, confirmDelete: null });
+  const { data, error } = await supabase().from('homework_checks')
+    .select('id, status, teacher, message, detail, report, created_at, balance_paise').eq('id', id).limit(1);
+  homeworkShelf.set({ opening: null });
+  const row = (data as HwRow[] | null)?.[0];
+  if (error || !row?.report) { homeworkShelf.set({ error: 'That report could not be opened. Please try again.' }); return; }
+  homework.set({ viewing: row });
+}
+
+export function askDeleteHomework(id: string | null) {
+  homeworkShelf.set({ confirmDelete: id });
+}
+
+export async function deleteSavedHomework(id: string): Promise<void> {
+  homeworkShelf.set({ deleting: id, error: null });
+  const { error } = await supabase().from('homework_checks').delete().eq('id', id);
+  const st = homeworkShelf.get();
+  if (error) { homeworkShelf.set({ deleting: null, error: 'It could not be deleted. Please try again.' }); return; }
+  homeworkShelf.set({ deleting: null, confirmDelete: null, items: (st.items ?? []).filter((i) => i.id !== id) });
+  if (homework.get().viewing?.id === id) homework.set({ viewing: null });
+  if (homework.get().row?.id === id) clearHomework();
+  void loadHomeworkShelf(); // an older check moves up into the 10
 }
 
 // Dev only: window.__hwLast() reopens your latest finished report (to check the report's look without a new check).

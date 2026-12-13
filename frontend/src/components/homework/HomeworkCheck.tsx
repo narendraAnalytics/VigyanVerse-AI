@@ -6,19 +6,77 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDropzone } from 'react-dropzone';
-import { BookOpen, ChevronLeft, ChevronRight, FileImage, ImagePlus, Lock, Pencil, PencilLine, RotateCw, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileImage, ImagePlus, Library, Lock, Pencil, PencilLine, RotateCw, Trash2, X } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { isLocked, priceOf, rupees, wallet, hasCredits } from '@/lib/wallet-store';
 import { teacherForSubject, teacherById } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import {
-  clearHomework, homework, openHomeworkReport, pickHomeworkPhoto, sendHomework, setHomeworkMarks, turnHomeworkPhoto, type HwReport,
+  askDeleteHomework, clearHomework, closeHomeworkReport, deleteSavedHomework, homework, homeworkShelf, loadHomeworkShelf, openHomeworkReport,
+  openSavedHomework, pickHomeworkPhoto, sendHomework, setHomeworkMarks, SHELF_SIZE, turnHomeworkPhoto, type HwReport, type HwShelfItem,
 } from '@/lib/homework-store';
 import './homework.css';
 
 const SUBJECT_COLOR: Record<string, string> = { physics: 'var(--physics)', chemistry: 'var(--chemistry)', biology: 'var(--biology)' };
 const MARK_CHOICES: (number | null)[] = [null, 1, 2, 3, 5];
 const READ_STEPS = ['Looking at your photo', 'Reading your writing, line by line', 'Finding the marking points', 'Writing your report'];
+
+// ---------------------------------------------------------------- "My checked homework" (owner 2026-12-13)
+// The last SHELF_SIZE finished checks as book spines: open one again (free, read from the student's own row) or delete it.
+const fmtMarks = (n: number | null) => (n == null ? '?' : String(Number(n)));
+const shelfDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+function HomeworkShelf() {
+  const { user } = useAuth();
+  const sh = useStore(homeworkShelf);
+  const uid = user?.id ?? null;
+  useEffect(() => { if (uid) void loadHomeworkShelf(); }, [uid]);
+  if (!uid || sh.owner !== uid) return null;
+  const items = sh.items ?? [];
+
+  return (
+    <section className="hw-shelf" aria-labelledby="hw-shelf-title">
+      <h3 id="hw-shelf-title" className="hw-shelf-title"><Library aria-hidden className="h-4 w-4" /> My checked homework</h3>
+      <p className="text-xs text-ink-faint">Your last {SHELF_SIZE} checks: the marks and the teacher’s report, never the photo. Opening one again is free.</p>
+      {sh.error && <p role="alert" className="mt-1 font-hand text-pencil">{sh.error}</p>}
+      {sh.items === null ? (
+        <p className="mt-2 text-sm text-ink-faint">{sh.loading ? 'Fetching your shelf…' : ''}</p>
+      ) : items.length === 0 ? (
+        <p className="mt-2 font-hand text-ink-soft">Nothing here yet. Your first checked answer will sit on this shelf.</p>
+      ) : (
+        <ul className="hw-shelf-list">
+          {items.map((it) => <ShelfSpine key={it.id} it={it} opening={sh.opening === it.id} asking={sh.confirmDelete === it.id} deleting={sh.deleting === it.id} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ShelfSpine({ it, opening, asking, deleting }: { it: HwShelfItem; opening: boolean; asking: boolean; deleting: boolean }) {
+  const full = it.marks != null && it.total_marks != null && Number(it.marks) >= Number(it.total_marks);
+  const q = (it.question ?? 'Homework answer').replace(/\s+/g, ' ').trim();
+  return (
+    <li className="hw-spine" style={{ ['--spine' as string]: it.subject ? SUBJECT_COLOR[it.subject] : 'var(--image)' }}>
+      {asking ? (
+        <div className="hw-spine-ask" role="group" aria-label="Delete this report?">
+          <span className="font-hand">Delete this report for good?</span>
+          <button type="button" className="hw-btn hw-btn-del" disabled={deleting} onClick={() => void deleteSavedHomework(it.id)}>{deleting ? 'Deleting…' : 'Yes, delete'}</button>
+          <button type="button" className="hw-btn" disabled={deleting} onClick={() => askDeleteHomework(null)}>Keep it</button>
+        </div>
+      ) : (
+        <>
+          <button type="button" className="hw-spine-open" onClick={() => void openSavedHomework(it.id)} disabled={opening} aria-label={`Open the report: ${q}, ${fmtMarks(it.marks)} out of ${fmtMarks(it.total_marks)}`}>
+            <span className="hw-spine-date">{shelfDate(it.created_at)}</span>
+            <span className="hw-spine-q">{opening ? 'Opening…' : q}</span>
+            <span className={`hw-spine-marks ${full ? 'is-full' : ''}`}>{fmtMarks(it.marks)}/{fmtMarks(it.total_marks)}</span>
+          </button>
+          <button type="button" className="hw-spine-bin" onClick={() => askDeleteHomework(it.id)} aria-label="Delete this report"><Trash2 aria-hidden className="h-4 w-4" /></button>
+        </>
+      )}
+    </li>
+  );
+}
 
 // ---------------------------------------------------------------- the panel (in the Tutor's photo box)
 export function HomeworkPanel() {
@@ -96,7 +154,10 @@ export function HomeworkPanel() {
         </div>
       )}
       {h.note && <p role={h.note.kind === 'error' ? 'alert' : 'status'} className={`mt-2 font-hand ${h.note.kind === 'error' ? 'text-pencil' : 'text-image'}`}>{h.note.text}</p>}
-      {h.open && h.row?.report && <HomeworkReportView report={h.row.report} teacherId={h.row.teacher} date={h.row.created_at} />}
+      {h.viewing?.report
+        ? <HomeworkReportView key={h.viewing.id} report={h.viewing.report} teacherId={h.viewing.teacher} date={h.viewing.created_at} />
+        : h.open && h.row?.report && <HomeworkReportView key={h.row.id} report={h.row.report} teacherId={h.row.teacher} date={h.row.created_at} />}
+      <HomeworkShelf />
     </div>
   );
 }
@@ -223,8 +284,8 @@ function EndResult({ r, teacher }: { r: HwReport; teacher: ReturnType<typeof tea
         {cite ? `Marking points from your textbook: ${cite}. ` : ''}Practice marks by an AI teacher; marks are counted by code from the points above. Ask your school teacher if you are unsure.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="hw-btn" onClick={() => clearHomework()}>Check another answer</button>
-        <button type="button" className="hw-btn hw-btn-main" onClick={() => clearHomework()}>Close the book</button>
+        <button type="button" className="hw-btn" onClick={() => closeHomeworkReport()}>Check another answer</button>
+        <button type="button" className="hw-btn hw-btn-main" onClick={() => closeHomeworkReport()}>Close the book</button>
       </div>
     </section>
   );
@@ -440,7 +501,7 @@ function HomeworkReportView({ report: r, teacherId, date }: { report: HwReport; 
   goRef.current = go;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') clearHomework();
+      if (e.key === 'Escape') closeHomeworkReport();
       else if (e.key === 'ArrowRight') goRef.current('fwd');
       else if (e.key === 'ArrowLeft') goRef.current('back');
     };
@@ -458,7 +519,7 @@ function HomeworkReportView({ report: r, teacherId, date }: { report: HwReport; 
     : `Page ${view + 1} of ${pages.length}`;
 
   return createPortal(
-    <div className="hw-overlay" role="dialog" aria-modal="true" aria-label="Your homework report" onClick={(e) => { if (e.target === e.currentTarget) clearHomework(); }}>
+    <div className="hw-overlay" role="dialog" aria-modal="true" aria-label="Your homework report" onClick={(e) => { if (e.target === e.currentTarget) closeHomeworkReport(); }}>
       <WriteCtx.Provider value={{ script, t }}>
         <div className={`hw-book ${wide ? 'hw-book-wide' : 'hw-book-narrow'}`}>
           <div ref={spreadRef} className="hw-spread">
@@ -495,7 +556,7 @@ function HomeworkReportView({ report: r, teacherId, date }: { report: HwReport; 
           <span className="hw-nav-label">{label}</span>
           <button type="button" className={`hw-turn ${viewWritten && view < views.length - 1 && !turn ? 'hw-turn-ready' : ''}`} onClick={() => go('fwd')} disabled={view >= views.length - 1 || !!turn} aria-label="Next page"><ChevronRight className="h-5 w-5" /></button>
           {!allWritten && <button type="button" className="hw-btn hw-btn-light" onClick={() => setClock(script.total)}>Show all at once</button>}
-          <button type="button" className="hw-close" onClick={() => clearHomework()}><X aria-hidden className="h-4 w-4" /> Close</button>
+          <button type="button" className="hw-close" onClick={() => closeHomeworkReport()}><X aria-hidden className="h-4 w-4" /> Close</button>
         </nav>
       </WriteCtx.Provider>
     </div>,

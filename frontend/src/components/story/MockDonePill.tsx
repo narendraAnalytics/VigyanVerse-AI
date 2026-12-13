@@ -2,6 +2,8 @@
 // "Online mock exams" on Our Story: when the row scrolls into view a pencil strikes out "planned" and writes
 // "done" next to it. Plays once per visit to the page. Previews (page-turn leaves) get no moving parts and show
 // "planned" as before; reduced motion shows the finished state at once.
+// Also "Check my handwritten answer" (owner 2026-12-13): ink 'violet' = a violet pencil (the homework report's teacher
+// colour), and a delay so the two pencils do not write at the same time.
 import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { usePreview } from '@/components/book/page-context';
@@ -9,7 +11,7 @@ import './mock-done.css';
 
 type Phase = 'idle' | 'go' | 'final';
 
-export function MockDonePill({ color }: { color: string }) {
+export function MockDonePill({ color, ink = 'green', delayMs = 0 }: { color: string; ink?: 'green' | 'violet'; delayMs?: number }) {
   const preview = usePreview();
   const box = useRef<HTMLSpanElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
@@ -40,8 +42,10 @@ export function MockDonePill({ color }: { color: string }) {
           el.style.setProperty('--x5', `${k.getBoundingClientRect().left - el.getBoundingClientRect().left}px`);
           el.style.setProperty('--x3', `${k.getBoundingClientRect().right - el.getBoundingClientRect().left}px`);
         }
-        setPhase('go');
-        timer = window.setTimeout(() => setPhase('final'), 4700);
+        timer = window.setTimeout(() => {
+          setPhase('go');
+          timer = window.setTimeout(() => setPhase('final'), 4700);
+        }, delayMs);
       },
       { threshold: 0.9 },
     );
@@ -50,10 +54,10 @@ export function MockDonePill({ color }: { color: string }) {
       io.disconnect();
       window.clearTimeout(timer);
     };
-  }, [preview]);
+  }, [preview, delayMs]);
 
   return (
-    <span ref={box} className={`mock-done is-${phase}`}>
+    <span ref={box} className={`mock-done is-${phase} ink-${ink}`}>
       <span
         ref={pill}
         className="mock-done-pill font-hand text-[0.85rem] leading-tight"

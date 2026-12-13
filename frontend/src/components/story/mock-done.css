@@ -69,6 +69,12 @@
     filter: drop-shadow(0 1px 0 rgb(255 244 199 / 0.9));
   }
 
+  /* violet pencil (Check my handwritten answer, owner 2026-12-13) */
+  .mock-done.ink-violet .mock-done-strike { background: #4a2f8f; }
+  .mock-done.ink-violet .mock-done-word { color: #5b3fa8; }
+  .mock-done.ink-violet .mock-done-tick path { stroke: #5b3fa8; }
+  .mock-done.ink-violet .mock-done-pencil { color: #5b3fa8; filter: drop-shadow(0 1px 0 rgb(237 230 255 / 0.95)); }
+
   .mock-done.is-final .mock-done-strike { transform: scaleX(1); }
   .mock-done.is-final .mock-done-pill { opacity: 0.55; }
   .mock-done.is-final .mock-done-word { clip-path: inset(-6px 0 -6px 0); }

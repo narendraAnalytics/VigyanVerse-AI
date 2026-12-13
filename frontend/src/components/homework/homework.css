@@ -214,3 +214,29 @@
   .hw-go:focus-visible, .hw-act:focus-visible { outline: 2px solid var(--image); outline-offset: 3px; }
   .photo-mode:focus-visible, .photo-kind:focus-visible { outline: 2px solid var(--image); outline-offset: 2px; }
 }
+
+/* "My checked homework" shelf (owner 2026-12-13): the last 10 checks as book spines under the photo box. */
+@media all {
+  .hw-shelf { margin-top: 18px; padding-top: 12px; border-top: 1.5px dashed color-mix(in srgb, var(--image) 30%, transparent); }
+  .hw-shelf-title { display: flex; align-items: center; gap: 6px; font-family: var(--font-display, serif); font-size: 1.05rem; color: var(--image); }
+  .hw-shelf-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .hw-spine {
+    display: flex; align-items: stretch; border-radius: 6px; overflow: hidden; background: rgba(255, 253, 246, 0.85);
+    border: 1px solid rgba(43, 42, 51, 0.12); border-left: 6px solid var(--spine); box-shadow: 0 1px 0 rgba(43, 42, 51, 0.08);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .hw-spine:hover { transform: translateX(3px); box-shadow: 0 3px 10px rgba(43, 42, 51, 0.12); }
+  .hw-spine-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 10px; text-align: left; }
+  .hw-spine-open:focus-visible, .hw-spine-bin:focus-visible { outline: 2px solid var(--image); outline-offset: -2px; }
+  .hw-spine-date { flex: none; font-size: 0.75rem; color: rgba(43, 42, 51, 0.55); width: 3.6em; }
+  .hw-spine-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-hand, 'Kalam', cursive); }
+  .hw-spine-marks {
+    flex: none; font-family: var(--font-hand, 'Kalam', cursive); font-weight: 700; color: #c0392b; border: 2px solid #c0392b;
+    border-radius: 999px; padding: 0 8px; line-height: 1.5; font-size: 0.9rem; transform: rotate(-4deg);
+  }
+  .hw-spine-marks.is-full { color: #1d7a46; border-color: #1d7a46; }
+  .hw-spine-bin { flex: none; padding: 0 12px; color: rgba(43, 42, 51, 0.45); border-left: 1px solid rgba(43, 42, 51, 0.1); }
+  .hw-spine-bin:hover { color: #c0392b; background: rgba(192, 57, 43, 0.06); }
+  .hw-spine-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; color: #5a3412; background: #fff4c7; }
+  .hw-btn-del { color: #fff; background: #c0392b; border-color: #c0392b; }
+}
