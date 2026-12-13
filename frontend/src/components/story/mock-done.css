@@ -1,4 +1,7 @@
-@layer components {
+/* NOT in a Tailwind layer (like homework.css / library.css): this file loads BEFORE globals.css, so "@layer components"
+   here declared that layer before Tailwind did, Tailwind's base reset then beat every component class on the site (the
+   Google / GitHub buttons lost their outline, 2026-12-13). "@media all" only groups the rules. */
+@media all {
   .mock-done {
     position: relative;
     display: inline-flex;
