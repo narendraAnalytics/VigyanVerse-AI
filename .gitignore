@@ -55,3 +55,6 @@ supabase-backend/supabase/functions/*/index.ts
 
 # --- Videos (owner 2026-12-04: remotionvideos is kept on the dev machine only, not committed) ---
 remotionvideos/
+
+# Local helper scripts (test data, paper checks): never committed
+backend/scripts/_*.ts
