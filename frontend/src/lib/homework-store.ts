@@ -5,6 +5,7 @@
 // own homework_checks row. A sideways / upside-down photo comes back as 'turn': we turn it and send it again by
 // ourselves (that first read was free). Marks come from the server (code), never from here.
 import { createStore } from './store';
+import { onStudentChange, studentGen } from './student-switch';
 import { api, ApiError } from './api';
 import { supabase } from './supabase';
 import { askTopUp, hasCredits, noteBalance, priceOf, refreshBalance } from './wallet-store';
@@ -84,6 +85,9 @@ export const homeworkShelf = createStore<ShelfState>({
   owner: null, items: null, loading: false, error: null, opening: null, confirmDelete: null, deleting: null,
 });
 export const SHELF_SIZE = 10;
+// Sign-out / another student (student-switch.ts): the open photo / report and the shelf go; a check still being
+// marked stops polling (studentGen) and is never shown to the next student (it stays on the first one's shelf).
+onStudentChange(() => { homework.reset(); homeworkShelf.reset(); });
 
 const MAX_SIDE = 1600;
 const POLL_MS = 2500;
@@ -153,10 +157,13 @@ export async function sendHomework(): Promise<void> {
   if (!s.image || s.phase === 'sending' || s.phase === 'working') return;
   if (!hasCredits('homework_check', 'check your homework')) return;
   homework.set({ phase: 'sending', note: null, seconds: 0 });
+  const g = studentGen();
   let id: string;
   try {
     id = (await api.homeworkCheck({ image: s.image, marks: s.marks })).id;
+    if (g !== studentGen()) return;
   } catch (e) {
+    if (g !== studentGen()) return;
     const err = e instanceof ApiError ? e : null;
     if (err?.code === 'no_credits') askTopUp('check your homework', priceOf('homework_check'));
     homework.set({ phase: 'preview', note: { kind: 'error', text: err?.message ?? 'The check could not start. Please try again.' } });
@@ -170,6 +177,7 @@ export async function sendHomework(): Promise<void> {
       await new Promise((r) => setTimeout(r, POLL_MS));
       const res = await supabase().from('homework_checks')
         .select('id, status, teacher, message, detail, report, created_at, balance_paise').eq('id', id).limit(1);
+      if (g !== studentGen()) return; // another student signed in: stop here
       const row = (res.data as HwRow[] | null)?.[0];
       if (row && row.status !== 'working') { await finish(row); return; }
       if (Date.now() - started > GIVE_UP_MS) {
@@ -248,8 +256,10 @@ export async function loadHomeworkShelf(): Promise<void> {
 export async function openSavedHomework(id: string): Promise<void> {
   if (homeworkShelf.get().opening) return;
   homeworkShelf.set({ opening: id, error: null, confirmDelete: null });
+  const g = studentGen();
   const { data, error } = await supabase().from('homework_checks')
     .select('id, status, teacher, message, detail, report, created_at, balance_paise').eq('id', id).limit(1);
+  if (g !== studentGen()) return;
   homeworkShelf.set({ opening: null });
   const row = (data as HwRow[] | null)?.[0];
   if (error || !row?.report) { homeworkShelf.set({ error: 'That report could not be opened. Please try again.' }); return; }

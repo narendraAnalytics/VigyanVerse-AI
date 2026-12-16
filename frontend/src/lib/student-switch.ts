@@ -8,7 +8,7 @@
 // Use in a store:
 //   onStudentChange(() => { myStore.reset(); });
 //   const g = studentGen(); const r = await ...; if (g !== studentGen()) return;
-// The wallet (syncWallet), the homework shelf and the Library (owner-keyed) already handle a switch on their own.
+// The wallet's balance is cleared by syncWallet; everything else registers here (homework + Library since 2026-12-16).
 
 const resets = new Set<() => void>();
 let gen = 0;

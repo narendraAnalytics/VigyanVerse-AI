@@ -7,6 +7,7 @@
 // (sessionStorage), so a reload does not replay the walk; "Walk in again" replays it.
 // Asking: function library-ask (Rs 5 per answered question, declined questions free); typed or spoken (voice-transcribe).
 import { createStore } from './store';
+import { onStudentChange, studentGen } from './student-switch';
 import { explainerUrl } from './explainers';
 import { api, ApiError } from './api';
 import { supabase } from './supabase';
@@ -98,14 +99,17 @@ export async function askLibrary(question: string, spoken = false) {
   const q = question.trim();
   if (q.length < 3 || libraryAsk.get().sending) return;
   libraryAsk.set({ asked: q, spoken, sending: true, error: null, reply: null, picked: null, draft: '' });
+  const g = studentGen();
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const reply = await api.libraryAsk({ question: q, spoken });
+      if (g !== studentGen()) return; // another student signed in: this answer is not theirs
       const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const pages = [...libraryAsk.get().pages, { asked: q, reply, picked: null, when: new Date().toISOString() }].slice(-MAX_PAGES);
       libraryAsk.set({ reply, sending: false, typedFrom: Date.now(), typedAll: reduced, pages, at: pages.length - 1 });
       return;
     } catch (e) {
+      if (g !== studentGen()) return;
       const retry = e instanceof ApiError && e.code === 'try_again' && attempt === 0;
       if (retry) { await new Promise((r) => setTimeout(r, 800)); continue; }
       const message = e instanceof ApiError ? (e.code === 'try_again' ? RETRY_MESSAGE : e.message) : 'Something went wrong. Try again.';
@@ -126,6 +130,7 @@ export async function loadSavedPages(userId: string) {
   savedFor = userId;
   const { data, error } = await supabase().from('library_questions')
     .select('id, question, in_book, answer, created_at').order('created_at', { ascending: false }).limit(SAVED_PAGES);
+  if (savedFor !== userId) return; // another student signed in while this loaded
   if (error || !data) { savedFor = null; return; }
   const loaded: LibraryPage[] = (data as { id: string; question: string; in_book: 'grounded' | 'weak' | 'none'; answer: LibraryAnswer; created_at: string }[])
     .filter((r) => r.answer && typeof r.answer.knowMore === 'string' && r.answer.check)
@@ -140,6 +145,9 @@ export async function loadSavedPages(userId: string) {
   libraryAsk.set({ pages, at: s.at + (pages.length - s.pages.length) });
 }
 /** Signed out / another account: forget this book's pages. */
+// Sign-out / another student (student-switch.ts): even when the Library page is not open.
+onStudentChange(() => { savedFor = null; libraryAsk.reset(); });
+
 export function forgetPages() {
   savedFor = null;
   libraryAsk.set({ pages: [], at: 0, asked: '', reply: null, picked: null, error: null, draft: '' });
