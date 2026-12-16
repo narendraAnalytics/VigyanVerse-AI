@@ -16,7 +16,7 @@ import {
 } from '@/lib/class-store';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
-import { ChapterChecks, PreTestOffer, useTestOffer } from './ClassTest';
+import { ChapterChecks, PreTestOffer, useBoardStep, useTestOffer } from './ClassTest';
 
 export const SUBJECTS: { id: Subject; label: string }[] = [
   { id: 'physics', label: 'Physics' }, { id: 'chemistry', label: 'Chemistry' }, { id: 'biology', label: 'Biology' },
@@ -248,6 +248,7 @@ export function MapBoard() {
   const prog = s.chapterId ? chapterProgress(s.chapterId, s) : { done: 0, total: 0 };
   // Measured learning (featur1.txt): the before-class check before the first section, the after-class check at the end.
   const offer = useTestOffer(s.chapterId, prog.done, prog.total);
+  const boardStep = useBoardStep(s.chapterId); // step 3 box shown -> no plain Exam corner button
   const c = s.chapters.find((x) => x.id === s.chapterId);
   if (!c) return null;
   if (s.door) return <PauseBoard />;
@@ -278,7 +279,7 @@ export function MapBoard() {
       <ChapterChecks chapterId={c.id} done={done} total={total} />
       <div className="flex flex-wrap gap-2 pt-1">
         <ClassButton topic={done === total ? chapterParts(c.id, s)[0] : part} onClick={() => void startChapter(c.id, done === total ? chapterParts(c.id, s)[0]?.id : undefined)}>{label}</ClassButton>
-        <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>
+        {!boardStep && <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>}
         <button type="button" className={BOARD_GHOST} onClick={() => openChapters()}>Choose another chapter</button>
       </div>
       </>)}
@@ -382,6 +383,7 @@ export function NextPartButton({ board = false, className }: { board?: boolean; 
 export function ChapterEndBoard({ firstName }: { firstName: string }) {
   const s = useStore(classroom);
   const prog = s.chapterId ? chapterProgress(s.chapterId, s) : { done: 0, total: 0 };
+  const boardStep = useBoardStep(s.chapterId);
   const c = s.chapters.find((x) => x.id === s.chapterId);
   if (!c) return null;
   const { done, total } = prog;
@@ -402,7 +404,7 @@ export function ChapterEndBoard({ firstName }: { firstName: string }) {
       <ChapterChecks chapterId={c.id} done={done} total={total} />
       <div className="flex flex-wrap gap-2 pt-1">
         {nextC && <ClassButton topic={resumePart(nextC.id, s)} onClick={() => void goNextChapter()}>Next chapter, please ({nextC.title_en})</ClassButton>}
-        <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>
+        {!boardStep && <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>}
         <button type="button" className={BOARD_GHOST} onClick={() => openChapterMap(c.id)}>See all sections</button>
         <button type="button" className={BOARD_GHOST} onClick={finishClass}>I’m done for today</button>
       </div>

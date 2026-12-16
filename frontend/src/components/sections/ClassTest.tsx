@@ -14,7 +14,7 @@ import Link from 'next/link';
 import { ClipboardCheck, Eye, Lock, PenLine, Play, RotateCcw, Trophy } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useStore } from '@/lib/store';
-import { classroom, startChapter } from '@/lib/class-store';
+import { classroom, examStore, openExams, peekExams, startChapter } from '@/lib/class-store';
 import { teacherForSubject } from '@/lib/class-teachers';
 import {
   answerQuestion, chapterTests, closeTestScreen, goToQuestion, openReview, startTest, submitTest, testOffer,
@@ -124,8 +124,52 @@ export function ChapterChecks({ chapterId, done, total }: { chapterId: string; d
           {locked && <span className="check-note" aria-hidden>{lockNote}</span>}
         </div>
       </div>
+      {g?.post_score != null && <BoardStep chapterId={chapterId} />}
       {g?.post_score != null && <WrittenTestOffer chapterId={chapterId} />}
       {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
+    </div>
+  );
+}
+
+/** True when the chapter board shows the "Board questions" step box (then the plain Exam corner button is hidden). */
+export function useBoardStep(chapterId: string | null) {
+  const t = useStore(chapterTests);
+  return !!chapterId && t.ready.includes(chapterId) && t.gains[chapterId]?.post_score != null;
+}
+
+/**
+ * Step ③ of a chapter (owner 2026-12-16): after the after-class check, practise WRITING board answers in the Exam corner
+ * (one 3-mark + one 5-mark question, marked point by point), then the written test on paper. Shows the best scores.
+ */
+function BoardStep({ chapterId }: { chapterId: string }) {
+  const e = useStore(examStore);
+  const c = useChapter(chapterId);
+  useEffect(() => { void peekExams(chapterId); }, [chapterId]);
+  const rows = e.summary[chapterId];
+  if (rows && rows.length === 0) return null; // no exam questions for this chapter
+  const teacher = c ? teacherForSubject(c.subject_code).title : 'Your teacher';
+  const allFull = !!rows?.length && rows.every((r) => r.best !== null && r.best >= r.marks);
+  return (
+    <div className="check-box check-board">
+      <div className="check-head">
+        <span className="check-icon"><PenLine className="h-5 w-5" aria-hidden /></span>
+        <p className="check-title">Next: board questions</p>
+      </div>
+      <p className="check-sub">Write a 3-mark and a 5-mark answer, like in the board exam. {teacher} marks each point and shows its NCERT page.</p>
+      {rows && (
+        <p className="flex flex-wrap gap-1.5">
+          {rows.map((r) => (
+            <span key={r.id} className={clsx('check-pill', r.best !== null && r.best >= r.marks && 'is-full')}>
+              {r.marks}-mark: {r.best === null ? 'not tried' : r.best >= r.marks ? `★ ${r.best} of ${r.marks}` : `${r.best} of ${r.marks}`}
+            </span>
+          ))}
+        </p>
+      )}
+      <div>
+        <button type="button" className={clsx('check-btn', allFull && 'is-soft')} onClick={() => void openExams(chapterId)}>
+          <PenLine className="h-4 w-4" aria-hidden /> {allFull ? 'Practise again' : 'Try a board question'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -435,6 +479,7 @@ function ResultCard({ r }: { r: TestResult }) {
       {t.note && <p className="text-sm text-[#b8471f]">{t.note}</p>}
       <div className="flex flex-wrap justify-center gap-2">
         <button type="button" className="ink-button" onClick={() => void openReview(r.chapterId)}>See the answers</button>
+        <button type="button" className="ghost-button" onClick={() => { closeTestScreen(); void openExams(r.chapterId); }}>Try a board question</button>
         <button type="button" className="ghost-button" onClick={closeTestScreen}>Back to class</button>
       </div>
     </div>

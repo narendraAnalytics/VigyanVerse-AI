@@ -19,6 +19,14 @@
 .check-box:hover { transform: translateY(-2px) rotate(-0.4deg); }
 .check-before { --box-ink: #2f6b3a; --box-paper: #e6f2df; --box-edge: #7fb08a; --box-btn: #2f6b3a; --box-btn-ink: #f3f8ee; }
 .check-after  { --box-ink: #7a4a12; --box-paper: #fff1c4; --box-edge: #d9a441; --box-btn: #9a5a12; --box-btn-ink: #fff8e6; }
+/* step ③ (2026-12-16): board questions in the Exam corner, clay ink */
+.check-board  { --box-ink: #8a2c1e; --box-paper: #fbe3d8; --box-edge: #d9786a; --box-btn: #a8402e; --box-btn-ink: #fff3ea; }
+.check-pill {
+  display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 600;
+  color: var(--box-ink); background: color-mix(in srgb, var(--box-edge) 22%, transparent);
+}
+.check-pill.is-full { color: #7a4a12; background: #fff1c4; box-shadow: inset 0 0 0 1px #d9a441; }
 .check-box.is-locked { border-style: dashed; background: color-mix(in srgb, var(--box-paper) 78%, #d9cfb4); }
 
 .check-head { display: flex; align-items: center; gap: 0.55rem; }

@@ -1659,20 +1659,47 @@ export const examStore = createStore({
   result: null as ExamResult | null,
   /** Best score per exam id (this student's attempts). */
   best: {} as Record<string, number>,
+  /** The score before "Improve my answer" (2026-12-16: the result says "Up from 1 to 3!"); null on a first try. */
+  prev: null as number | null,
+  /** Per chapter: its questions' marks + best score (null = not tried), for the "Board questions" step box. */
+  summary: {} as Record<string, { id: string; marks: 3 | 5; best: number | null }[]>,
 });
+
+function examSummary(exams: ExamQuestion[], best: Record<string, number>) {
+  return exams.map((q) => ({ id: q.id, marks: q.marks, best: best[q.id] ?? null }));
+}
+
+/** A chapter's exam questions + this student's best scores (two small reads, no AI). */
+async function loadExamRows(chapterId: string) {
+  const db = supabase();
+  const q = await db.from('class_exams').select('id, chapter_id, marks, question').eq('chapter_id', chapterId).order('marks');
+  const exams = (q.data as ExamQuestion[] | null) ?? [];
+  const best: Record<string, number> = { ...examStore.get().best };
+  if (exams.length) {
+    const a = await db.from('class_exam_attempts').select('exam_id, score').in('exam_id', exams.map((x) => x.id)).limit(200);
+    for (const r of (a.data as { exam_id: string; score: number }[] | null) ?? []) best[r.exam_id] = Math.max(best[r.exam_id] ?? 0, r.score);
+  }
+  return { exams, best, failed: !!q.error };
+}
+
+/** The step box on the chapter board reads the chapter's best scores once (no stage change). */
+export async function peekExams(chapterId: string) {
+  if (examStore.get().summary[chapterId]) return;
+  const r = await loadExamRows(chapterId);
+  if (r.failed) return;
+  examStore.set({ best: r.best, summary: { ...examStore.get().summary, [chapterId]: examSummary(r.exams, r.best) } });
+}
 
 /** Exam corner for a chapter: its questions + this student's best scores. */
 export async function openExams(chapterId: string) {
   stopVoice();
   clearIdle();
-  const db = supabase();
-  const [q, a] = await Promise.all([
-    db.from('class_exams').select('id, chapter_id, marks, question').eq('chapter_id', chapterId).order('marks'),
-    db.from('class_exam_attempts').select('exam_id, score').limit(500),
-  ]);
-  const best: Record<string, number> = {};
-  for (const r of (a.data as { exam_id: string; score: number }[] | null) ?? []) best[r.exam_id] = Math.max(best[r.exam_id] ?? 0, r.score);
-  examStore.set({ exams: (q.data as ExamQuestion[] | null) ?? [], current: null, draft: '', result: null, error: q.error ? 'Could not open the exam corner. Try again.' : null, best });
+  const { exams, best, failed } = await loadExamRows(chapterId);
+  examStore.set({
+    exams, current: null, draft: '', result: null, prev: null, best,
+    error: failed ? 'Could not open the exam corner. Try again.' : null,
+    summary: failed ? examStore.get().summary : { ...examStore.get().summary, [chapterId]: examSummary(exams, best) },
+  });
   classroom.set({ stage: 'exam', chapterId, door: null, already: false, lessonStep: null, viva: 'off' });
   say('student', 'Let us practise exam questions.');
   say('bindu', 'Here are two board-exam questions from this chapter: one for 3 marks and one for 5 marks. Pick one, answer it like in the exam, and I will mark it point by point.');
@@ -1682,7 +1709,7 @@ export async function openExams(chapterId: string) {
 export function pickExam(id: string) {
   const q = examStore.get().exams.find((e) => e.id === id);
   if (!q) return;
-  examStore.set({ current: q, draft: readLocal(`exam:${id}`) ?? '', result: null, error: null });
+  examStore.set({ current: q, draft: readLocal(`exam:${id}`) ?? '', result: null, error: null, prev: null });
   say('student', `I will try the ${q.marks}-mark question.`);
   say('bindu', `${q.question} Take your time. Write or speak your answer in your notebook, then tap Mark my answer.`);
   armIdle();
@@ -1715,7 +1742,9 @@ export async function submitExam(): Promise<void> {
   examStore.set({ busy: true, error: null });
   try {
     const r = await api.classExam({ examId: q.id, answer, voice: voiceOn });
-    examStore.set({ busy: false, result: r, best: { ...examStore.get().best, [q.id]: Math.max(examStore.get().best[q.id] ?? 0, r.score) } });
+    const best = { ...examStore.get().best, [q.id]: Math.max(examStore.get().best[q.id] ?? 0, r.score) };
+    const summary = { ...examStore.get().summary, [q.chapter_id]: examSummary(examStore.get().exams, best) };
+    examStore.set({ busy: false, result: r, best, summary });
     writeLocal(`exam:${q.id}`, null);
     say('bindu', r.spoken);
     const src = audioSrc(r.audio);
@@ -1729,7 +1758,7 @@ export async function submitExam(): Promise<void> {
 
 /** Try the same question again (the answer stays to improve) or go back to the chapter. */
 export function examAgain() {
-  examStore.set({ result: null });
+  examStore.set({ prev: examStore.get().result?.score ?? null, result: null });
   say('student', 'Let me improve my answer.');
   say('bindu', 'Good! Add the missing points, then tap Mark my answer again.');
   armIdle();

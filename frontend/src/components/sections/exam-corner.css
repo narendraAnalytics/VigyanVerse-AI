@@ -1,0 +1,96 @@
+/* Exam corner (2026-12-16, owner: "nice view, useful"). Imported by ClassExam.tsx. A component's OWN css file: never
+   @layer (it loads before globals.css; see frontend/CLAUDE.md Rules), so the rules sit in @media all, scoped to .xc-*.
+   Board side = chalk on the dark green board; notebook side = red / green pen ink on paper. No blue, black or white text. */
+@media all {
+  /* question cards on the chalkboard */
+  .xc-card {
+    display: flex; align-items: flex-start; gap: 0.85rem;
+    width: 100%; text-align: left;
+    padding: 0.7rem 0.85rem;
+    border-radius: 12px 12px 12px 4px;
+    border: 1.5px solid rgba(243, 234, 208, 0.35);
+    background: rgba(243, 234, 208, 0.04);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, border-color 0.2s ease;
+  }
+  .xc-card:hover, .xc-card:focus-visible { background: rgba(243, 234, 208, 0.1); border-color: rgba(243, 234, 208, 0.7); transform: translateY(-2px); }
+  .xc-card.is-full { border-color: rgba(246, 193, 120, 0.7); }
+
+  /* the marks seal: a chalk circle with the number */
+  .xc-seal {
+    display: grid; place-items: center; align-content: center; flex-shrink: 0;
+    width: 3.4rem; height: 3.4rem; border-radius: 999px;
+    border: 2.5px dashed #f6d77a; color: #f6d77a;
+    font-family: var(--font-hand); line-height: 1;
+    transform: rotate(-6deg);
+  }
+  .xc-seal b { font-size: 1.6rem; }
+  .xc-seal small { font-size: 0.65rem; letter-spacing: 0.04em; }
+  .xc-seal.is-small { width: 2.8rem; height: 2.8rem; }
+  .xc-seal.is-small b { font-size: 1.3rem; }
+
+  .xc-status {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    padding: 0.05rem 0.55rem; border-radius: 999px;
+    font-size: 0.75rem; font-weight: 600;
+    color: #f3ead0; background: rgba(243, 234, 208, 0.12);
+  }
+  .xc-status.is-part { color: #3d2a0a; background: #f6d77a; }
+  .xc-status.is-full { color: #3d2a0a; background: #f6c178; }
+
+  /* notebook: numbered steps */
+  .xc-steps { list-style: none; margin: 0; padding: 0; }
+  .xc-steps li { display: flex; align-items: flex-start; gap: 0.55rem; }
+  .xc-step-no {
+    display: inline-grid; place-items: center; flex-shrink: 0;
+    width: 1.45rem; height: 1.45rem; margin-top: 0.3rem; border-radius: 999px;
+    font-size: 0.8rem; font-weight: 700; color: #fdf8ea; background: #b8322a;
+  }
+
+  /* the score stamp: red ink, slightly turned, gold when full marks */
+  .xc-stamp {
+    position: absolute; top: 0.6rem; right: 0.9rem; z-index: 2;
+    display: flex; align-items: baseline; gap: 0.1rem;
+    padding: 0.35rem 0.75rem;
+    border: 3px double #b8322a; border-radius: 10px;
+    color: #b8322a; font-family: var(--font-hand); line-height: 1;
+    transform: rotate(-8deg);
+    animation: xc-stamp-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .xc-stamp b { font-size: 2.1rem; }
+  .xc-stamp i { font-style: normal; font-size: 1.4rem; opacity: 0.7; }
+  .xc-stamp small { font-size: 1.3rem; }
+  .xc-stamp.is-full { color: #9c7a2c; border-color: #9c7a2c; }
+  @keyframes xc-stamp-in { from { opacity: 0; transform: rotate(-8deg) scale(1.8); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+
+  .xc-change {
+    display: inline-block; padding: 0.1rem 0.6rem; border-radius: 6px;
+    font-family: var(--font-hand); font-size: 1rem; color: #2f6b3a; background: #e6f2df;
+  }
+
+  /* one row per marking point */
+  .xc-point {
+    display: flex; align-items: flex-start; gap: 0.55rem;
+    padding: 0.4rem 0.6rem; border-radius: 8px;
+    font-size: 0.95rem; line-height: 1.4;
+    border-left: 3px solid var(--xc-ink); color: #4a3524;
+    background: color-mix(in srgb, var(--xc-ink) 8%, transparent);
+  }
+  .xc-point.is-explained { --xc-ink: #2f6b3a; }
+  .xc-point.is-missing { --xc-ink: #b8322a; }
+  .xc-point.is-wrong { --xc-ink: #9a5a12; }
+  .xc-point-icon {
+    display: grid; place-items: center; flex-shrink: 0;
+    width: 1.4rem; height: 1.4rem; margin-top: 0.05rem; border-radius: 999px;
+    color: #fdf8ea; background: var(--xc-ink);
+  }
+  .xc-point-tag { display: block; font-weight: 700; color: var(--xc-ink); }
+  .xc-cite {
+    display: inline-block; margin-left: 0.25rem; padding: 0 0.4rem; border-radius: 999px;
+    font-size: 0.72rem; font-weight: 600; white-space: nowrap; color: #2f6b3a; background: #e6f2df;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xc-stamp { animation: none; }
+  .xc-card, .xc-card:hover { transition: none; transform: none; }
+}
