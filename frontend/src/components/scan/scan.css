@@ -1,0 +1,334 @@
+/* Scan Exam Paper (phase 1, "Write on paper"): the mode choice, the paper-mode question paper and the upload screen.
+   Same exam-paper look as mock-exam.css (cream paper, brown ink, examiner red). NEVER @layer in a component .css file
+   (it loads before globals.css and would put Tailwind's reset above every class; 2c1e301): rules sit in @media all. */
+@media all {
+  /* ---------- mode choice (Exam Hall paper box) ---------- */
+  .scan-mode { display: grid; gap: 0.5rem; }
+  .scan-mode-q { font-family: var(--font-hand); font-size: 1.1rem; font-weight: 700; }
+  /* The choice is a small OPEN BOOK (owner 2026-12-15): leather boards, two ruled pages, a spine; pages stack on phones. */
+  .scan-book {
+    container-type: inline-size; padding: 7px; border-radius: 10px;
+    background: linear-gradient(135deg, #7a4f2e, #5a3820 60%, #4a2e1a);
+    box-shadow: 0 6px 16px rgba(60, 35, 15, 0.28), inset 0 0 0 1.5px rgba(255, 220, 170, 0.14);
+  }
+  .scan-mode-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .scan-mode-btn {
+    position: relative; display: grid; align-content: start; gap: 0.15rem; text-align: left; min-height: 9.5rem;
+    padding: 0.7rem 0.9rem 1.9rem 2.1rem; color: #3a2a1c; background-color: #fffdf6;
+    /* red margin line + faint blue rules, like the homework report book */
+    background-image:
+      linear-gradient(90deg, transparent 1.45rem, rgba(192, 57, 43, 0.35) 1.45rem, rgba(192, 57, 43, 0.35) calc(1.45rem + 2px), transparent calc(1.45rem + 2px)),
+      repeating-linear-gradient(180deg, transparent 0 23px, rgba(80, 110, 160, 0.16) 23px 24px);
+    transition: background-color 0.18s ease, transform 0.18s ease;
+  }
+  /* the spine: each page darkens toward the middle fold */
+  .scan-mode-btn.is-paper { border-radius: 4px 0 0 4px; box-shadow: inset -22px 0 26px -20px rgba(60, 40, 20, 0.5); }
+  .scan-mode-btn.is-typed { border-radius: 0 4px 4px 0; box-shadow: inset 22px 0 26px -20px rgba(60, 40, 20, 0.5); }
+  .scan-mode-btn:hover { background-color: #fff6df; }
+  .scan-mode-btn.is-paper:hover { transform: perspective(900px) rotateY(2deg); transform-origin: right center; }
+  .scan-mode-btn.is-typed:hover { transform: perspective(900px) rotateY(-2deg); transform-origin: left center; }
+  .scan-mode-btn:focus-visible { outline: 2px solid #7a2e1f; outline-offset: -4px; z-index: 1; }
+  .scan-page-kicker { font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: #a0866a; }
+  .scan-mode-btn b {
+    display: inline-flex; align-items: baseline; gap: 0.35rem; font-family: var(--font-hand); font-size: 1.12rem; line-height: 1.3; color: #7a2e1f;
+  }
+  .scan-mode-btn b svg { flex: none; translate: 0 2px; }
+  .scan-mode-btn small { font-size: 0.8rem; line-height: 24px; color: #5a4632; }
+  .scan-page-go {
+    position: absolute; right: 0.9rem; bottom: 0.55rem; font-family: var(--font-hand); font-size: 0.95rem; color: #9e6a2c;
+    opacity: 0.75; transition: opacity 0.18s ease, translate 0.18s ease;
+  }
+  .scan-mode-btn:hover .scan-page-go, .scan-mode-btn:focus-visible .scan-page-go { opacity: 1; translate: 3px 0; }
+  /* the Final's badge is a gold bookmark ribbon hanging over the left page */
+  .scan-badge {
+    position: absolute; top: -7px; right: 1.2rem; padding: 0.3rem 0.55rem 0.55rem; font-size: 0.66rem; font-weight: 700; line-height: 1;
+    white-space: nowrap; background: #c7962c; color: #fffaf0; letter-spacing: 0.02em;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.4rem), 0 100%);
+  }
+  .scan-mode-btn.is-paper:has(.scan-badge) { padding-top: 1.5rem; }
+  .scan-mode-line { font-family: var(--font-hand); font-size: 0.95rem; color: #5a3412; }
+  /* owner 2026-12-15: the two pages stay SIDE BY SIDE (never stacked); a narrow book only gets tighter pages */
+  @container (max-width: 30rem) {
+    .scan-mode-btn { padding: 0.6rem 0.6rem 1.8rem 1.55rem; min-height: 8.5rem; }
+    .scan-mode-btn {
+      background-image:
+        linear-gradient(90deg, transparent 1rem, rgba(192, 57, 43, 0.35) 1rem, rgba(192, 57, 43, 0.35) calc(1rem + 2px), transparent calc(1rem + 2px)),
+        repeating-linear-gradient(180deg, transparent 0 23px, rgba(80, 110, 160, 0.16) 23px 24px);
+    }
+    .scan-mode-btn b { font-size: 1rem; }
+    .scan-mode-btn small { font-size: 0.75rem; line-height: 22px; }
+    .scan-page-go { right: 0.6rem; font-size: 0.85rem; }
+    .scan-badge { right: 0.6rem; }
+  }
+
+  /* ---------- paper mode: the question paper ---------- */
+  .scan-write-note {
+    margin: 0.4rem 0 0.2rem; padding: 0.55rem 0.8rem; border-left: 4px solid #c7962c; border-radius: 4px;
+    background: #fff4c7; color: #5a3412; font-family: var(--font-hand); font-size: 1.05rem;
+  }
+  .scan-option-static { cursor: default; }
+
+  /* ---------- upload screen ---------- */
+  .scan-sheet { display: grid; gap: 0.85rem; }
+  .scan-title { font-family: var(--font-display, serif); font-size: 1.55rem; line-height: 1.2; color: #7a2e1f; }
+  .scan-lead { font-size: 0.98rem; }
+  .scan-warn {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.55rem 0.8rem; border-radius: 8px;
+    background: #fde3d8; color: #7a2e1f; border: 1.5px dashed #c98d7a;
+  }
+  .scan-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  .scan-busy { font-family: var(--font-hand); font-size: 1rem; color: #5a3412; }
+  .scan-retake {
+    display: grid; gap: 0.25rem; padding: 0.6rem 0.85rem; border-radius: 8px; justify-items: start;
+    background: #fff4c7; color: #5a3412; border: 1.5px dashed #c7962c; font-family: var(--font-hand); font-size: 1.05rem;
+  }
+  .scan-pages {
+    list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  }
+  .scan-page {
+    position: relative; display: grid; gap: 0.3rem; padding: 0.45rem; border-radius: 8px; background: #fbf3e0;
+    box-shadow: inset 0 0 0 1px #d8c49a, 0 3px 8px -5px rgba(0, 0, 0, 0.45); cursor: grab;
+  }
+  .scan-page.is-drag { opacity: 0.45; }
+  .scan-page-no { font-weight: 700; font-size: 0.8rem; color: #7a2e1f; }
+  .scan-thumb {
+    display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px;
+    background: #f1e6cc; color: #8a7350; font-size: 0.8rem;
+  }
+  .scan-page-tag {
+    position: absolute; top: 2rem; left: 0.7rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700;
+    background: #fff4c7; color: #5a3412; box-shadow: 0 1px 0 rgba(90, 52, 18, 0.3);
+  }
+  .scan-page-tools { display: flex; justify-content: space-between; }
+  .scan-page-tools button {
+    display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; color: #7a2e1f;
+    box-shadow: inset 0 0 0 1.5px #c98d7a; background: #fffdf6;
+  }
+  .scan-page-tools button:disabled { opacity: 0.35; }
+  .scan-page-tools button:hover:not(:disabled) { background: #fde3d8; }
+  .scan-empty, .scan-hint { font-size: 0.88rem; color: #5a4632; }
+  .scan-empty { padding: 1.2rem; text-align: center; border: 1.5px dashed #d8c49a; border-radius: 8px; }
+  .scan-phone {
+    display: flex; gap: 1rem; align-items: center; padding: 0.8rem; border-radius: 10px; background: #fbf3e0;
+    box-shadow: inset 0 0 0 1px #d8c49a; font-size: 0.92rem;
+  }
+  .scan-phone img, .scan-qr-wait { width: 168px; height: 168px; flex-shrink: 0; border-radius: 6px; background: #fffdf6; }
+  .scan-phone-title { font-weight: 700; color: #7a2e1f; }
+  .scan-confirm {
+    display: grid; gap: 0.5rem; padding: 0.7rem 0.9rem; border-radius: 8px; background: #fff4c7; color: #5a3412;
+    font-family: var(--font-hand); font-size: 1.05rem;
+  }
+  .scan-confirm-actions, .scan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+  .scan-foot { justify-content: center; flex-direction: column; }
+  .scan-sent { text-align: center; justify-items: center; padding-top: 3rem; padding-bottom: 2.5rem; }
+  .scan-sent .scan-lead { max-width: 36rem; }
+  .scan-teachers { display: flex; gap: 0.5rem; justify-content: center; }
+}
+/* the phone hand-off is for laptops: a phone already has the camera */
+@media (max-width: 640px), (pointer: coarse) and (max-width: 900px) {
+  .scan-phone { display: none; }
+}
+@media print {
+  .scan-write-note { border-left-color: #999; background: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-mode-btn, .scan-mode-btn:hover, .scan-mode-btn.is-paper:hover, .scan-mode-btn.is-typed:hover { transition: none; transform: none; }
+}
+/* ---------- after Send: status card + result additions (Task 8) ---------- */
+@media all {
+  .scan-status-list { display: grid; gap: 0.6rem; margin-top: 0.7rem; }
+  .scan-status {
+    display: grid; gap: 0.5rem; justify-items: start; padding: 0.75rem 0.9rem; border-radius: 12px;
+    background: #fffdf6; box-shadow: inset 0 0 0 1.5px #d8c49a, 0 3px 0 rgba(90, 52, 18, 0.12);
+  }
+  .scan-status.is-ready { box-shadow: inset 0 0 0 2px #c7962c, 0 3px 0 rgba(199, 150, 44, 0.35); background: linear-gradient(180deg, #fffaf0, #fdf0cf); }
+  .scan-status.is-failed { box-shadow: inset 0 0 0 1.5px #c98d7a; background: #fdf1ea; color: #5a2a1c; }
+  .scan-status-title { font-family: var(--font-hand); font-weight: 700; font-size: 1.1rem; color: #7a2e1f; }
+  .scan-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+  .scan-steps li { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: #8a7350; }
+  .scan-steps li.is-done { color: #2f5d3a; }
+  .scan-steps li.is-now { color: #3b2a1a; font-weight: 700; }
+  .scan-steps li.is-gold.is-now { color: #8a5a00; }
+  .scan-step-dot {
+    display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+    box-shadow: inset 0 0 0 1.5px currentColor; flex-shrink: 0;
+  }
+  .scan-steps li.is-now .scan-step-dot { background: #fff4c7; animation: scan-pulse 1.6s ease-in-out infinite; }
+  .scan-steps li.is-gold.is-now .scan-step-dot { background: #c7962c; color: #fffaf0; box-shadow: none; animation: none; }
+  @keyframes scan-pulse { 50% { box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 4px rgba(199, 150, 44, 0.25); } }
+  .scan-unclear { color: #b3261e; background: #fde3d8; border-radius: 3px; padding: 0 0.2rem; font-style: italic; }
+  .scan-recheck { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
+  /* Re-check result note (owner 2026-12-16): hand-written paper note, colour by outcome; never black / white / blue. */
+  .scan-recheck-note {
+    font-family: var(--font-hand); font-size: 0.95rem; line-height: 1.45; margin: 0.45rem 0 0.2rem; padding: 0.55rem 0.8rem;
+    border: 1.5px solid; border-radius: 14px 4px 12px 5px / 5px 12px 4px 14px;
+    box-shadow: 2px 3px 0 rgba(110, 84, 52, 0.14); transform: rotate(-0.4deg);
+  }
+  .scan-recheck-note strong { font-weight: 700; }
+  .scan-recheck-note.is-up { color: #2f6b3a; background: linear-gradient(160deg, #eef7e6 0%, #dcefd0 100%); border-color: rgba(63, 125, 72, 0.55); }
+  .scan-recheck-note.is-same { color: #5a3412; background: linear-gradient(160deg, #fff4c7 0%, #fde9a8 100%); border-color: rgba(110, 84, 52, 0.5); }
+  .scan-recheck-note.is-down { color: #8a3322; background: linear-gradient(160deg, #fdf0e8 0%, #f8dfd2 100%); border-color: rgba(155, 58, 42, 0.5); }
+  @media print { .scan-recheck-note { transform: none; box-shadow: none; } }
+  .scan-diagram-note { font-size: 0.78rem; color: #5a4632; font-style: italic; }
+  .scan-unmatched { border: 1.5px dashed #c98d7a; border-radius: 8px; padding: 0.7rem 0.9rem; margin: 0.8rem 0; }
+  .scan-unmatched li { margin-top: 0.35rem; white-space: pre-wrap; }
+  .scan-fail { text-align: center; display: grid; gap: 0.7rem; justify-items: center; padding: 3rem 2rem; }
+  .scan-official { text-align: center; font-size: 0.8rem; color: #5a4632; margin-top: 0.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-steps li.is-now .scan-step-dot { animation: none; }
+}
+
+/* ---------- "The examiner's desk" (owner 2026-12-15, option A): ExaminerDesk.tsx. Decorative only. ---------- */
+@media all {
+  .scan-desk { display: flex; align-items: center; gap: 1rem; padding: 0.3rem 0.2rem 0.2rem; }
+  .scan-desk-sheet-wrap { position: relative; flex: none; width: 120px; height: 140px; }
+  .scan-desk-sheet {
+    position: relative; z-index: 1; width: 100%; height: 100%; overflow: hidden; border-radius: 3px;
+    background: #fffdf6; box-shadow: 0 3px 8px rgba(70, 45, 20, 0.22), inset 0 0 0 1px rgba(120, 90, 50, 0.12);
+  }
+  /* pages still to read, stacked behind */
+  .scan-desk-behind {
+    position: absolute; inset: 0; border-radius: 3px; background: #f6eedb; box-shadow: 0 2px 5px rgba(70, 45, 20, 0.18);
+    transform: translate(calc(var(--k) * 5px), calc(var(--k) * -4px)) rotate(calc(var(--k) * 2.5deg));
+  }
+  .scan-desk-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .scan-desk-rule { stroke: rgba(80, 110, 160, 0.22); stroke-width: 0.6; }
+  .scan-desk-margin { stroke: rgba(192, 57, 43, 0.4); stroke-width: 0.8; }
+  .scan-desk-ink { fill: none; stroke: #2b3f8c; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; opacity: 0.85; }
+  .scan-desk-tick { fill: none; stroke: #c0392b; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+  .scan-desk-side { display: grid; justify-items: start; gap: 0.35rem; min-width: 0; }
+  .scan-desk-teachers { display: flex; gap: 0.25rem; }
+  .scan-desk-caption { font-family: var(--font-hand); font-size: 1.05rem; color: #5a3412; }
+  .scan-desk.is-ready .scan-desk-caption { color: #8a5a00; font-weight: 700; }
+
+  /* reading: the lamp band moves down, the lines are written behind it */
+  .scan-desk.is-reading .scan-desk-ink { animation: desk-write 4.8s linear infinite backwards; animation-delay: calc(var(--i) * 0.5s); }
+  @keyframes desk-write {
+    0% { stroke-dashoffset: 1; opacity: 0.85; }
+    14% { stroke-dashoffset: 0; }
+    80% { stroke-dashoffset: 0; opacity: 0.85; }
+    92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+  }
+  .scan-desk-lamp {
+    position: absolute; left: 0; right: 0; top: 0; height: 28%; pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgba(255, 205, 110, 0.55) 45%, rgba(255, 220, 150, 0.35) 60%, transparent);
+    mix-blend-mode: multiply; animation: desk-lamp 4.8s ease-in-out infinite;
+  }
+  @keyframes desk-lamp {
+    0% { transform: translateY(-100%); opacity: 0; }
+    6% { opacity: 1; }
+    72% { transform: translateY(360%); opacity: 1; }
+    82%, 100% { transform: translateY(360%); opacity: 0; }
+  }
+
+  /* marking: a red pen ticks the margin, line by line */
+  .scan-desk.is-marking .scan-desk-tick { animation: desk-tick 6s ease-out infinite backwards; animation-delay: calc(var(--i) * 0.7s); }
+  @keyframes desk-tick {
+    0% { stroke-dashoffset: 1; opacity: 1; }
+    6% { stroke-dashoffset: 0; }
+    82% { stroke-dashoffset: 0; opacity: 1; }
+    92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+  }
+  .scan-desk-pen {
+    position: absolute; z-index: 2; left: 84%; top: 16%; width: 22px; height: 22px; translate: 0 -100%;
+    filter: drop-shadow(1px 2px 1px rgba(60, 30, 10, 0.3)); animation: desk-pen 6s ease-in-out infinite;
+  }
+  @keyframes desk-pen {
+    0% { top: 16.4%; opacity: 0; }
+    3% { opacity: 1; }
+    11.7% { top: 29.3%; }
+    23.3% { top: 42.1%; }
+    35% { top: 55%; }
+    46.7% { top: 67.9%; }
+    58.3%, 70% { top: 80.7%; opacity: 1; }
+    80%, 100% { top: 80.7%; opacity: 0; }
+  }
+
+  /* ready: a gold stamp lands */
+  .scan-desk-stamp {
+    position: absolute; z-index: 2; left: 50%; top: 50%; padding: 0.15rem 0.45rem; border: 2.5px solid #c7962c; border-radius: 4px;
+    font-family: var(--font-display, serif); font-weight: 800; font-size: 0.85rem; letter-spacing: 0.14em; color: #8a5a00;
+    background: rgba(255, 248, 225, 0.85); translate: -50% -50%; rotate: -12deg;
+    animation: desk-stamp 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) 0.2s both;
+  }
+  @keyframes desk-stamp { from { scale: 2.2; opacity: 0; } to { scale: 1; opacity: 0.95; } }
+
+  .scan-desk-teachers { animation: desk-bob 2.6s ease-in-out infinite; }
+  @keyframes desk-bob { 50% { translate: 0 -3px; } }
+  .scan-desk.is-ready .scan-desk-teachers { animation: none; }
+
+  /* book previews: a still picture */
+  .scan-desk.is-still *, .scan-desk.is-still { animation: none !important; }
+  .scan-desk.is-still .scan-desk-lamp, .scan-desk.is-still .scan-desk-pen { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-desk *, .scan-desk { animation: none !important; }
+  .scan-desk-lamp, .scan-desk-pen { display: none; }
+}
+
+/* ---------- answer spaces on the printed paper-mode paper (owner 2026-12-15): MockExam.tsx WriteSpace ---------- */
+@media all {
+  .scan-space {
+    --row: 2.1rem; position: relative; margin: 0.45rem 0 0.2rem; height: calc(var(--lines) * var(--row) + 0.4rem);
+    border-left: 2px solid rgba(192, 57, 43, 0.35); border-radius: 2px; background-color: #fffef9;
+    background-image: repeating-linear-gradient(180deg, transparent 0 calc(var(--row) - 1px), rgba(60, 80, 130, 0.35) calc(var(--row) - 1px) var(--row));
+    background-position: 0 0.4rem; break-inside: avoid; page-break-inside: avoid;
+  }
+  .scan-space-label {
+    position: absolute; top: 0.05rem; left: 0.4rem; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; color: #6b5a44;
+  }
+  .scan-space-mcq { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.35rem; font-size: 0.82rem; font-weight: 700; color: #6b5a44; break-inside: avoid; }
+  .scan-space-mcq small { font-weight: 400; opacity: 0.8; }
+  .scan-space-box { display: inline-block; width: 2.1rem; height: 1.7rem; border: 1.5px solid #6b5a44; border-radius: 4px; background: #fffef9; }
+}
+@media print {
+  .scan-space { border-left-color: rgba(192, 57, 43, 0.6); }
+  .scan-space, .scan-space-box { background-color: #fff; }
+}
+
+/* "Close this paper (no refund)" on the upload screen, only with 0 pages (owner 2026-12-15) */
+@media all {
+  .scan-close-empty { font-size: 0.85rem; color: #6b5a44; }
+  .scan-close-ask {
+    display: grid; gap: 0.5rem; padding: 0.65rem 0.8rem; border-radius: 10px; font-size: 0.92rem;
+    background: #fdf1ea; color: #5a2a1c; box-shadow: inset 0 0 0 1.5px #c98d7a;
+  }
+}
+
+/* "Your result is ready" pop-up (owner 2026-12-16): a hand-written note at the top of the screen, over the book, when a
+   paper finishes while the student is in the Exam Hall. Pencil-note paper; never black / white / blue. */
+@media all {
+  .scan-arrived {
+    position: fixed; z-index: 90; top: 4.5rem; left: 50%; width: min(26rem, calc(100vw - 1.5rem));
+    display: flex; gap: 0.8rem; align-items: center; padding: 0.95rem 1.1rem;
+    font-family: var(--font-hand); color: #5a3412;
+    background:
+      repeating-linear-gradient(180deg, transparent 0 21px, rgba(156, 122, 44, 0.16) 21px 22px),
+      linear-gradient(160deg, #fff4c7 0%, #fde9a8 100%);
+    border: 1.5px solid rgba(110, 84, 52, 0.55);
+    border-radius: 14px 4px 12px 5px / 5px 12px 4px 14px;
+    box-shadow: 2px 3px 0 rgba(110, 84, 52, 0.18), 0 18px 34px -12px rgba(16, 43, 41, 0.55);
+    transform: translateX(-50%) rotate(-1deg);
+    animation: scan-arrived-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  }
+  .scan-arrived::before { /* washi tape */
+    content: ''; position: absolute; top: -0.55rem; left: 50%; width: 4.5rem; height: 1.1rem; translate: -50% 0; rotate: 3deg;
+    background: rgba(199, 150, 44, 0.45); border-radius: 2px;
+  }
+  .scan-arrived.is-failed { color: #8a3322; }
+  .scan-arrived-mascots { display: flex; flex-shrink: 0; }
+  .scan-arrived-body { display: grid; gap: 0.25rem; font-size: 1rem; line-height: 1.35; }
+  .scan-arrived-title { font-size: 1.15rem; font-weight: 700; color: #2f6b3a; }
+  .scan-arrived.is-failed .scan-arrived-title { color: #8a3322; }
+  .scan-arrived-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.35rem; font-family: var(--font-body); }
+  .scan-arrived-actions .mock-btn { white-space: nowrap; }
+  @keyframes scan-arrived-in {
+    from { opacity: 0; transform: translateX(-50%) translateY(-1.5rem) rotate(-4deg); }
+    to { opacity: 1; transform: translateX(-50%) rotate(-1deg); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-arrived { animation: none; }
+}

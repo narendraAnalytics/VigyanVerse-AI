@@ -10,7 +10,8 @@
 // BEFORE-class check too (was: only after the after-class check); after the after-class check both tests show.
 import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ClipboardCheck, Eye, Lock, Play, RotateCcw, Trophy } from 'lucide-react';
+import Link from 'next/link';
+import { ClipboardCheck, Eye, Lock, PenLine, Play, RotateCcw, Trophy } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useStore } from '@/lib/store';
 import { classroom, startChapter } from '@/lib/class-store';
@@ -20,6 +21,8 @@ import {
   type TestResult,
 } from '@/lib/chapter-test-store';
 import type { QuizReview } from '@/lib/api';
+import { loadMockStatus, mockExams, MOCK_OPEN, PAPER_INFO } from '@/lib/mock-exam-store';
+import { openAddMoney, rupees, wallet } from '@/lib/wallet-store';
 import './class-checks.css';
 
 const BOARD_GHOST = 'ghost-button !border-[#f3ead0]/50 !text-[#f3ead0]';
@@ -121,7 +124,47 @@ export function ChapterChecks({ chapterId, done, total }: { chapterId: string; d
           {locked && <span className="check-note" aria-hidden>{lockNote}</span>}
         </div>
       </div>
+      {g?.post_score != null && <WrittenTestOffer chapterId={chapterId} />}
       {t.note && <p className="chalk text-sm chalk-yellow">{t.note}</p>}
+    </div>
+  );
+}
+
+/**
+ * Scan Exam Paper (scanexam.txt 5.1): the OPTIONAL Rs 5 written test of this chapter, under the after-class box once the
+ * after-class check is done and the chapter has enough written questions. It is written on paper only, so it opens in
+ * the Exam Hall (/exams?written=<chapter>, which starts it). Below the price it shows the locked look and opens Top up.
+ */
+function WrittenTestOffer({ chapterId }: { chapterId: string }) {
+  const m = useStore(mockExams);
+  const w = useStore(wallet);
+  useEffect(() => { if (MOCK_OPEN && !m.loaded) void loadMockStatus(); }, [m.loaded]);
+  const ct = m.chapterTests.find((x) => x.chapter_id === chapterId);
+  if (!MOCK_OPEN || !ct?.ready || !ct.unlocked) return null;
+  const price = m.chapterPricePaise ?? 500;
+  const last = ct.last_attempt;
+  const open = last && ['started', 'uploading'].includes(last.status);
+  const label = open ? 'Continue the written test'
+    : `Try ${ct.done_count > 0 ? 'another' : 'the'} written test (${rupees(price)}, about ${PAPER_INFO.chapter.minutes} min, optional)`;
+  const locked = !open && w.balancePaise !== null && w.balancePaise < price;
+  return (
+    <div className="space-y-1 pt-1">
+      {locked ? (
+        <button type="button" className="class-locked-btn" onClick={() => openAddMoney({ pricePaise: price, balancePaise: w.balancePaise ?? 0 })}>
+          <Lock className="h-4 w-4" aria-hidden /><span className="sr-only">Locked: top up to </span> ✎ {label}
+        </button>
+      ) : (
+        <Link href={`/exams?written=${chapterId}`} className={clsx(BOARD_GHOST, 'inline-flex items-center gap-1.5')}>
+          <PenLine className="h-4 w-4" aria-hidden /> {label}
+        </Link>
+      )}
+      <p className="chalk text-sm opacity-75">
+        {last?.status === 'done' && last.score != null
+          ? `Your last written test: ${fmt(last.score)} of ${fmt(last.max_score)}. It is in the Exam Hall under My results.`
+          : last && ['reading', 'marking'].includes(last.status)
+            ? 'Your AI examiner is marking your written test. The result shows in the Exam Hall.'
+            : 'Write the answers on paper, photograph your pages, and your AI examiner marks them.'}
+      </p>
     </div>
   );
 }

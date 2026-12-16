@@ -16,6 +16,7 @@ export type ModelTask =
   | 'vision'
   | 'voice_dialogue'
   | 'class_check'
+  | 'exam_mark'
   | 'class_keypoints'
   | 'class_lessons'
   | 'class_review'
@@ -81,6 +82,8 @@ export const MODEL_ROUTES: Record<ModelTask, ModelRoute> = {
   // Bindu's Class (agents/class-check.ts): marks each NCERT key point of a student's explanation; code checks the
   // quotes and sets the dots. Same lessons as tutor/socratic: JSON, reasoning off, 9 s then GLM.
   class_check: { model: 'sarvam-105b', api: 'v2', maxTokens: 900, temperature: 0, json: true, reasoningEffort: 'none', fallback: 'glm5.3-flash', timeoutMs: 9_000 },
+  // Mock exams: BACKUP examiner (agents/exam-mark.ts; Claude Haiku 5.5 on AICredits marks first). Same prompt.
+  exam_mark: { model: 'sarvam-105b', api: 'v2', maxTokens: 900, temperature: 0, json: true, reasoningEffort: 'none', fallback: 'glm5.3-flash', timeoutMs: 9_000 },
   // Offline only (scripts/make-class-keypoints.ts): 2-5 key points + textbook quotes per NCERT section.
   class_keypoints: { model: 'sarvam-105b', api: 'v2', maxTokens: 1400, temperature: 0, json: true, reasoningEffort: 'none', timeoutMs: 40_000 },
   // Offline only (scripts/make-class-lessons.ts, owner 2026-12-02): Bindu's lessons (teach, re-teach, chalk notes) and

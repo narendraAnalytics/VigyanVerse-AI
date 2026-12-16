@@ -84,9 +84,13 @@ export const PAPER_MARKS: Record<MockPaper, number> = { biology: 30, chemistry: 
 
 export const blueprintMarks = (bp: BlueprintSlot[]) => bp.reduce((n, x) => n + x.marks, 0);
 
-/** Marks for a written answer: one per scheme point explained, never above the question's marks. */
+/** Half a mark for a scheme point that is correct but incomplete (owner 2026-12-16, like CBSE ½ marks). */
+export const PARTIAL_MARK = 0.5;
+
+/** Marks for a written answer: 1 per scheme point explained, ½ per point partly given, never above the question's marks. */
 export function writtenMarks(marks: { status: string }[], max: number): number {
-  return Math.min(max, marks.filter((m) => m.status === 'explained').length);
+  const got = marks.reduce((n, m) => n + (m.status === 'explained' ? 1 : m.status === 'partial' ? PARTIAL_MARK : 0), 0);
+  return Math.min(max, got);
 }
 
 /** A written answer that is too short to judge scores 0 without a model call. */

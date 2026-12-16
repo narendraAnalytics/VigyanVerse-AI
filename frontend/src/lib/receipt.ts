@@ -26,6 +26,8 @@ const GROUPS: { label: string; match: (task: string) => boolean }[] = [
   { label: 'Mock board exam: Chemistry paper', match: (t) => t === 'mock_chemistry' },
   { label: 'Mock board exam: Physics paper', match: (t) => t === 'mock_physics' },
   { label: 'Mock board exam: Full paper (final)', match: (t) => t === 'mock_final' },
+  // Scan Exam Paper (2026-12-15): the optional Rs 5 chapter written test, on paper
+  { label: 'Mock board exam: Written test (one chapter)', match: (t) => t === 'mock_chapter' },
 ];
 const OTHER = 'Other';
 /** One refund line per feature (owner 2026-12-06): "Refund: Online Class (AI could not answer)". */

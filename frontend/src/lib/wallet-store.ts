@@ -62,6 +62,7 @@ export const TASK_LABEL: Record<string, string> = {
   homework_check: 'Homework check',
   mock_biology: 'Mock board exam: Biology paper', mock_chemistry: 'Mock board exam: Chemistry paper',
   mock_physics: 'Mock board exam: Physics paper', mock_final: 'Mock board exam: Full paper (final)',
+  mock_chapter: 'Written test (one chapter)',
 };
 
 /** Price of a task in paise (falls back to the published defaults until the table is read). */
@@ -78,6 +79,8 @@ const DEFAULT_PRICES: Record<string, number> = {
   homework_check: 400,
   // Mock board exams (migration mock-exam-fees, owner 2026-12-09): Rs 10 a subject paper, Rs 50 the final
   mock_biology: 1000, mock_chemistry: 1000, mock_physics: 1000, mock_final: 5000,
+  // Scan Exam Paper (migration exam-scan, 2026-12-15): the optional chapter written test, Rs 5
+  mock_chapter: 500,
 };
 export function priceOf(task: string): number {
   return wallet.get().prices.find((p) => p.task === task)?.price_paise ?? DEFAULT_PRICES[task] ?? 0;

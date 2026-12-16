@@ -62,6 +62,19 @@ assert.deepEqual(owner.lines.map((l) => [l.label, l.qty, l.paise]), [
 ]);
 assert.equal(owner.closingPaise, 0);
 
+// Scan Exam Paper: the Rs 5 chapter written test has its own line under the mock exams (and a refund line).
+const written = buildReceipt([
+  row('charge', 'mock_chapter', -500, 500, '2026-12-15T05:00:00Z'),
+  row('charge', 'mock_biology', -1000, 0, '2026-12-15T06:00:00Z'),
+  row('refund', 'mock_chapter', 500, 500, '2026-12-15T07:00:00Z'),
+], 1000);
+assert.deepEqual(written.lines.map((l) => [l.label, l.qty, l.paise, l.sign]), [
+  ['Opening balance', null, 1000, ''],
+  ['Mock board exam: Biology paper, 15 Dec', 1, 1000, '-'],
+  ['Mock board exam: Written test (one chapter), 15 Dec', 1, 500, '-'],
+  ['Refund: Mock board exam: Written test (one chapter) (AI could not answer), 15 Dec', 1, 500, '+'],
+]);
+
 // Empty month and the very first month.
 const e = buildReceipt([], 1234);
 assert.deepEqual([e.empty, e.closingPaise, e.lines.length, e.lines[0].label], [true, 1234, 1, 'Opening balance']);

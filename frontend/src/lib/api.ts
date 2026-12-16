@@ -291,6 +291,9 @@ export const api = {
   /** Mock board exams: hand in (then marking) or continue marking (featur-final.txt). */
   mockExam: (body: { action: 'submit'; attemptId: string; answers: { itemId: string; part: string; selectedIndex?: number; answerText?: string }[] } | { action: 'mark'; attemptId: string }) =>
     call<{ status: 'marking' | 'done'; attemptId: string; pending?: number; score?: number; maxScore?: number }>('mock-exam', body),
+  /** Scan Exam Paper: re-check one written answer (free, once; marks may go up or down). */
+  mockExamRecheck: (body: { attemptId: string; itemId: string; part: string }) =>
+    call<{ status: 'rechecked'; marksBefore: number; marksAfter: number }>('mock-exam', { action: 'recheck', ...body }),
   learningAdvice: (language: Lang) => call<Advice>('learning-advice', { language }),
   documentProcess: (documentId: string) =>
     call<{ documentId: string; status: 'ready'; text: string; confidence: number; needsReview: boolean; uncertain: string[] }>('document-process', { documentId }),

@@ -48,6 +48,12 @@ describe('marking by code', () => {
     expect(writtenMarks([{ status: 'explained' }, { status: 'explained' }, { status: 'explained' }], 2)).toBe(2);
     expect(writtenMarks([], 5)).toBe(0);
   });
+
+  it('writtenMarks: a partial point is half a mark (owner 2026-12-16), still capped at the question marks', () => {
+    expect(writtenMarks([{ status: 'partial' }], 1)).toBe(0.5);
+    expect(writtenMarks([{ status: 'explained' }, { status: 'partial' }, { status: 'wrong' }, { status: 'missing' }], 4)).toBe(1.5);
+    expect(writtenMarks([{ status: 'explained' }, { status: 'explained' }, { status: 'partial' }], 2)).toBe(2);
+  });
   it('blank answers are not sent to the marker', () => {
     expect(tooShortToMark('')).toBe(true);
     expect(tooShortToMark('  \n ')).toBe(true);

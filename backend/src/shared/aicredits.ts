@@ -20,6 +20,13 @@ export const AIC_MODELS = {
   // Ember on AICredits ignores every reasoning control (3-10k hidden tokens): give it max_tokens ~14000.
   homeworkMain: 'anthropic/claude-haiku-5.5',
   homeworkBackup: 'meta/muse-ember',
+  // Scan Exam Paper (scanexam.txt, 2026-12-13): the same pair reads handwritten exam pages; Ember also second-reads
+  // the lines the main reader was unsure of. examRecheck re-judges one answer's saved text (no image).
+  examRead: 'anthropic/claude-haiku-5.5',
+  examSecond: 'meta/muse-ember',
+  examRecheck: 'anthropic/claude-haiku-5.5',
+  // Mock exams: the examiner that marks each written answer (agents/exam-mark.ts; Sarvam 105B is its backup).
+  examMark: 'anthropic/claude-haiku-5.5',
 } as const;
 
 /** OpenAI-style content parts: text, or an image as a data URL (homework-check sends the photo this way). */

@@ -10,7 +10,7 @@ import { useStore } from '@/lib/store';
 import { useAuth, nextSetupStep } from '@/lib/auth';
 import { usePreview } from '@/components/book/page-context';
 import { rupees } from '@/lib/wallet-store';
-import { loadMockStatus, mockExams, MOCK_OPEN, openMockReview, PAPER_INFO } from '@/lib/mock-exam-store';
+import { loadMockStatus, mockExams, MOCK_OPEN, openMockReview, openUploadFromLink, PAPER_INFO, startPaper } from '@/lib/mock-exam-store';
 import { StudentGate } from './Gate';
 import { MockExamHall, MockExamScreen } from './MockExam';
 import './mock-exam.css';
@@ -38,6 +38,20 @@ function Heading() {
 export function ExamsLeft() {
   const preview = usePreview();
   const { auth, ready, name } = useReady();
+  // The QR code / link from the laptop: /exams?upload=<attempt id> opens that paper's photo screen on this phone.
+  useEffect(() => {
+    if (preview || !ready || !MOCK_OPEN) return;
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get('upload');
+    // The Online Class "Try the written test" link: /exams?written=<chapter id> starts that chapter's Rs 5 written test
+    // (paper mode only). The query is cleared FIRST, so a reload never starts (or pays for) a second one.
+    const written = q.get('written');
+    const uuid = (x: string | null): x is string => !!x && /^[0-9a-f-]{36}$/i.test(x);
+    if (!uuid(id) && !uuid(written)) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (uuid(id)) void openUploadFromLink(id);
+    else if (uuid(written)) void startPaper('chapter', 'paper', written);
+  }, [preview, ready]);
   if (preview) return <div className="space-y-4"><Heading /></div>;
   if (!MOCK_OPEN) return <div className="space-y-4"><Heading /><p className="font-hand text-lg">The Exam Hall opens soon.</p></div>;
   if (!auth.loading && !auth.user) {

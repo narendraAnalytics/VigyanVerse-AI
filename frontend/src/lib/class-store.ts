@@ -363,19 +363,23 @@ export function clearIdle() {
 // ready" (the class's idle nudge kept running under the check screen). A check is closed book and quiet: while it (or
 // its result / review) is open no teacher voice plays and no nudge fires; when it closes the teacher waits again.
 // A mock board exam paper (2026-12-09) is quiet in the same way.
+// Owner 2026-12-15: closing a mock paper in the Exam Hall re-armed the class nudges, so 'Still thinking? ... finish the
+// class for today' played on the AI Tutor page. Nudges belong to the Online Class page only.
+const inClass = () => typeof window !== 'undefined' && window.location.pathname.startsWith('/class');
 const testOpen = () => chapterTests.get().phase !== 'idle' || mockExams.get().phase !== 'idle';
 let testWasOpen = false;
 const onTestChange = () => {
   const open = testOpen();
   if (open === testWasOpen) return;
   testWasOpen = open;
-  if (open) { stopVoice(); clearIdle(); } else armIdle();
+  if (open) { stopVoice(); clearIdle(); } else if (inClass()) armIdle();
 };
 chapterTests.subscribe(onTestChange);
 mockExams.subscribe(onTestChange);
 
 function nudge() {
   idleTimer = undefined;
+  if (!inClass()) return; // left the Online Class: no teacher voice on other pages
   if (testOpen()) { scheduleNudge(FIRST_WAIT_MS); return; }
   const s = classroom.get();
   if (document.hidden || s.checking || s.vivaBusy || s.dictating || s.speaking || s.viva === 'finished') {

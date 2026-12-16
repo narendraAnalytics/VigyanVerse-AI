@@ -92,10 +92,12 @@ export const PRICE_LINES: { task: string; what: string; paise: number; after?: s
   // Mock board exams (owner 2026-12-09, migration mock-exam-fees): listed once the mock exams are open
   ...(process.env.NEXT_PUBLIC_MOCK_OPEN === '1'
     ? [
-        { task: 'mock_biology', what: 'Mock board exam: Biology paper (Section A, 30 marks), marked with answers and revision tips', paise: 1000, after: ' per paper' },
-        { task: 'mock_chemistry', what: 'Mock board exam: Chemistry paper (Section B, 25 marks)', paise: 1000, after: ' per paper' },
-        { task: 'mock_physics', what: 'Mock board exam: Physics paper (Section C, 25 marks)', paise: 1000, after: ' per paper' },
-        { task: 'mock_final', what: 'Mock board exam: the full Science paper (80 marks, 3 hours)', paise: 5000, after: ' per paper' },
+        { task: 'mock_biology', what: 'Mock board exam: Biology paper (Section A, 30 marks), marked with answers and revision tips', paise: 1000, after: ' per paper, typed or written on paper' },
+        { task: 'mock_chemistry', what: 'Mock board exam: Chemistry paper (Section B, 25 marks)', paise: 1000, after: ' per paper, typed or written on paper' },
+        { task: 'mock_physics', what: 'Mock board exam: Physics paper (Section C, 25 marks)', paise: 1000, after: ' per paper, typed or written on paper' },
+        { task: 'mock_final', what: 'Mock board exam: the full Science paper (80 marks, 3 hours)', paise: 5000, after: ' per paper, typed or written on paper' },
+        // Scan Exam Paper (2026-12-15): the optional chapter written test, on paper only
+        { task: 'mock_chapter', what: 'Written test (one chapter): write it on paper after the chapter’s after-class check, photograph your pages, and your AI examiner marks it (optional)', paise: 500, after: ' per test' },
       ]
     : []),
 ];
@@ -439,6 +441,9 @@ export const POLICIES: PolicyDoc[] = [
             'Knowledge Library: your questions and their answers, so you can turn back to them later.',
             'Online Class: what you write or say to your teachers (as text: never your voice), your notebook, and which sections you have learned.',
             'Chapter checks and mock board exams: your answers, marks and results, and your roll number, so you can see your progress and your Statements of Marks.',
+            ...(process.env.NEXT_PUBLIC_MOCK_OPEN === '1'
+              ? ['Mock exams written on paper: the photos of your answer pages are kept only until your AI examiner has marked them (at most 24 hours), then deleted. The text read from your pages is kept with your result.']
+              : []),
             'Credits: your balance, top-ups and what each task cost. Razorpay handles card, UPI and bank details; we never see them.',
           ] },
           { p: 'Voice questions are turned into text and the recording is thrown away straight away: we never store your voice.' },
@@ -457,15 +462,18 @@ export const POLICIES: PolicyDoc[] = [
           { rows: [
             ['Supabase', 'Our database, file storage, sign-in and server code (servers in Singapore)'],
             ['Resend', 'Sends the 6-digit sign-up and password reset codes to your email, and partnership form messages to our inbox'],
-            ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, check your Online Class and written exam answers, and the voice features'],
+            ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, check your Online Class answers, step in when the mock exam marker is unavailable, and the voice features'],
             ['Anthropic and Amazon (United States)', 'Make the AI models (Claude and Amazon Nova) that write Knowledge Library answers, reached through an AI service partner in India'],
-            ['Anthropic and Meta (United States)', 'Make the AI models (Claude and Muse) that read and mark a photo of your homework in Check my homework, reached through an AI service partner in India. Only the photo goes to them, never your name, email or any id, and we do not keep the photo: only the marks and the written feedback are saved, and you can delete them'],
+            ['Anthropic and Meta (United States)', 'Make the AI models (Claude and Muse) that read and mark a photo of your homework in Check my homework, reached through an AI service partner in India. Only the photo goes to them, never your name, email or any id, and we do not keep the photo: only the marks and the written feedback are saved, and you can delete them' + (process.env.NEXT_PUBLIC_MOCK_OPEN === '1' ? '. They also mark the written answers of your mock board exams (typed or on paper), read the photographed pages of a mock exam you write on paper, and re-check an answer when you ask. Only the page photos, the questions and the marking scheme go to them, never your name, email, roll number or any id. The photos are deleted as soon as marking finishes (at most 24 hours); only the text read from them is kept' : '')],
             ['Vercel', 'Hosts the website'],
             ['Razorpay', 'Processes payments'],
             ['Google / GitHub', 'Sign-in, only if you choose it'],
           ] },
           { p: 'Each of them gets only what it needs for its job.' },
-          { p: 'Written answers in the Online Class and the mock board exams are checked by an AI model run by Sarvam AI in India. Only the question, its marking scheme and the words of your answer are sent: never your name, email address or roll number. Multiple-choice answers and all marks are counted by our own code, not by AI.' },
+          { p: (process.env.NEXT_PUBLIC_MOCK_OPEN === '1'
+            ? 'Written answers in the Online Class are checked by an AI model run by Sarvam AI in India. Written answers in the mock board exams are marked by Claude (made by Anthropic, United States), reached through an AI service partner in India, with a Sarvam AI model as the backup. '
+            : 'Written answers in the Online Class are checked by an AI model run by Sarvam AI in India. ')
+            + 'Only the question, its marking scheme and the words of your answer are sent: never your name, email address or roll number. Multiple-choice answers and all marks are counted by our own code, not by AI.' },
           { p: 'Knowledge Library questions are answered by AI models run in the United States. Only the words of your question (and the matching textbook passages) are sent: never your name, email address or account. Our AI service partner deletes its records of a question within 7 days and does not use questions to train AI models.' },
         ],
       },

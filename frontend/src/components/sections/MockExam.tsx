@@ -10,7 +10,9 @@
 import clsx from 'clsx';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, ClipboardList, FileText, GraduationCap, Lock, Printer } from 'lucide-react';
+import { CheckCircle2, ClipboardList, FileText, GraduationCap, Keyboard, Lock, PenLine, Printer } from 'lucide-react';
+import { ScanSent, ScanUpload } from '@/components/scan/ScanUpload';
+import { failNote, ScanStatus } from '@/components/scan/ScanStatus';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { useStore } from '@/lib/store';
@@ -18,11 +20,13 @@ import { isLocked, openAddMoney, rupees, wallet } from '@/lib/wallet-store';
 import { useRouter } from 'next/navigation';
 import { openChapterMapSoon } from '@/lib/class-store';
 import {
-  answerKey, closeMockScreen, handIn, loadMockStatus, mockExams, openMockReview, PAPER_INFO, resumeMarking, setAnswer, startPaper,
-  type MockKind, type MockPaperId, type PaperQuestion, type PaperStatus, type Review, type ReviewQuestion,
+  answerKey, closeMockScreen, handIn, loadMockStatus, markScanSeen, mockExams, openMockReview, PAPER_INFO, recheck, resumeMarking, scanSeen,
+  setAnswer, startPaper,
+  type AttemptRow, type MockKind, type MockMode, type MockPaperId, type PaperQuestion, type PaperStatus, type Review, type ReviewQuestion,
 } from '@/lib/mock-exam-store';
 import './class-checks.css';
 import './mock-exam.css';
+import '@/components/scan/scan.css';
 
 const KIND_NAME: Record<MockKind, string> = {
   mcq: 'Multiple choice (1 mark)', ar: 'Assertion-Reason (1 mark)', short2: 'Very short answer (2 marks)',
@@ -47,7 +51,7 @@ export function MockExamHall() {
   const s = useStore(mockExams);
   useEffect(() => { if (!s.loaded) void loadMockStatus(); }, [s.loaded]);
   if (!s.loaded) return null;
-  const open = s.attempts.find((a) => a.status === 'started' || a.status === 'marking');
+  const open = s.attempts.find((a) => ['started', 'uploading', 'reading', 'marking'].includes(a.status));
   return (
     <section className="mock-hall" aria-label="Mock board exams">
       <div className="mock-hall-head">
@@ -57,14 +61,8 @@ export function MockExamHall() {
           <p className="mock-hall-sub">Real CBSE pattern (Science 086). A subject paper opens when every chapter of the subject is complete.</p>
         </div>
       </div>
-      {open && (
-        <p className="mock-hall-open">
-          You have the {PAPER_INFO[open.paper].title} paper open.{' '}
-          <button type="button" className="underline" onClick={() => open.status === 'marking' ? resumeMarking(open.id) : void startPaper(open.paper)}>
-            {open.status === 'marking' ? 'See the marking' : 'Continue writing'}
-          </button>
-        </p>
-      )}
+      <ScanStatus />
+      {open && <OpenPaperLine a={open} />}
       <div className="mock-cards">
         {(['biology', 'chemistry', 'physics'] as const).map((p) => <PaperCard key={p} status={s.papers.find((x) => x.paper === p)} paper={p} />)}
         <FinalCard status={s.papers.find((x) => x.paper === 'final')} subjects={s.papers.filter((x) => x.paper !== 'final')} />
@@ -74,11 +72,50 @@ export function MockExamHall() {
   );
 }
 
+/** The paper the student has open: continue writing, upload the pages, or (paper mode) "with your AI examiner". */
+function OpenPaperLine({ a }: { a: AttemptRow }) {
+  const name = `${PAPER_INFO[a.paper].title} paper`;
+  const paperMode = a.mode === 'paper';
+  const resume = () => void startPaper(a.paper, a.mode ?? 'typed', a.chapter_id ?? null);
+  if (paperMode && (a.status === 'reading' || a.status === 'marking')) return null; // the ScanStatus card shows it
+  return (
+    <p className="mock-hall-open">
+      {a.status === 'uploading' ? <>Your {name} is waiting for its photos.{' '}</> : <>You have the {name} open.{' '}</>}
+      <button type="button" className="underline" onClick={() => (a.status === 'marking' ? resumeMarking(a.id) : resume())}>
+        {a.status === 'marking' ? 'See the marking' : a.status === 'uploading' ? 'Upload my pages' : 'Continue writing'}
+      </button>
+    </p>
+  );
+}
+
 /**
  * One BIG box per subject paper (owner 2026-12-09: "nice design like big boxes"): left = the subject teacher's mascot,
  * title, section / marks / time pills and the state (score ring, lock, or "Ready" stamp) with the buttons; right = a
  * clean chapter table (Before | Sections | After), ticks in the subject colour, nothing wrapping.
  */
+/**
+ * Owner 2026-12-15: the ring keeps the FIRST paper (board rule: your first attempt is your result), so the NEWEST practice
+ * paper gets its own line and can always be reopened. "NEW" until its result was opened on this device (paper mode: the
+ * typed result opens at once after hand-in, so a typed paper is never "new").
+ */
+function LatestPractice({ done, first }: { done: AttemptRow[]; first?: AttemptRow }) {
+  const latest = done[0]; // mock_status lists attempts newest first
+  if (!latest || !first || latest.id === first.id) return null;
+  const isNew = latest.mode === 'paper' && !scanSeen(latest.id);
+  const when = latest.submitted_at ?? latest.started_at;
+  return (
+    <div className={clsx('mock-latest', isNew && 'is-new')}>
+      <span className="mock-latest-score">{fmt(latest.score)}<small>/{fmt(latest.max_score)}</small></span>
+      <span className="mock-latest-text">
+        <span><b>Latest practice</b>{isNew && <span className="mock-new">NEW</span>}</span>
+        <small>{when ? new Date(when).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}
+          {latest.mode === 'paper' ? ' · on paper' : ' · typed'}</small>
+      </span>
+      <button type="button" className="mock-btn is-soft" onClick={() => { markScanSeen(latest.id); void openMockReview(latest.id); }}>See it</button>
+    </div>
+  );
+}
+
 function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physics'; status?: PaperStatus }) {
   const s = useStore(mockExams);
   const info = PAPER_INFO[paper];
@@ -104,7 +141,7 @@ function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physic
         {first ? (
           <div className="mock-card-score">
             <span className="mock-ring">{fmt(first.score)}<small>/{fmt(first.max_score)}</small></span>
-            <span className="mock-card-tag">{first.counted ? 'Your result' : 'Practice'}<br /><small>{done.length} paper{done.length > 1 ? 's' : ''} written</small></span>
+            <span className="mock-card-tag">{first.counted ? 'Your result' : 'Practice'}<br /><small>{done.length > 1 ? 'your first paper' : '1 paper written'}</small></span>
           </div>
         ) : locked ? (
           <div className="mock-card-lock">
@@ -120,8 +157,9 @@ function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physic
         {!locked && status?.bank_ready && <p className="mock-card-fee">Exam fee: {price ? `${rupees(price)} per paper` : 'free'}</p>}
         <div className="mock-card-actions">
           {!locked && status?.bank_ready && <SitButton paper={paper} again={done.length > 0} price={price} minutes={info.minutes} busy={busy} />}
-          {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>See the result</button>}
+          {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>{done.length > 1 ? 'See my first paper' : 'See the result'}</button>}
         </div>
+        <LatestPractice done={done} first={first} />
       </div>
       <div className="mock-card-main">
         <table className="mock-chapters">
@@ -153,7 +191,8 @@ function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physic
  */
 function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId; again: boolean; price: number; minutes: number; busy: boolean }) {
   const w = useStore(wallet);
-  const [ask, setAsk] = useState(false);
+  // null = the button; 'choose' = how will you write it?; a mode = "Start now?" for that mode
+  const [ask, setAsk] = useState<null | 'choose' | MockMode>(null);
   const fee = price ? rupees(price) : 'free';
   const label = paper === 'final' ? (again ? 'Sit a new final paper' : 'Sit the final paper') : (again ? 'Sit a new paper' : 'Sit the paper');
   if (price && isLocked(w, `mock_${paper}`)) {
@@ -174,20 +213,50 @@ function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId;
   }
   if (!ask) {
     return (
-      <button type="button" className="mock-btn" disabled={busy} onClick={() => setAsk(true)}>
+      <button type="button" className="mock-btn" disabled={busy} onClick={() => setAsk('choose')}>
         <FileText className="h-4 w-4" aria-hidden /> {label} ({fee})
       </button>
     );
   }
+  if (ask === 'choose') {
+    // scanexam.txt 5.1: both modes, same fee; typed stays instant.
+    return (
+      <div className="scan-mode" role="group" aria-label="How will you write the paper?">
+        <p className="scan-mode-q">How will you write it?</p>
+        {/* owner 2026-12-15: an open book, not two boxes: left page = on paper, right page = typed */}
+        <div className="scan-book">
+          <div className="scan-mode-btns">
+            <button type="button" className="scan-mode-btn is-paper" onClick={() => setAsk('paper')}>
+              {paper === 'final' && <span className="scan-badge">Like the real board</span>}
+              <span className="scan-page-kicker">Page 1</span>
+              <b><PenLine className="h-4 w-4" aria-hidden /> Write on paper, like the board</b>
+              <small>Pen and paper, then photograph your pages. An AI examiner marks them.</small>
+              <span className="scan-page-go" aria-hidden>Choose →</span>
+            </button>
+            <button type="button" className="scan-mode-btn is-typed" onClick={() => setAsk('typed')}>
+              <span className="scan-page-kicker">Page 2</span>
+              <b><Keyboard className="h-4 w-4" aria-hidden /> Type my answers</b>
+              <small>Result at once.</small>
+              <span className="scan-page-go" aria-hidden>Choose →</span>
+            </button>
+          </div>
+        </div>
+        <p className="scan-mode-line">Same fee. Your first attempt is your result.</p>
+        <div><button type="button" className="mock-btn is-soft" onClick={() => setAsk(null)}>Not now</button></div>
+      </div>
+    );
+  }
+  const mode = ask;
   const time = minutes >= 120 ? `${minutes / 60}-hour` : `${minutes}-minute`;
   return (
     <div className="mock-confirm-start" role="group" aria-label="Start the paper?">
-      <p>{price ? <>Start now? <b>{fee}</b> will be taken from your credits and the {time} timer starts.</> : <>Start now? The {time} timer starts.</>}</p>
+      <p>{price ? <>Start now? <b>{fee}</b> will be taken from your credits and the {time} timer starts.</> : <>Start now? The {time} timer starts.</>}
+        {mode === 'paper' && <> Keep plain paper (or your notebook) and a blue or black pen ready.</>}</p>
       <div className="mock-card-actions">
-        <button type="button" className="mock-btn" disabled={busy} onClick={() => { setAsk(false); void startPaper(paper); }}>
+        <button type="button" className="mock-btn" disabled={busy} onClick={() => { setAsk(null); void startPaper(paper, mode); }}>
           {price ? `Yes, pay ${fee} and start` : 'Yes, start'}
         </button>
-        <button type="button" className="mock-btn is-soft" onClick={() => setAsk(false)}>Not now</button>
+        <button type="button" className="mock-btn is-soft" onClick={() => setAsk('choose')}>Back</button>
       </div>
     </div>
   );
@@ -233,8 +302,9 @@ function FinalCard({ status, subjects }: { status?: PaperStatus; subjects: Paper
       </ol>
       <div className="mock-card-actions">
         {ready ? <SitButton paper="final" again={done.length > 0} price={status?.price_paise ?? 0} minutes={info.minutes} busy={s.phase === 'starting'} /> : <p className="mock-card-hint">Write all three subject papers first. The final is the full board paper: 39 questions, 80 marks.</p>}
-        {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>See the result</button>}
+        {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>{done.length > 1 ? 'See my first paper' : 'See the result'}</button>}
       </div>
+      <LatestPractice done={done} first={first} />
     </article>
   );
 }
@@ -252,6 +322,8 @@ export function MockExamScreen({ studentName, studentId }: { studentName: string
       <div className="mx-auto w-full max-w-4xl">
         {s.phase === 'starting' && <Sheet><p className="py-16 text-center font-hand text-xl">The invigilator is handing out your paper...</p></Sheet>}
         {(s.phase === 'writing' || s.phase === 'handing') && s.paper && <PaperView name={studentName} roll={rollNo(studentId, s.rollNo)} />}
+        {(s.phase === 'uploading' || s.phase === 'sending') && s.paper && <ScanUpload />}
+        {s.phase === 'sent' && <ScanSent />}
         {s.phase === 'marking' && <Marking />}
         {s.phase === 'review' && s.review && <Result r={s.review} name={studentName} roll={rollNo(studentId, s.rollNo)} />}
       </div>
@@ -264,8 +336,9 @@ function Sheet({ children, className }: { children: ReactNode; className?: strin
   return <div className={clsx('mock-sheet', className)}>{children}</div>;
 }
 
-function PaperHeader({ paper, name, roll, date, minutes, marks, fee }: {
+function PaperHeader({ paper, name, roll, date, minutes, marks, fee, chapter }: {
   paper: MockPaperId; name: string; roll: string; date?: string; minutes: number; marks: number; fee: number | null;
+  chapter?: { number?: number | null; title?: string | null };
 }) {
   const info = PAPER_INFO[paper];
   return (
@@ -280,7 +353,9 @@ function PaperHeader({ paper, name, roll, date, minutes, marks, fee }: {
         <span className="mock-code">Code No. 086</span>
       </div>
       <h1 className="mock-title">SCIENCE · CLASS X</h1>
-      <p className="mock-subtitle">{paper === 'final' ? 'Full Paper: Section A Biology, Section B Chemistry, Section C Physics' : `${info.section}: ${info.title}`}</p>
+      <p className="mock-subtitle">{paper === 'final' ? 'Full Paper: Section A Biology, Section B Chemistry, Section C Physics'
+        : paper === 'chapter' ? `Written test: Chapter ${chapter?.number ?? ''}${chapter?.title ? `. ${chapter.title}` : ''}`
+        : `${info.section}: ${info.title}`}</p>
       <dl className="mock-facts">
         <div><dt>Candidate</dt><dd>{name}</dd></div>
         <div><dt>Roll No.</dt><dd className="font-mono">{roll}</dd></div>
@@ -327,53 +402,87 @@ function PaperView({ name, roll }: { name: string; roll: string }) {
   const filled = (k: string) => { const a = s.answers[k]; return a?.selectedIndex !== undefined || !!a?.answerText?.trim(); };
   const answered = p.questions.filter((q) => unitsOf(q).every(filled)).length;
   const blanks = p.questions.flatMap(unitsOf).filter((k) => !filled(k)).length;
-  const submit = () => { if (blanks && !confirm) { setConfirm(true); return; } void handIn(); };
+  // Paper mode (scanexam.txt 5.2): the answers are on paper, so there is nothing to count; "Hand in" asks once.
+  const paperMode = p.mode === 'paper';
+  const asking = paperMode ? confirm : confirm && blanks > 0;
+  const submit = () => { if ((paperMode || blanks) && !confirm) { setConfirm(true); return; } void handIn(); };
   const marksTotal = p.questions.reduce((n, q) => n + q.marks, 0);
+  const handLabel = s.phase === 'handing' ? 'Handing in...' : paperMode ? (confirm ? 'Yes, pens down' : 'Hand in (pens down)')
+    : confirm && blanks ? 'Yes, hand in' : null;
+  const firstCase = p.questions.find((q) => q.kind === 'case')?.n;
+  const askLine = paperMode
+    ? 'Finished writing? After you hand in, you photograph your answer pages: you have until 30 minutes after the time ends. Press "Yes, pens down".'
+    : `You left ${blanks} answer${blanks > 1 ? 's' : ''} blank (a case question has 3 parts). Hand in anyway?`;
 
   return (
     <>
       <div className="mock-bar">
-        <span className="mock-bar-title">{info.title} · {answered} of {p.questions.length} questions answered</span>
+        <span className="mock-bar-title">{info.title} · {paperMode ? 'Write on paper' : `${answered} of ${p.questions.length} questions answered`}</span>
         <Countdown endsAt={endsAt} onEnd={() => void handIn()} />
+        {paperMode && (
+          <button type="button" className="mock-btn is-soft" onClick={() => printSheet('Question paper - VigyanVerse AI')}>
+            <Printer className="h-4 w-4" aria-hidden /> Print the paper
+          </button>
+        )}
         <button type="button" className="mock-btn" disabled={s.phase === 'handing'} onClick={submit}>
-          {s.phase === 'handing' ? 'Handing in...' : confirm && blanks ? 'Yes, hand in' : 'Hand in'}
+          {handLabel ?? 'Hand in'}
         </button>
       </div>
-      {confirm && blanks > 0 && s.phase !== 'handing' && (
-        <p className="mock-confirm">You left {blanks} answer{blanks > 1 ? 's' : ''} blank (a case question has 3 parts). Hand in anyway? (Press &quot;Yes, hand in&quot;.)</p>
-      )}
+      {asking && s.phase !== 'handing' && <p className="mock-confirm">{askLine}{paperMode ? '' : ' (Press "Yes, hand in".)'}</p>}
       {s.note && <p className="mock-confirm">{s.note}</p>}
-      <Sheet>
-        <PaperHeader paper={p.paper} name={name} roll={roll} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise} />
+      <Sheet className={clsx(paperMode && 'mock-print')}>
+        <PaperHeader paper={p.paper} name={name} roll={roll} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise}
+          chapter={{ number: p.chapter_number, title: p.chapter_title }} />
         <section className="mock-instructions">
           <p className="mock-h">General Instructions:</p>
-          <ol>
-            <li>This question paper consists of {p.questions.length} questions{bySubject.length > 1 ? ` in ${bySubject.length} sections: Section A is Biology, Section B is Chemistry and Section C is Physics` : ''}.</li>
-            <li>All questions are compulsory.</li>
-            <li>Multiple choice and Assertion-Reason questions carry 1 mark: choose ONE option.</li>
-            <li>Write the answers to 2, 3 and 5-mark questions in the answer box under each question, in your own words.</li>
-            <li>Case-based questions have parts A, B and C (1 + 1 + 2 marks): read the source first.</li>
-            <li>This is a closed-book paper: your teachers, the AI Tutor and the Library wait outside until you hand in.</li>
-          </ol>
+          {paperMode ? (
+            <>
+              <p className="scan-write-note">
+                Print this paper and write each answer in its space (&quot;Answer 1&quot;, &quot;Answer 2&quot; ...), in blue or black pen.
+                For a multiple-choice question write ONE letter in the box. Not enough space? Go on in the margin or on a sheet,
+                starting with the question number. No printer? Use plain paper or your notebook and write the question number
+                before every answer (1, 2, ...{firstCase ? ` ${firstCase} A` : ''}). If an answer runs on to a new page, write its
+                number again at the top of that page.
+              </p>
+              <ol>
+                <li>This question paper consists of {p.questions.length} questions{bySubject.length > 1 ? ` in ${bySubject.length} sections: Section A is Biology, Section B is Chemistry and Section C is Physics` : ''}.</li>
+                <li>All questions are compulsory. A question whose number is not on your pages gets 0, the same as a blank answer.</li>
+                <li>Multiple choice and Assertion-Reason questions carry 1 mark: write the letter of ONE option in the box (in a notebook: &quot;3 (c)&quot;).</li>
+                <li>Answer the 2, 3 and 5-mark questions in your own words, in the ruled space under each question.</li>
+                <li>Case-based questions have parts A, B and C (1 + 1 + 2 marks): write each part as {firstCase ?? 'the question number'} A, {firstCase ?? ''} B, {firstCase ?? ''} C.</li>
+                <li>This is a closed-book paper: your teachers, the AI Tutor and the Library wait outside until you hand in.</li>
+                <li>When you finish (or the time ends), press Hand in, then photograph your answer pages.</li>
+              </ol>
+            </>
+          ) : (
+            <ol>
+              <li>This question paper consists of {p.questions.length} questions{bySubject.length > 1 ? ` in ${bySubject.length} sections: Section A is Biology, Section B is Chemistry and Section C is Physics` : ''}.</li>
+              <li>All questions are compulsory.</li>
+              <li>Multiple choice and Assertion-Reason questions carry 1 mark: choose ONE option.</li>
+              <li>Write the answers to 2, 3 and 5-mark questions in the answer box under each question, in your own words.</li>
+              <li>Case-based questions have parts A, B and C (1 + 1 + 2 marks): read the source first.</li>
+              <li>This is a closed-book paper: your teachers, the AI Tutor and the Library wait outside until you hand in.</li>
+            </ol>
+          )}
         </section>
         {bySubject.map((g) => (
           <section key={g.subject} className="mock-section">
             <p className="mock-section-title">{bySubject.length > 1 || p.paper !== 'final' ? `${sectionOf(g.subject)}: ${title(g.subject)}` : ''}</p>
             {g.qs.map((q, i) => (
-              <QuestionBlock key={q.item_id} q={q} showArBanner={q.kind === 'ar' && g.qs[i - 1]?.kind !== 'ar'} />
+              <QuestionBlock key={q.item_id} q={q} showArBanner={q.kind === 'ar' && g.qs[i - 1]?.kind !== 'ar'} paperMode={paperMode} />
             ))}
           </section>
         ))}
         <p className="mock-end">*** End of the question paper ***</p>
         {/* The same warning right above the bottom button (owner 2026-12-09: it was only at the top, so a student who
             pressed the bottom "Hand in" had to scroll up to see it). */}
-        {confirm && blanks > 0 && s.phase !== 'handing' && (
-          <p className="mock-confirm" role="alert">You left {blanks} answer{blanks > 1 ? 's' : ''} blank (a case question has 3 parts). Hand in anyway? Press &quot;Yes, hand in&quot; below, or go back and answer them.</p>
+        {asking && s.phase !== 'handing' && (
+          <p className="mock-confirm no-print" role="alert">{askLine}{paperMode ? '' : ' Press "Yes, hand in" below, or go back and answer them.'}</p>
         )}
-        {s.note && <p className="mock-confirm" role="alert">{s.note}</p>}
-        <div className="flex justify-center pb-2">
+        {s.note && <p className="mock-confirm no-print" role="alert">{s.note}</p>}
+        <div className="no-print flex justify-center pb-2">
           <button type="button" className="mock-btn" disabled={s.phase === 'handing'} onClick={submit}>
-            {s.phase === 'handing' ? 'Handing in...' : confirm && blanks ? 'Yes, hand in' : 'Hand in my paper'}
+            {handLabel ?? 'Hand in my paper'}
           </button>
         </div>
       </Sheet>
@@ -390,7 +499,7 @@ const AR_BANNER = [
   'A is false, but R is true.',
 ];
 
-function QuestionBlock({ q, showArBanner }: { q: PaperQuestion; showArBanner: boolean }) {
+function QuestionBlock({ q, showArBanner, paperMode = false }: { q: PaperQuestion; showArBanner: boolean; paperMode?: boolean }) {
   const t = textFor(q.subject);
   const s = useStore(mockExams);
   const disabled = s.phase !== 'writing';
@@ -404,7 +513,15 @@ function QuestionBlock({ q, showArBanner }: { q: PaperQuestion; showArBanner: bo
         <div className="min-w-0 flex-1">
           {q.kind === 'case' ? <div className="mock-source"><p className="mock-source-label">Read the source and answer the questions that follow.</p><p>{t(q.stem)}</p></div>
             : <p className="mock-q-stem">{q.kind === 'ar' ? arStem(t(q.stem)) : t(q.stem)}</p>}
-          {(q.kind === 'mcq' || q.kind === 'ar') && q.options && (
+          {(q.kind === 'mcq' || q.kind === 'ar') && q.options && paperMode && (
+            <div className="mock-options">
+              {q.options.map((o, i) => (
+                <div key={i} className="mock-option is-static scan-option-static"><span className="mock-bubble">{'abcd'[i]}</span><span>{t(o)}</span></div>
+              ))}
+              <WriteSpace label={`${q.n}`} mcq />
+            </div>
+          )}
+          {(q.kind === 'mcq' || q.kind === 'ar') && q.options && !paperMode && (
             <div className="mock-options" role="radiogroup" aria-label={`Question ${q.n}`}>
               {q.options.map((o, i) => {
                 const on = s.answers[answerKey(q.item_id)]?.selectedIndex === i;
@@ -417,18 +534,39 @@ function QuestionBlock({ q, showArBanner }: { q: PaperQuestion; showArBanner: bo
               })}
             </div>
           )}
-          {(q.kind === 'short2' || q.kind === 'short3' || q.kind === 'long5') && (
+          {paperMode && (q.kind === 'short2' || q.kind === 'short3' || q.kind === 'long5') && (
+            <WriteSpace label={`${q.n}`} lines={SPACE_LINES[q.kind]} />
+          )}
+          {!paperMode && (q.kind === 'short2' || q.kind === 'short3' || q.kind === 'long5') && (
             <AnswerBox itemId={q.item_id} part="" rows={q.kind === 'long5' ? 9 : q.kind === 'short3' ? 6 : 4} hint={WORDS[q.kind]} disabled={disabled} />
           )}
           {q.kind === 'case' && (q.parts ?? []).map((pt) => (
             <div key={pt.label} className="mock-part">
               <p className="mock-q-stem"><b>{pt.label}.</b> {t(pt.question)} <span className="mock-part-marks">({pt.marks})</span></p>
-              <AnswerBox itemId={q.item_id} part={pt.label} rows={pt.marks > 1 ? 4 : 2} disabled={disabled} />
+              {!paperMode && <AnswerBox itemId={q.item_id} part={pt.label} rows={pt.marks > 1 ? 4 : 2} disabled={disabled} />}
+              {paperMode && <WriteSpace label={`${q.n} ${pt.label}`} lines={pt.marks > 1 ? 4 : 2} />}
             </div>
           ))}
         </div>
         <span className="mock-q-marks">{q.marks}</span>
       </div>
+    </div>
+  );
+}
+
+/** Ruled lines per written question on the printed paper (owner 2026-12-15). */
+const SPACE_LINES: Record<string, number> = { short2: 4, short3: 6, long5: 10 };
+
+/**
+ * Owner 2026-12-15: the answer space on the paper-mode paper, so the student writes ON the printout and photographs it.
+ * The printed label "Answer 9" / "Answer 12 A" / "Answer 3: [ ]" is what the AI reader uses as the question number
+ * (backend exam-scan-read.ts PRINTED ANSWER PAPER), so keep this wording in step with that prompt.
+ */
+function WriteSpace({ label, lines = 4, mcq = false }: { label: string; lines?: number; mcq?: boolean }) {
+  if (mcq) return <p className="scan-space-mcq">Answer {label}: <span className="scan-space-box" aria-hidden /> <small>write ONE letter</small></p>;
+  return (
+    <div className="scan-space" style={{ ['--lines' as string]: lines }}>
+      <span className="scan-space-label">Answer {label}</span>
     </div>
   );
 }
@@ -473,18 +611,22 @@ function Marking() {
 // Statement of marks + suggestions + answer key
 // =====================================================================================================================
 function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
+  const paperMode = r.mode === 'paper';
   const pct = r.max_score ? Math.round((100 * Number(r.score)) / Number(r.max_score)) : 0;
   const minutes = Math.round(r.limit_seconds / 60);
   const router = useRouter();
+  const note = useStore(mockExams).note;
   // The statement opens in the Exam Hall: go to the Online Class with that chapter's map open.
   const goRevise = (chapterId: string) => { closeMockScreen(); openChapterMapSoon(chapterId); router.push('/class'); };
+  if (r.status === 'failed') return <FailedPaper r={r} />;
   return (
     <>
       <div className="mock-bar">
         <span className="mock-bar-title">Statement of Marks · {PAPER_INFO[r.paper].title}</span>
-        <button type="button" className="mock-btn is-soft" onClick={printStatement}><Printer className="h-4 w-4" aria-hidden /> Save as PDF</button>
+        <button type="button" className="mock-btn is-soft" onClick={() => printSheet('Statement of Marks - VigyanVerse AI')}><Printer className="h-4 w-4" aria-hidden /> Save as PDF</button>
         <button type="button" className="mock-btn" onClick={closeMockScreen}>Back to class</button>
       </div>
+      {note && <p className="mock-confirm" role="alert">{note}</p>}
       <Sheet className="mock-print">
         <PaperHeader paper={r.paper} name={name} roll={roll} date={r.submitted_at} minutes={minutes} marks={Number(r.max_score)} fee={r.fee_paise} />
         <section className="mock-marks-card">
@@ -520,7 +662,7 @@ function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
                 <li key={w.chapterId}>
                   <b>Ch {w.number}. {w.title}</b>: {w.pct}% of the marks.
                   {w.sections.length ? <> Revise sections {w.sections.join(', ')} (the points you missed are marked below).</> : ' Read the answer key below.'}{' '}
-                  <button type="button" className="mock-link no-print" onClick={() => goRevise(w.chapterId)}>Revise it in the Online Class</button>
+                  <button type="button" className="mock-link no-print" onClick={() => goRevise(w.chapterId)}>{paperMode ? 'Learn it again' : 'Revise it in the Online Class'}</button>
                 </li>
               ))}
             </ul>
@@ -530,12 +672,44 @@ function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
 
         <section>
           <p className="mock-h">Answer key and examiner&apos;s comments</p>
-          {r.questions.map((q) => <ReviewBlock key={q.item_id} q={q} />)}
+          {r.questions.map((q) => <ReviewBlock key={q.item_id} q={q} paperMode={paperMode} />)}
         </section>
+        {paperMode && !!r.unmatched?.length && (
+          <section className="scan-unmatched">
+            <p className="mock-h">Found on your pages but not matched to a question</p>
+            <p className="text-sm opacity-75">These were not marked. Next time, write the question number before every answer.</p>
+            <ul>{r.unmatched.map((u, i) => <li key={i}><b>{u.label || '(no number)'}</b>: <ReadText text={u.text} /></li>)}</ul>
+          </section>
+        )}
         <p className="mock-end">*** End of the statement ***</p>
+        {paperMode && <p className="scan-official">Practice marks from an AI examiner. Not an official CBSE result.</p>}
       </Sheet>
     </>
   );
+}
+
+/** A paper-mode paper the examiner could not mark (scanexam.txt 6.5): refunded, no keys or schemes. */
+function FailedPaper({ r }: { r: Review }) {
+  return (
+    <>
+      <div className="mock-bar">
+        <span className="mock-bar-title">{PAPER_INFO[r.paper].title} paper · not marked</span>
+        <button type="button" className="mock-btn" onClick={closeMockScreen}>Back to the Exam Hall</button>
+      </div>
+      <Sheet className="scan-fail">
+        <p className="font-display text-2xl">We could not mark this paper.</p>
+        <p className="max-w-xl">{failNote(r.fail_reason)}</p>
+        <p className="font-hand text-lg">Your fee is back.</p>
+      </Sheet>
+    </>
+  );
+}
+
+/** What the examiner read: "[could not read clearly]" in brick red, never guessed. */
+const UNCLEAR = '[could not read clearly]';
+function ReadText({ text }: { text: string }) {
+  const bits = text.split(UNCLEAR);
+  return <>{bits.map((b, i) => <span key={i}>{b}{i < bits.length - 1 && <span className="scan-unclear">{UNCLEAR}</span>}</span>)}</>;
 }
 
 /**
@@ -543,7 +717,7 @@ function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
  * the statement alone in a clean print window, with the page's own styles and fonts, zero page margin (Chrome then
  * prints no header / footer) and 12 mm padding instead. Pop-ups blocked: print in place (body.mock-printing rules).
  */
-function printStatement() {
+function printSheet(docTitle: string) {
   const node = document.querySelector('.mock-print');
   const w = node ? window.open('', '_blank') : null;
   if (!node || !w) {
@@ -556,7 +730,7 @@ function printStatement() {
   const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((el) => el.outerHTML).join('\n');
   w.document.open();
   w.document.write(`<!doctype html><html class="${document.documentElement.className}"><head><meta charset="utf-8">
-<title>Statement of Marks - VigyanVerse AI</title><base href="${location.origin}/">${styles}
+<title>${docTitle}</title><base href="${location.origin}/">${styles}
 <style>@page { size: A4; margin: 0; } html, body { background: #fffdf6 !important; margin: 0; }
 body { padding: 12mm; } .mock-sheet { box-shadow: none !important; margin: 0 !important; padding: 0 !important; }
 .no-print { display: none !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style>
@@ -587,6 +761,39 @@ export function chemText(text: string): string {
   return out;
 }
 const plain = (s: string) => s;
+/**
+ * After "Re-check this answer" (owner 2026-12-16: "Re-checked: 1 → 1" looked like nothing happened): a friendly note,
+ * written by CODE from the two saved marks (no AI): up = good news (green), same = the mark stands (sepia), down = brick.
+ * Shown again whenever the result is reopened.
+ */
+function RecheckNote({ before, after }: { before: number; after: number | null }) {
+  const b = Number(before);
+  const a = Number(after ?? 0);
+  const marks = (n: number) => `${fmt(n)} ${n === 1 ? 'mark' : 'marks'}`;
+  if (a > b) {
+    return (
+      <p className="scan-recheck-note is-up" role="status">
+        <strong>Good news!</strong> A second examiner looked again and found more in your answer:{' '}
+        <strong>{fmt(b)} → {marks(a)}</strong>. Your total is updated.
+      </p>
+    );
+  }
+  if (a < b) {
+    return (
+      <p className="scan-recheck-note is-down" role="status">
+        <strong>A second examiner looked again: {fmt(b)} → {marks(a)}.</strong> The marking scheme below shows which point
+        was not fully there. Your total is updated.
+      </p>
+    );
+  }
+  return (
+    <p className="scan-recheck-note is-same" role="status">
+      <strong>Checked again: your mark stays at {marks(a)}.</strong> A second examiner agrees with the first marking. The
+      marking scheme below shows {a > 0 ? 'what earned it' : 'what the answer needs'}.
+    </p>
+  );
+}
+
 const textFor = (subject: string) => (subject === "chemistry" ? chemText : plain);
 
 /**
@@ -612,7 +819,7 @@ function citeLine(cites: ReviewQuestion['citations']): string {
 const pageOf = (p: { page_start: number; page_end: number }) => `p. ${p.page_start}${p.page_end !== p.page_start ? `-${p.page_end}` : ''}`;
 const secOf = (ref?: string) => (ref ? ref.split(':')[0] : '');
 
-function ReviewBlock({ q }: { q: ReviewQuestion }) {
+function ReviewBlock({ q, paperMode = false }: { q: ReviewQuestion; paperMode?: boolean }) {
   const t = textFor(q.subject);
   const got = q.answers.reduce((n, a) => n + Number(a.marks_awarded ?? 0), 0);
   return (
@@ -633,17 +840,18 @@ function ReviewBlock({ q }: { q: ReviewQuestion }) {
                     </div>
                   ))}
                 </div>
-                <p className="text-sm">{sel === null ? 'You left this blank.' : sel === q.answer_index ? 'Your answer is right.' : `You chose ${'ABCD'[sel]}.`} {t(q.explanation ?? '')}</p>
+                {paperMode && <p className="text-sm"><span className="mock-label">What the examiner read: </span>{q.answers[0]?.answer_text ? <ReadText text={q.answers[0].answer_text} /> : <i>No answer found on your pages</i>}</p>}
+                <p className="text-sm">{sel === null ? (paperMode ? (q.answers[0]?.answer_text ? 'The examiner could not tell which ONE option you chose (0 marks).' : '') : 'You left this blank.') : sel === q.answer_index ? 'Your answer is right.' : `You chose ${'ABCD'[sel]}.`} {t(q.explanation ?? '')}</p>
               </>
             );
           })()}
           {(q.kind === 'short2' || q.kind === 'short3' || q.kind === 'long5') && (
-            <WrittenReview t={t} answer={q.answers[0]} points={q.points ?? []} model={q.explanation} />
+            <WrittenReview t={t} answer={q.answers[0]} points={q.points ?? []} model={q.explanation} paperMode={paperMode} itemId={q.item_id} part="" />
           )}
           {q.kind === 'case' && (q.parts ?? []).map((pt) => (
             <div key={pt.label} className="mock-part">
               <p className="mock-q-stem"><b>{pt.label}.</b> {t(pt.question)} <span className="mock-part-marks">({pt.marks})</span></p>
-              <WrittenReview t={t} answer={q.answers.find((a) => a.part === pt.label)} points={pt.points ?? []} model={pt.answer ?? null} />
+              <WrittenReview t={t} answer={q.answers.find((a) => a.part === pt.label)} points={pt.points ?? []} model={pt.answer ?? null} paperMode={paperMode} itemId={q.item_id} part={pt.label} />
             </div>
           ))}
           {!!q.citations?.length && <p className="text-xs opacity-70">NCERT: Ch {q.chapter_number}, {citeLine(q.citations)}</p>}
@@ -654,23 +862,38 @@ function ReviewBlock({ q }: { q: ReviewQuestion }) {
   );
 }
 
-function WrittenReview({ t, answer, points, model }: { t: (s: string) => string; answer?: ReviewQuestion['answers'][number]; points: { id: string; point: string; page_start: number; page_end: number; ref?: string; numeric?: { answer: string } }[]; model: string | null }) {
+function WrittenReview({ t, answer, points, model, paperMode = false, itemId, part }: { t: (s: string) => string; answer?: ReviewQuestion['answers'][number]; points: { id: string; point: string; page_start: number; page_end: number; ref?: string; numeric?: { answer: string } }[]; model: string | null; paperMode?: boolean; itemId: string; part: string }) {
+  const s = useStore(mockExams);
+  const busy = s.rechecking === answerKey(itemId, part);
+  const canRecheck = paperMode && !!answer?.answer_text && answer.status === 'marked' && !answer.rechecked;
   return (
     <div className="space-y-1.5">
       <div className="mock-your-answer">
-        <p className="mock-label">Your answer</p>
-        <p className={clsx(!answer?.answer_text && 'italic opacity-60')}>{answer?.answer_text ? t(answer.answer_text) : 'Left blank'}</p>
+        <p className="mock-label">{paperMode ? 'What the examiner read' : 'Your answer'}</p>
+        <p className={clsx(!answer?.answer_text && 'italic opacity-60', paperMode && 'whitespace-pre-wrap')}>
+          {answer?.answer_text ? (paperMode ? <ReadText text={t(answer.answer_text)} /> : t(answer.answer_text)) : paperMode ? 'No answer found on your pages' : 'Left blank'}
+        </p>
+        {paperMode && answer?.answer_text?.includes('[Diagram]') && <p className="scan-diagram-note">Diagram marked from a description of your drawing (AI suggested).</p>}
+        {answer?.rechecked && answer.marks_before_recheck != null && <RecheckNote before={answer.marks_before_recheck} after={answer.marks_awarded} />}
+        {canRecheck && (
+          <div className="scan-recheck no-print">
+            <button type="button" className="mock-btn is-soft" disabled={!!s.rechecking} onClick={() => void recheck(itemId, part)}>
+              {busy ? 'Re-checking...' : 'Re-check this answer (free, once; marks may go up or down)'}
+            </button>
+          </div>
+        )}
         {answer?.status === 'failed' && <p className="text-xs text-[#9b3a2a]">The examiner could not check this answer (0 given).</p>}
         {answer?.nice && answer.answer_text && <p className="mock-examiner">{answer.nice}</p>}
       </div>
-      <p className="mock-label">Marking scheme (1 mark each)</p>
+      <p className="mock-label">Marking scheme (1 mark each; ½ when correct but incomplete)</p>
       <ul className="mock-scheme">
         {points.map((p, i) => {
-          const st = answer?.point_marks?.find((m) => m.id === `p${i + 1}`)?.status ?? 'missing';
+          const pm = answer?.point_marks?.find((m) => m.id === `p${i + 1}`);
+          const st = pm?.status ?? 'missing';
           return (
-            <li key={p.id + i} className={clsx(st === 'explained' ? 'is-got' : 'is-missed')}>
-              <span aria-hidden>{st === 'explained' ? '✓' : st === 'wrong' ? '✗' : '–'}</span>
-              <span>{t(p.point)} <span className="opacity-60">{p.numeric ? '(checked by the calculator: the number and its unit)' : <>(NCERT {secOf(p.ref) ? `${secOf(p.ref)}, ` : ''}{pageOf(p)})</>}</span>{st === 'wrong' ? ' · your answer had this wrong' : st === 'missing' ? (p.numeric ? ' · not found in your answer' : ' · missing in your answer') : ''}</span>
+            <li key={p.id + i} className={clsx(st === 'explained' ? 'is-got' : st === 'partial' ? 'is-half' : 'is-missed')}>
+              <span aria-hidden>{st === 'explained' ? '✓' : st === 'partial' ? '½' : st === 'wrong' ? '✗' : '–'}</span>
+              <span>{t(p.point)} <span className="opacity-60">{p.numeric ? '(checked by the calculator: the number and its unit)' : <>(NCERT {secOf(p.ref) ? `${secOf(p.ref)}, ` : ''}{pageOf(p)})</>}</span>{st === 'partial' ? (pm?.lacks ? ` · half a mark: your answer is right but leaves out ${t(pm.lacks)}` : ' · half a mark: your answer is right but leaves out part of this') : st === 'wrong' ? ' · your answer had this wrong' : st === 'missing' ? (p.numeric ? ' · not found in your answer' : ' · missing in your answer') : ''}</span>
             </li>
           );
         })}
