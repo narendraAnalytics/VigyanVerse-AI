@@ -50,6 +50,7 @@ export const STORY = {
     plans: [
       { title: 'Online mock exams', text: 'Board-style practice papers on the website: click the MCQs, and type your written answers or send a photo of each one. MCQs are marked by code, written answers against the marking points.' },
       { title: 'Check my handwritten answer', text: 'Take a photo of an answer you wrote on paper, diagram included, and see which points you got, which you missed and where your first wrong step is.' },
+      { title: 'Write your mock paper on paper', text: 'Write a board-style mock paper with pen and paper, photograph your answer pages, and an AI examiner marks every answer against the marking scheme. Re-check any answer once, free.' },
       { title: 'Scan the exam paper', text: 'For schools: teachers scan their class’s answer booklets, AI suggests marks, the teacher checks and approves every mark, and each student then gets the topics they missed taught again.' },
       { title: 'More languages', text: 'Learn and ask in your own Indian language. Every translation will be checked by native speakers, never left to a machine alone.' },
       { title: 'More subjects', text: 'More subjects after Science, starting with the ones Class 10 students ask for most.' },
