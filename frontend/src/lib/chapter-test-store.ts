@@ -64,21 +64,34 @@ const saveDraft = () => {
   try { localStorage.setItem(draftKey(s.active.assessmentId), JSON.stringify({ answers: s.answers, index: s.index })); } catch { /* private mode */ }
 };
 
-/** Which chapters have tests, and the student's own before / after rows (RLS: own rows only). */
-export async function loadChapterTests(force = false): Promise<void> {
+/** Whose scores are loaded (2026-12-16: on a shared device the next student once saw the last one's scores). */
+let owner: string | null = null;
+
+/**
+ * Which chapters have tests, and the student's own before / after rows (RLS: own rows only). Pass the signed-in user's
+ * id from the page: another student = start empty and load again; a load that finishes after a switch is dropped.
+ */
+export async function loadChapterTests(force = false, userId?: string): Promise<void> {
+  if (userId !== undefined && userId !== owner) {
+    owner = userId;
+    chapterTests.reset();
+    force = true;
+  }
   if (chapterTests.get().loaded && !force) return;
+  const who = owner;
   try {
     const ready = await rpc<string[] | { chapter_tests_ready: string }[]>('chapter_tests_ready');
     const ids = (ready ?? []).map((r) => (typeof r === 'string' ? r : r.chapter_tests_ready));
     const { data, error } = await supabase().from('chapter_gains')
       .select('chapter_id, pre_status, pre_assessment, pre_score, pre_max, post_assessment, post_score, post_max');
+    if (who !== owner) return;
     if (error) throw error;
     const gains: Record<string, Gain> = {};
     for (const g of (data as Gain[] | null) ?? []) gains[g.chapter_id] = g;
     chapterTests.set({ loaded: true, ready: ids, gains });
   } catch {
     // No tests offered when this fails: the class goes on as before.
-    chapterTests.set({ loaded: true });
+    if (who === owner) chapterTests.set({ loaded: true });
   }
 }
 

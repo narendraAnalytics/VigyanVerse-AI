@@ -154,8 +154,12 @@ export function openChapterMapSoon(chapterId: string) {
 export async function loadClass(userId: string, force = false): Promise<void> {
   const s = classroom.get();
   if ((s.loaded || s.loading) && !force && uid === userId) return;
-  // Another student on this device: drop the last one's exam questions, draft, result and best scores (shared devices).
-  if (uid !== userId) examStore.set(examEmpty());
+  // Another student on this device (shared devices): nothing of the last one stays on screen, not even while loading
+  // or when loading fails: the class goes back to its empty start, and so does the Exam corner.
+  if (uid !== userId) {
+    classroom.reset();
+    examStore.reset();
+  }
   uid = userId;
   classroom.set({ loading: true, error: null, muted: readLocal('muted') === '1', rate: Number(readLocal('rate')) || 1 });
   try {
@@ -168,6 +172,7 @@ export async function loadClass(userId: string, force = false): Promise<void> {
     ]);
     const paid = await db.from('class_lesson_paid').select('topic_id').limit(400);
     const paidLessons = paid.error ? [] : ((paid.data as { topic_id: string }[] | null) ?? []).map((r) => r.topic_id);
+    if (uid !== userId) return; // another student signed in while this loaded: drop it
     if (topics.error || entries.error) throw new Error('load');
     const byTopic: Record<string, ClassEntry> = {};
     for (const e of (entries.data as ClassEntry[] | null) ?? []) byTopic[e.topic_id] = e;
@@ -197,6 +202,7 @@ export async function loadClass(userId: string, force = false): Promise<void> {
     // A chapter asked for from another page (Exam Hall: 'Revise it in the Online Class') opens once the class is loaded.
     if (pendingMap) { const id = pendingMap; pendingMap = null; openChapterMap(id); }
   } catch {
+    if (uid !== userId) return;
     classroom.set({ loading: false, error: 'Could not open the classroom. Check your connection and try again.' });
   }
 }
@@ -1652,8 +1658,7 @@ export interface ExamResult {
   scheme: { id: string; status: 'explained' | 'wrong' | 'missing'; point: string | null; page: string; studentQuote: string | null }[];
   spoken: string; audio: { audioBase64: string; mime: string } | null;
 }
-/** A fresh Exam corner (also used when another student signs in on this device: nothing of the last one stays). */
-const examEmpty = () => ({
+export const examStore = createStore({
   exams: [] as ExamQuestion[],
   current: null as ExamQuestion | null,
   draft: '',
@@ -1667,7 +1672,6 @@ const examEmpty = () => ({
   /** Per chapter: its questions' marks + best score (null = not tried), for the "Board questions" step box. */
   summary: {} as Record<string, { id: string; marks: 3 | 5; best: number | null }[]>,
 });
-export const examStore = createStore(examEmpty());
 
 function examSummary(exams: ExamQuestion[], best: Record<string, number>) {
   return exams.map((q) => ({ id: q.id, marks: q.marks, best: best[q.id] ?? null }));

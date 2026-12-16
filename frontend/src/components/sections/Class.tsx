@@ -67,7 +67,7 @@ export function ClassLeft() {
       void loadClass(auth.user.id);
       // Measured learning: which chapters have a before / after check, and the student's own results; one
       // "active today" mark per device per day for the retention numbers (featur1.txt).
-      void loadChapterTests();
+      void loadChapterTests(false, auth.user.id);
       void noteActiveDay(auth.user.id);
     }
   }, [preview, ready, auth.user]);
