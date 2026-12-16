@@ -1,6 +1,7 @@
 'use client';
 
 import { createStore } from './store';
+import { onStudentChange, studentGen } from './student-switch';
 import { api, ApiError } from './api';
 import { supabase } from './supabase';
 import { hasCredits } from './wallet-store';
@@ -46,9 +47,18 @@ const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', '
 
 export const docs = createStore({ list: [] as UploadedDoc[], busy: null as string | null, error: null as string | null });
 
+// Sign-out / another student (student-switch.ts): the photo list goes, and so do the in-browser photo links.
+onStudentChange(() => {
+  for (const p of photoUrls.values()) void p.then((u) => { if (u) URL.revokeObjectURL(u); });
+  photoUrls.clear();
+  docs.reset();
+});
+
 export async function loadDocs() {
+  const g = studentGen();
   const { data } = await supabase().from('uploaded_documents')
     .select('id, kind, status, needs_review, created_at, extracted_text, storage_key').order('created_at', { ascending: false }).limit(20);
+  if (g !== studentGen()) return; // another student signed in while this loaded
   docs.set({ list: (data as UploadedDoc[] | null) ?? [] });
 }
 
@@ -58,6 +68,7 @@ export async function uploadAndRead(file: File, kind: DocKind, userId: string): 
   if (file.size > MAX_UPLOAD_BYTES) { docs.set({ error: 'That photo is over 4 MB. Try a smaller one.' }); return null; }
   if (!hasCredits('photo_read', 'read a photo of your notes')) return null;
   docs.set({ busy: 'Uploading your photo…', error: null });
+  const g = studentGen();
   const client = supabase();
   try {
     const key = `${userId}/${crypto.randomUUID()}.${EXT[file.type]}`;
@@ -73,11 +84,12 @@ export async function uploadAndRead(file: File, kind: DocKind, userId: string): 
     await loadDocs();
     return id;
   } catch (e) {
+    if (g !== studentGen()) return null;
     docs.set({ error: e instanceof ApiError ? e.message : 'Something went wrong. Try again.' });
     await loadDocs();
     return null;
   } finally {
-    docs.set({ busy: null });
+    if (g === studentGen()) docs.set({ busy: null });
   }
 }
 

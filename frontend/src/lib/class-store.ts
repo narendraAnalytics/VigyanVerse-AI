@@ -7,6 +7,7 @@
 import { api, ApiError, fetchChapters, type AnswerReply, type Chapter, type ClassCheckReply, type StepReply, type Subject } from './api';
 import { createStore } from './store';
 import { supabase } from './supabase';
+import { onStudentChange, studentGen } from './student-switch';
 import { explainerUrl } from './explainers';
 import { hasCredits, isLocked, priceOf, wallet } from './wallet-store';
 import { HEAD_TEACHER, teacherForSubject, type Teacher, type TeacherId } from './class-teachers';
@@ -1673,6 +1674,17 @@ export const examStore = createStore({
   summary: {} as Record<string, { id: string; marks: 3 | 5; best: number | null }[]>,
 });
 
+// Sign-out / another student (student-switch.ts): the teacher stops talking, no nudge fires, and the class + Exam corner
+// go back to their empty start. `uid = ''` also makes loadClass / openExams / peekExams drop a load still on its way.
+onStudentChange(() => {
+  stopVoice();
+  clearIdle();
+  uid = '';
+  pendingMap = null;
+  classroom.reset();
+  examStore.reset();
+});
+
 function examSummary(exams: ExamQuestion[], best: Record<string, number>) {
   return exams.map((q) => ({ id: q.id, marks: q.marks, best: best[q.id] ?? null }));
 }
@@ -1751,8 +1763,10 @@ export async function submitExam(): Promise<void> {
   say('bindu', 'Hmm, let me see what you wrote…');
   void playVoice(clip('letmesee'));
   examStore.set({ busy: true, error: null });
+  const g = studentGen();
   try {
     const r = await api.classExam({ examId: q.id, answer, voice: voiceOn });
+    if (g !== studentGen()) return; // another student signed in while this was marked
     const best = { ...examStore.get().best, [q.id]: Math.max(examStore.get().best[q.id] ?? 0, r.score) };
     const summary = { ...examStore.get().summary, [q.chapter_id]: examSummary(examStore.get().exams, best) };
     examStore.set({ busy: false, result: r, best, summary });
@@ -1762,6 +1776,7 @@ export async function submitExam(): Promise<void> {
     if (src) await playVoice(src);
     armIdle();
   } catch (e) {
+    if (g !== studentGen()) return;
     examStore.set({ busy: false, error: e instanceof ApiError ? e.message : 'Something went wrong. Try again.' });
     say('bindu', 'Oh, my pen stopped working for a moment. Please tap Mark my answer once more.');
   }

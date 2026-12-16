@@ -8,6 +8,7 @@
 import { api, ApiError, rpc, type QuizReview } from './api';
 import { createStore } from './store';
 import { supabase } from './supabase';
+import { onStudentChange, studentGen } from './student-switch';
 
 export type TestKind = 'chapter_pre' | 'chapter_post';
 
@@ -66,6 +67,10 @@ const saveDraft = () => {
 
 /** Whose scores are loaded (2026-12-16: on a shared device the next student once saw the last one's scores). */
 let owner: string | null = null;
+// Sign-out / another student (student-switch.ts): empty, and loads still on their way are dropped (owner + studentGen).
+onStudentChange(() => { owner = null; chapterTests.reset(); });
+/** True when another student signed in since `g` was read: drop the reply. */
+const stale = (g: number) => g !== studentGen();
 
 /**
  * Which chapters have tests, and the student's own before / after rows (RLS: own rows only). Pass the signed-in user's
@@ -116,9 +121,11 @@ const START_NOTES: Record<string, string> = {
 /** Start (or resume) a test. Returns false when the server said no (a note says why). */
 export async function startTest(chapterId: string, kind: TestKind): Promise<boolean> {
   chapterTests.set({ phase: 'starting', note: null, result: null, review: null });
+  const g = studentGen();
   try {
     const r = await rpc<{ status: string; assessment_id?: string; started_at?: string; limit_seconds?: number }>(
       'start_chapter_test', { p_chapter: chapterId, p_kind: kind });
+    if (stale(g)) return false;
     if (r.status !== 'started' && r.status !== 'resumed') {
       chapterTests.set({ phase: 'idle', note: START_NOTES[r.status] ?? 'The check could not start.' });
       await loadChapterTests(true);
@@ -129,6 +136,7 @@ export async function startTest(chapterId: string, kind: TestKind): Promise<bool
     if (links.error) throw links.error;
     const ids = (links.data as { question_id: string; position: number }[]).map((l) => l.question_id);
     const qs = await supabase().from('questions').select('id, type, stem, options').in('id', ids);
+    if (stale(g)) return false;
     if (qs.error) throw qs.error;
     const byId = new Map((qs.data as Omit<TestQuestion, 'position'>[]).map((q) => [q.id, q]));
     const questions = (links.data as { question_id: string; position: number }[])
@@ -148,6 +156,7 @@ export async function startTest(chapterId: string, kind: TestKind): Promise<bool
     if (kind === 'chapter_pre') await loadChapterTests(true);
     return true;
   } catch (e) {
+    if (stale(g)) return false;
     chapterTests.set({ phase: 'idle', note: e instanceof ApiError ? e.message : 'The check could not start. Please try again.' });
     return false;
   }
@@ -182,8 +191,10 @@ export async function submitTest(): Promise<void> {
     if (q.type === 'numeric' && a?.answerText?.trim()) return [{ questionId: q.id, answerText: a.answerText.trim() }];
     return [];
   });
+  const g = studentGen();
   try {
     const r = (await api.answerEvaluate({ assessmentId: active.assessmentId, answers })) as unknown as Submitted;
+    if (stale(g)) return;
     try { localStorage.removeItem(draftKey(active.assessmentId)); } catch { /* ignore */ }
     chapterTests.set({
       phase: 'result', active: null, answers: {}, index: 0,
@@ -194,6 +205,7 @@ export async function submitTest(): Promise<void> {
     });
     await loadChapterTests(true);
   } catch (e) {
+    if (stale(g)) return;
     if (e instanceof ApiError && e.code === 'already_submitted') {
       chapterTests.set({ phase: 'idle', active: null, note: 'This check was already handed in.' });
       await loadChapterTests(true);
@@ -222,13 +234,16 @@ export async function openReview(chapterId: string, opts: { fromResult?: boolean
   const g = chapterTests.get().gains[chapterId];
   const hasPre = preHandedIn(g);
   if (!g || (!hasPre && !g.post_assessment)) return;
+  const gen = studentGen();
   try {
     const [pre, post] = await Promise.all([
       hasPre ? rpc<QuizReview>('quiz_review', { p_assessment: g.pre_assessment }) : Promise.resolve(null),
       g.post_assessment ? rpc<QuizReview>('quiz_review', { p_assessment: g.post_assessment }) : Promise.resolve(null),
     ]);
+    if (stale(gen)) return;
     chapterTests.set({ phase: 'review', review: { chapterId, pre, post, fromResult: !!opts.fromResult } });
   } catch {
+    if (stale(gen)) return;
     chapterTests.set({ note: 'The answers could not be loaded. Please try again.' });
   }
 }

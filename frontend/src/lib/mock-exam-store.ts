@@ -10,6 +10,7 @@ import { api, ApiError, rpc } from './api';
 import { supabase } from './supabase';
 import { loadActivity, openAddMoney, refreshBalance } from './wallet-store';
 import { createStore } from './store';
+import { onStudentChange, studentGen } from './student-switch';
 import { removePageObject, shrinkPhoto, signedThumbs, judgeQuality, uploadPage, type ScanProblem } from './scan-upload';
 
 export type MockPaperId = 'biology' | 'chemistry' | 'physics' | 'final' | 'chapter';
@@ -116,6 +117,11 @@ interface State {
 const SCAN_IDLE = { mode: 'typed' as MockMode, pages: [] as ScanPage[], adding: 0, rejected: null, uploadDeadline: null, uploadExtended: false, sentPages: null, rechecking: null };
 const initial: State = { loaded: false, papers: [], attempts: [], chapterTests: [], chapterPricePaise: null, phase: 'idle', paper: null, answers: {}, pending: null, review: null, note: null, rollNo: null, arrived: [], writtenAsk: null, ...SCAN_IDLE };
 export const mockExams = createStore<State>(initial);
+// Sign-out / another student (student-switch.ts): photo previews freed, the Exam Hall empty. With no paper open the
+// upload / photo steps stop by themselves (they check the paper after every wait); the rest check studentGen().
+onStudentChange(() => { dropThumbs(mockExams.get().pages); mockExams.reset(); });
+/** True when another student signed in since `g` was read: drop the reply. */
+const stale = (g: number) => g !== studentGen();
 
 /** The feature is hidden on the live site until launch (owner 2026-12-09: testing first). */
 export const MOCK_OPEN = process.env.NEXT_PUBLIC_MOCK_OPEN === '1';
@@ -132,18 +138,20 @@ const draftKey = (attemptId: string) => `vv-mock:${attemptId}`;
 export const answerKey = (itemId: string, part = '') => `${itemId}|${part}`;
 
 export async function loadMockStatus(): Promise<void> {
+  const g = studentGen();
   try {
     const [r, roll] = await Promise.all([
       rpc<{ papers: PaperStatus[]; attempts: AttemptRow[]; chapter_tests?: ChapterTestStatus[]; chapter_price_paise?: number | null }>('mock_status'),
       // own row only (RLS); a missing column (before migration student-roll-numbers) just means no roll number yet
       supabase().from('students').select('roll_no').limit(1).then((x) => (x.error ? null : ((x.data as { roll_no: number | null }[] | null)?.[0]?.roll_no ?? null))),
     ]);
+    if (stale(g)) return;
     mockExams.set({
       loaded: true, papers: r.papers ?? [], attempts: r.attempts ?? [], rollNo: roll,
       chapterTests: r.chapter_tests ?? [], chapterPricePaise: r.chapter_price_paise ?? null,
     });
   } catch {
-    mockExams.set({ loaded: true });
+    if (!stale(g)) mockExams.set({ loaded: true });
   }
 }
 
@@ -160,10 +168,12 @@ const START_NOTES: Record<string, string> = {
  */
 export async function startPaper(paper: MockPaperId, mode: MockMode = 'typed', chapterId?: string | null): Promise<void> {
   mockExams.set({ phase: 'starting', note: null, review: null, ...SCAN_IDLE, mode });
+  const g = studentGen();
   try {
     const r = await rpc<{ status: string; paper?: Paper; balance_paise?: number; price_paise?: number }>('start_mock_paper', {
       p_paper: paper, p_mode: mode, p_chapter: chapterId ?? null,
     });
+    if (stale(g)) return;
     if ((r.status === 'started' || r.status === 'resumed') && r.paper) {
       // The fee is charged inside start_mock_paper (a database call, not an Edge Function), so no balancePaise comes
       // back: re-read the balance + recent activity, which also refreshes this month's receipt (owner test 2026-12-09:
@@ -196,6 +206,7 @@ export async function startPaper(paper: MockPaperId, mode: MockMode = 'typed', c
     }
     mockExams.set({ phase: 'idle', note: START_NOTES[r.status] ?? 'The paper could not start. Please try again.' });
   } catch (e) {
+    if (stale(g)) return;
     mockExams.set({ phase: 'idle', note: e instanceof ApiError ? e.message : 'The paper could not start. Please try again.' });
   }
 }
@@ -226,38 +237,48 @@ export async function handIn(): Promise<void> {
       return t ? [{ itemId: q.item_id, part, answerText: t.slice(0, 3000) }] : [];
     });
   });
+  const g = studentGen();
   try {
     const r = await api.mockExam({ action: 'submit', attemptId: paper.attempt_id, answers });
+    if (stale(g)) return;
     try { localStorage.removeItem(draftKey(paper.attempt_id)); } catch { /* ignore */ }
     if (r.status === 'done') { await openMockReview(paper.attempt_id); return; }
     mockExams.set({ phase: 'marking', pending: r.pending ?? null });
     await keepMarking(paper.attempt_id);
   } catch (e) {
+    if (stale(g)) return;
     mockExams.set({ phase: 'writing', note: e instanceof ApiError ? e.message : 'Could not hand in. Check your internet and press Hand in again.' });
   }
 }
 
 /** The examiner marks the written answers in rounds (~20 s each) until all are done. */
 async function keepMarking(attemptId: string): Promise<void> {
+  const g = studentGen();
   for (let i = 0; i < 12; i++) {
+    if (stale(g)) return; // another student signed in: stop (the paper is safe; marking continues when reopened)
     try {
       const r = await api.mockExam({ action: 'mark', attemptId });
+      if (stale(g)) return;
       if (r.status === 'done') { await openMockReview(attemptId); return; }
       mockExams.set({ phase: 'marking', pending: r.pending ?? null });
     } catch {
       await new Promise((res) => setTimeout(res, 3000));
     }
   }
+  if (stale(g)) return;
   mockExams.set({ phase: 'idle', paper: null, note: 'Your paper is safe and is still being marked. Open it again in a minute.' });
   void loadMockStatus();
 }
 
 export async function openMockReview(attemptId: string): Promise<void> {
+  const g = studentGen();
   try {
     const r = await rpc<Review>('mock_review', { p_attempt: attemptId });
+    if (stale(g)) return;
     mockExams.set({ phase: 'review', review: r, paper: null, answers: {}, pending: null, note: null });
     void loadMockStatus();
   } catch {
+    if (stale(g)) return;
     mockExams.set({ phase: 'idle', note: 'The result could not be loaded. Please try again.' });
   }
 }

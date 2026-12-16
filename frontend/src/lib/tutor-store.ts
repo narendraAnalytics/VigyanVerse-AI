@@ -1,6 +1,7 @@
 'use client';
 
 import { createStore } from './store';
+import { onStudentChange, studentGen } from './student-switch';
 import { api, ApiError, type Citation, type Diagram, type Lang, type Subject } from './api';
 import { supabase } from './supabase';
 import { docName, docs } from './docs-store';
@@ -108,12 +109,14 @@ const shownLabel = (label: string | null | undefined): string | null =>
   label && !OLD_OUT_OF_BOOK.test(label.trim()) ? label : null;
 
 export async function loadConversations() {
+  const g = studentGen();
   const { data } = await supabase().from('conversations')
     .select('id, title, mode, updated_at, document_id').order('updated_at', { ascending: false }).limit(20);
+  if (g !== studentGen()) return; // another student signed in while this loaded
   chat.set({ conversations: (data as Conversation[] | null) ?? [] });
   // Which of them have a saved Bindu lesson (lesson_audio -> messages.conversation_id; RLS: own rows only).
   const lessons = await supabase().from('lesson_audio').select('messages(conversation_id)').limit(500);
-  if (lessons.error) return;
+  if (lessons.error || g !== studentGen()) return;
   const rows = (lessons.data as { messages: { conversation_id: string } | { conversation_id: string }[] | null }[] | null) ?? [];
   const ids = rows.flatMap((r) => (Array.isArray(r.messages) ? r.messages : r.messages ? [r.messages] : []).map((x) => x.conversation_id));
   chat.set({ lessonConversations: [...new Set(ids)] });
@@ -168,6 +171,10 @@ export async function openImage(docId: string) {
   });
   markSavedLessonsIn(((data as MessageRow[] | null) ?? []).map(toMessage));
 }
+// Sign-out / another student (student-switch.ts): no chat, list or draft of the last student stays (openingId null also
+// drops a conversation / image still opening).
+onStudentChange(() => { chat.reset(); });
+
 export function newConversation() {
   chat.set({ conversationId: null, messages: [], socraticOpen: false, notesDocId: null, loadingConv: false, convError: null, openingId: null, reading: null });
 }
@@ -181,11 +188,13 @@ export async function send(text: string, language: Lang, opts: { newTopic?: bool
   if (!hasCredits(askingPhoto ? 'photo_question' : 'tutor_turn', askingPhoto ? 'ask about your photo' : 'ask the tutor a question')) return;
   const mine: ChatMessage = { id: localId(), role: 'student', text: message };
   chat.set({ messages: [...s.messages, mine], sending: true, draft: '', hint: '', reading: null });
+  const g = studentGen();
 
   try {
     const tutorMessage = s.notesDocId && (opts.viaTutor || SOLVE_INTENT.test(message)) ? withPhotoText(message, s.notesDocId) : null;
     if (s.notesDocId && !tutorMessage) {
       const r = await api.documentAsk({ documentId: s.notesDocId, question: message, language, title: imageTitle(s.notesDocId) });
+      if (g !== studentGen()) return; // another student signed in: this answer is not theirs
       const label = r.found ? r.label : null;
       const note = r.needsReview && r.found ? ' (The image was hard to read in places, so check this against it.)' : '';
       chat.set((p) => ({ messages: [...p.messages, { id: localId(), role: 'tutor', text: cleanText(r.answer) + note, label, source: 'notes', askTutor: r.found ? undefined : message }], conversationId: r.conversationId ?? p.conversationId }));
@@ -202,6 +211,7 @@ export async function send(text: string, language: Lang, opts: { newTopic?: bool
         // Saved into the image's own conversation (found or created by the backend).
         documentId: tutorMessage && s.notesDocId ? s.notesDocId : undefined,
       });
+      if (g !== studentGen()) return;
       chat.set((p) => ({
         conversationId: r.conversationId,
         socraticOpen: r.socraticOpen,
@@ -210,6 +220,7 @@ export async function send(text: string, language: Lang, opts: { newTopic?: bool
       if (!s.conversationId) void loadConversations();
     }
   } catch (e) {
+    if (g !== studentGen()) return;
     const msg = e instanceof ApiError ? e.message : 'Something went wrong. Try again.';
     chat.set((p) => ({ messages: [...p.messages, { id: localId(), role: 'tutor', text: msg, error: true }], draft: message }));
   } finally {

@@ -5,6 +5,7 @@
 // refund failures; a top-up is credited only by the verified Razorpay webhook (Edge Function ->
 // credit_topup()), never by this file. The app shows the balance, the packs and the prices, and opens Checkout.
 import { createStore } from './store';
+import { onStudentChange, studentGen } from './student-switch';
 import { supabase, publicClient } from './supabase';
 import { monthKey, monthRange, monthsBetween, type ReceiptRow } from './receipt';
 
@@ -110,16 +111,18 @@ export function loadCatalogue(): Promise<void> {
 }
 
 export async function refreshBalance(): Promise<void> {
+  const g = studentGen();
   const { data, error } = await supabase().from('wallets').select('balance_paise').limit(1);
-  if (error) return;
+  if (error || g !== studentGen()) return; // another student signed in while this loaded
   wallet.set({ balancePaise: (data as { balance_paise: number }[] | null)?.[0]?.balance_paise ?? 0 });
 }
 
 export async function loadActivity(): Promise<void> {
+  const g = studentGen();
   const { data, error } = await supabase().from('wallet_ledger')
     .select('id, kind, delta_paise, balance_after_paise, task, created_at')
     .order('created_at', { ascending: false }).limit(20);
-  if (!error) wallet.set({ activity: (data as LedgerRow[]) ?? [], activityLoaded: true });
+  if (!error && g === studentGen()) wallet.set({ activity: (data as LedgerRow[]) ?? [], activityLoaded: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -135,11 +138,16 @@ export const receiptView = createStore({
   openingPaise: 0,
 });
 
+// Sign-out / another student (student-switch.ts): the receipt of the last student goes (the balance is syncWallet's).
+onStudentChange(() => { receiptView.reset(); });
+
 const LEDGER_COLS = 'id, kind, delta_paise, balance_after_paise, task, created_at';
 
 /** Months from the first ledger row up to now (newest first); opens the newest. */
 export async function loadReceiptMonths(): Promise<void> {
+  const g = studentGen();
   const { data, error } = await supabase().from('wallet_ledger').select('created_at').order('created_at', { ascending: true }).limit(1);
+  if (g !== studentGen()) return;
   if (error) { receiptView.set({ error: 'Could not load your receipt. Check your connection and try again.' }); return; }
   const now = monthKey(new Date().toISOString());
   const first = (data as { created_at: string }[] | null)?.[0]?.created_at;
@@ -154,6 +162,7 @@ export async function loadReceiptMonths(): Promise<void> {
  */
 export async function loadReceiptMonth(key: string, quiet = false): Promise<void> {
   receiptView.set(quiet ? { month: key } : { month: key, loading: true, error: null });
+  const g = studentGen();
   const { from, to } = monthRange(key);
   const db = supabase();
   const rows: ReceiptRow[] = [];
@@ -162,6 +171,7 @@ export async function loadReceiptMonth(key: string, quiet = false): Promise<void
       .gte('created_at', from).lt('created_at', to)
       .order('created_at', { ascending: true }).order('id', { ascending: true })
       .range(page * 1000, page * 1000 + 999);
+    if (g !== studentGen()) return;
     if (error) { receiptView.set({ loading: false, error: 'Could not load your receipt. Check your connection and try again.' }); return; }
     rows.push(...((data as ReceiptRow[] | null) ?? []));
     if (!data || data.length < 1000) break;
@@ -170,8 +180,8 @@ export async function loadReceiptMonth(key: string, quiet = false): Promise<void
     .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1);
   if (before.error) { receiptView.set({ loading: false, error: 'Could not load your receipt. Check your connection and try again.' }); return; }
   const openingPaise = (before.data as { balance_after_paise: number }[] | null)?.[0]?.balance_after_paise ?? 0;
-  // A month change while this was loading wins.
-  if (receiptView.get().month !== key) return;
+  // A month change (or another student) while this was loading wins.
+  if (receiptView.get().month !== key || g !== studentGen()) return;
   receiptView.set({ rows, openingPaise, loading: false });
 }
 

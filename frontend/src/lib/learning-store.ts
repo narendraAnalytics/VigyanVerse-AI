@@ -1,6 +1,7 @@
 'use client';
 
 import { createStore } from './store';
+import { onStudentChange, studentGen } from './student-switch';
 import { askTopUp, canAfford, hasCredits, isLocked, priceOf, rupees, wallet } from './wallet-store';
 import {
   api, ApiError, createQuiz, deleteQuiz, fetchMastery, fetchQuizHistory, fetchRevisions, rpc, searchTopic,
@@ -27,14 +28,17 @@ export function loadLearning(language: Lang, force = false): Promise<void> {
 }
 
 async function doLoad(language: Lang) {
+  const g = studentGen();
   const [mastery, revisions, history] = await Promise.all([
     fetchMastery().catch(() => []), fetchRevisions().catch(() => []), fetchQuizHistory().catch(() => []),
   ]);
+  if (g !== studentGen()) return; // another student signed in while this loaded
   learning.set({ mastery, revisions, history, loaded: true });
   try {
-    learning.set({ advice: await api.learningAdvice(language), adviceError: null });
+    const advice = await api.learningAdvice(language);
+    if (g === studentGen()) learning.set({ advice, adviceError: null });
   } catch (e) {
-    learning.set({ adviceError: e instanceof ApiError ? e.message : 'Could not load your next step.' });
+    if (g === studentGen()) learning.set({ adviceError: e instanceof ApiError ? e.message : 'Could not load your next step.' });
   }
 }
 
@@ -247,13 +251,16 @@ export async function startQuiz(language: Lang, chapters: Chapter[]) {
 export async function beginTimer() {
   const s = quiz.get();
   if (!s.quiz) return;
+  const g = studentGen();
   try {
     const r = await rpc<{ started_at: string; limit_seconds: number }>('begin_quiz_timer', { p_assessment: s.quiz.assessmentId });
+    if (g !== studentGen()) return;
     // Count from now on this device (no clock-skew surprises); the server checks against its own start.
     const elapsed = Math.max(0, (Date.now() - Date.parse(r.started_at)) / 1000);
     const left = elapsed < 5 ? r.limit_seconds : Math.max(0, r.limit_seconds - elapsed);
     quiz.set({ phase: 'answering', limitSeconds: r.limit_seconds, deadline: Date.now() + left * 1000, error: null });
   } catch (e) {
+    if (g !== studentGen()) return;
     quiz.set({ error: e instanceof ApiError ? e.message : 'Could not start the timer. Try again.' });
   }
 }
@@ -262,14 +269,17 @@ export async function submitQuiz(language: Lang) {
   const s = quiz.get();
   if (!s.quiz || s.phase === 'grading' || s.phase === 'graded') return;
   quiz.set({ phase: 'grading', error: null });
+  const g = studentGen();
   try {
     const answers = s.quiz.questions
       .map((q) => ({ questionId: q.id, ...s.answers[q.id] }))
       .filter((a) => a.selectedIndex !== undefined || (a.answerText && a.answerText.trim()));
     const graded = await api.answerEvaluate({ assessmentId: s.quiz.assessmentId, answers });
+    if (g !== studentGen()) return;
     quiz.set({ phase: 'graded', graded, deadline: null });
     void loadLearning(language, true);
   } catch (e) {
+    if (g !== studentGen()) return;
     quiz.set({ phase: 'answering', error: e instanceof ApiError ? e.message : 'Could not submit. Try again.' });
   }
 }
@@ -282,9 +292,18 @@ export async function openReview(assessmentId: string) {
     const review = await rpc<QuizReview>('quiz_review', { p_assessment: assessmentId });
     if (quiz.get().phase === 'review') quiz.set({ review });
   } catch (e) {
-    quiz.set({ error: e instanceof ApiError ? e.message : 'Could not open this quiz. Try again.' });
+    if (quiz.get().phase === 'review') quiz.set({ error: e instanceof ApiError ? e.message : 'Could not open this quiz. Try again.' });
   }
 }
+
+// Sign-out / another student (student-switch.ts): My Learning and any quiz go back to empty; a quiz still being made
+// or a load on its way is dropped (generation + studentGen), and the one-minute load cache is forgotten.
+onStudentChange(() => {
+  generation++;
+  inflight = null;
+  learning.reset();
+  quiz.reset();
+});
 
 export function closeQuiz() {
   generation++;

@@ -1,7 +1,8 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from './supabase';
+import { studentChanged } from './student-switch';
 import type { Lang } from './api';
 
 export interface Profile {
@@ -57,15 +58,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [student, setStudent] = useState<StudentRow | null>(null);
   const [language, setLang] = useState<Lang>('en');
+  // Shared devices (owner 2026-12-16): sign-out, or a DIFFERENT student, clears every student store (student-switch.ts).
+  // The first read after a page load (undefined -> id) and a refresh for the same student change nothing.
+  const lastUid = useRef<string | null | undefined>(undefined);
+  const noteUser = useCallback((id: string | null) => {
+    const prev = lastUid.current;
+    lastUid.current = id;
+    if (prev && prev !== id) studentChanged();
+  }, []);
 
   const refresh = useCallback(async () => {
     const client = supabase();
     const u = await readSession();
     if (!u) {
+      noteUser(null);
       setUser(null); setProfile(null); setStudent(null); setLoading(false);
       return;
     }
     const name = u.name;
+    noteUser(u.id);
     setUser({ id: u.id, email: u.email, name });
     const [p, s] = await Promise.all([
       client.from('profiles').select('id, role, display_name, preferred_language').eq('id', u.id).limit(1),
@@ -76,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStudent((s.data as StudentRow[] | null)?.[0] ?? null);
     if (prof) setLang(prof.preferred_language);
     setLoading(false);
-  }, []);
+  }, [noteUser]);
 
   useEffect(() => {
     void refresh();
@@ -86,8 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authPost('sign-out', {}).catch(() => {});
     // The server cleared the cookies; drop the copy this tab holds in memory too.
     await supabase().auth.signOut({ scope: 'local' }).catch(() => {});
+    noteUser(null);
     setUser(null); setProfile(null); setStudent(null);
-  }, []);
+  }, [noteUser]);
 
   const setLanguage = useCallback((lang: Lang) => {
     setLang(lang);
