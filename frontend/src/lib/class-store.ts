@@ -154,6 +154,8 @@ export function openChapterMapSoon(chapterId: string) {
 export async function loadClass(userId: string, force = false): Promise<void> {
   const s = classroom.get();
   if ((s.loaded || s.loading) && !force && uid === userId) return;
+  // Another student on this device: drop the last one's exam questions, draft, result and best scores (shared devices).
+  if (uid !== userId) examStore.set(examEmpty());
   uid = userId;
   classroom.set({ loading: true, error: null, muted: readLocal('muted') === '1', rate: Number(readLocal('rate')) || 1 });
   try {
@@ -1650,7 +1652,8 @@ export interface ExamResult {
   scheme: { id: string; status: 'explained' | 'wrong' | 'missing'; point: string | null; page: string; studentQuote: string | null }[];
   spoken: string; audio: { audioBase64: string; mime: string } | null;
 }
-export const examStore = createStore({
+/** A fresh Exam corner (also used when another student signs in on this device: nothing of the last one stays). */
+const examEmpty = () => ({
   exams: [] as ExamQuestion[],
   current: null as ExamQuestion | null,
   draft: '',
@@ -1659,11 +1662,12 @@ export const examStore = createStore({
   result: null as ExamResult | null,
   /** Best score per exam id (this student's attempts). */
   best: {} as Record<string, number>,
-  /** The score before "Improve my answer" (2026-12-16: the result says "Up from 1 to 3!"); null on a first try. */
+  /** The score before "Improve my answer" (the result says "Up from 1 to 3!"); null on a first try. */
   prev: null as number | null,
   /** Per chapter: its questions' marks + best score (null = not tried), for the "Board questions" step box. */
   summary: {} as Record<string, { id: string; marks: 3 | 5; best: number | null }[]>,
 });
+export const examStore = createStore(examEmpty());
 
 function examSummary(exams: ExamQuestion[], best: Record<string, number>) {
   return exams.map((q) => ({ id: q.id, marks: q.marks, best: best[q.id] ?? null }));
@@ -1685,8 +1689,9 @@ async function loadExamRows(chapterId: string) {
 /** The step box on the chapter board reads the chapter's best scores once (no stage change). */
 export async function peekExams(chapterId: string) {
   if (examStore.get().summary[chapterId]) return;
+  const who = uid;
   const r = await loadExamRows(chapterId);
-  if (r.failed) return;
+  if (r.failed || who !== uid) return; // the student changed while loading: drop it
   examStore.set({ best: r.best, summary: { ...examStore.get().summary, [chapterId]: examSummary(r.exams, r.best) } });
 }
 
@@ -1694,7 +1699,9 @@ export async function peekExams(chapterId: string) {
 export async function openExams(chapterId: string) {
   stopVoice();
   clearIdle();
+  const who = uid;
   const { exams, best, failed } = await loadExamRows(chapterId);
+  if (who !== uid) return; // the student changed while loading
   examStore.set({
     exams, current: null, draft: '', result: null, prev: null, best,
     error: failed ? 'Could not open the exam corner. Try again.' : null,
