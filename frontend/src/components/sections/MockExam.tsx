@@ -431,7 +431,9 @@ function PaperView({ name, roll }: { name: string; roll: string }) {
       {asking && s.phase !== 'handing' && <p className="mock-confirm">{askLine}{paperMode ? '' : ' (Press "Yes, hand in".)'}</p>}
       {s.note && <p className="mock-confirm">{s.note}</p>}
       <Sheet className={clsx(paperMode && 'mock-print')}>
-        <PaperHeader paper={p.paper} name={name} roll={roll} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise}
+        {/* Paper mode (security review 2026-12-16): the photographed pages go to the AI reader, so the printed sheet carries no
+            name or roll number (models never get names / ids). */}
+        <PaperHeader paper={p.paper} name={paperMode ? '' : name} roll={paperMode ? '' : roll} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise}
           chapter={{ number: p.chapter_number, title: p.chapter_title }} />
         <section className="mock-instructions">
           <p className="mock-h">General Instructions:</p>
@@ -442,7 +444,7 @@ function PaperView({ name, roll }: { name: string; roll: string }) {
                 For a multiple-choice question write ONE letter in the box. Not enough space? Go on in the margin or on a sheet,
                 starting with the question number. No printer? Use plain paper or your notebook and write the question number
                 before every answer (1, 2, ...{firstCase ? ` ${firstCase} A` : ''}). If an answer runs on to a new page, write its
-                number again at the top of that page.
+                number again at the top of that page. Do not write your name or roll number on your answer pages.
               </p>
               <ol>
                 <li>This question paper consists of {p.questions.length} questions{bySubject.length > 1 ? ` in ${bySubject.length} sections: Section A is Biology, Section B is Chemistry and Section C is Physics` : ''}.</li>

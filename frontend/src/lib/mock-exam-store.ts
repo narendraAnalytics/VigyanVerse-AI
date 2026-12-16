@@ -110,9 +110,11 @@ interface State {
    * examiner to finished): the Exam Hall shows the "your result is ready" pop-up note for them (owner 2026-12-16).
    */
   arrived: string[];
+  /** The Online Class link /exams?written=<chapter>: asks "Start now?" first (a link never charges by itself). */
+  writtenAsk: string | null;
 }
 const SCAN_IDLE = { mode: 'typed' as MockMode, pages: [] as ScanPage[], adding: 0, rejected: null, uploadDeadline: null, uploadExtended: false, sentPages: null, rechecking: null };
-const initial: State = { loaded: false, papers: [], attempts: [], chapterTests: [], chapterPricePaise: null, phase: 'idle', paper: null, answers: {}, pending: null, review: null, note: null, rollNo: null, arrived: [], ...SCAN_IDLE };
+const initial: State = { loaded: false, papers: [], attempts: [], chapterTests: [], chapterPricePaise: null, phase: 'idle', paper: null, answers: {}, pending: null, review: null, note: null, rollNo: null, arrived: [], writtenAsk: null, ...SCAN_IDLE };
 export const mockExams = createStore<State>(initial);
 
 /** The feature is hidden on the live site until launch (owner 2026-12-09: testing first). */

@@ -43,14 +43,14 @@ export function ExamsLeft() {
     if (preview || !ready || !MOCK_OPEN) return;
     const q = new URLSearchParams(window.location.search);
     const id = q.get('upload');
-    // The Online Class "Try the written test" link: /exams?written=<chapter id> starts that chapter's Rs 5 written test
-    // (paper mode only). The query is cleared FIRST, so a reload never starts (or pays for) a second one.
+    // The Online Class "Try the written test" link: /exams?written=<chapter id> ASKS to start that chapter's Rs 5 written
+    // test (paper mode only; security review 2026-12-16: a link never charges by itself). The query is cleared first.
     const written = q.get('written');
     const uuid = (x: string | null): x is string => !!x && /^[0-9a-f-]{36}$/i.test(x);
     if (!uuid(id) && !uuid(written)) return;
     window.history.replaceState(null, '', window.location.pathname);
     if (uuid(id)) void openUploadFromLink(id);
-    else if (uuid(written)) void startPaper('chapter', 'paper', written);
+    else if (uuid(written)) mockExams.set({ writtenAsk: written });
   }, [preview, ready]);
   if (preview) return <div className="space-y-4"><Heading /></div>;
   if (!MOCK_OPEN) return <div className="space-y-4"><Heading /><p className="font-hand text-lg">The Exam Hall opens soon.</p></div>;
@@ -68,6 +68,7 @@ export function ExamsLeft() {
     <div className="space-y-2">
       <MockExamScreen studentName={name} studentId={auth.user!.id} />
       <Heading />
+      <WrittenAsk />
       <MockExamHall />
     </div>
   );
@@ -132,5 +133,27 @@ export function ExamHallLink() {
       <FileText className="h-5 w-5 shrink-0" aria-hidden />
       <span>{open.length ? <><b>{open.join(', ')} paper{open.length > 1 ? 's are' : ' is'} open!</b> Go to the Exam Hall →</> : <>Ready for a mock board paper? <b>Go to the Exam Hall →</b></>}</span>
     </Link>
+  );
+}
+
+/** "Start the Chapter N written test?" after the Online Class link: fee + time shown, nothing paid until Start. */
+function WrittenAsk() {
+  const s = useStore(mockExams);
+  const id = s.writtenAsk;
+  if (!id) return null;
+  const ch = s.chapterTests.find((c) => c.chapter_id === id);
+  const fee = s.chapterPricePaise;
+  return (
+    <section className="mock-confirm" role="group" aria-label="Start the written test?">
+      <p>
+        Start the {ch ? `Chapter ${ch.number} (${ch.title})` : 'chapter'} written test now? You write it on paper
+        ({PAPER_INFO.chapter.minutes} minutes){fee != null ? `; the fee is ${rupees(fee)}` : ''}.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="mock-btn" disabled={s.phase === 'starting'}
+          onClick={() => { mockExams.set({ writtenAsk: null }); void startPaper('chapter', 'paper', id); }}>Yes, start now</button>
+        <button type="button" className="mock-btn is-soft" onClick={() => mockExams.set({ writtenAsk: null })}>Not now</button>
+      </div>
+    </section>
   );
 }
