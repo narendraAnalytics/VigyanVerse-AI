@@ -163,3 +163,22 @@ describe('markExamAnswer', () => {
     expect(seen).toEqual([]);
   });
 });
+
+describe('short one-word answers (live 2026-12-17: "ATP" refused 3 of 3 runs)', () => {
+  const one = [{ id: 'p5', point: 'The energy from respiration is used to synthesize ATP for cellular activities.', quote: 'q', page_start: 1, page_end: 1 }];
+  const ask = (studentQuote: string, answer: string) =>
+    markExamAnswer({ question: 'Name the energy-carrying molecule.', points: one, answerText: answer }, 28_000,
+      { aic: aicReturning({ marks: [{ id: 'p5', status: 'explained', studentQuote }], nice: 'Good.' }), sarvam: sarvamReturning({}) });
+  it('a 2-3 letter answer that is a whole word of the student\'s text counts (ATP, DNA, CO2, pH)', async () => {
+    for (const [q, a] of [['ATP', '(c) twice.\nATP'], ['DNA', '(a) DNA'], ['CO2', 'gas: CO2.'], ['pH', 'pH of 7']]) {
+      const r = await ask(q, a);
+      expect(r.ok && r.marks[0].status, q).toBe('explained');
+    }
+  });
+  it('a short quote that is not in the answer, only inside a word, or a filler word does not count', async () => {
+    for (const [q, a] of [['ATP', 'energy'], ['ATP', 'ATPase'], ['is', 'it is made'], ['yes', 'yes it can']]) {
+      const r = await ask(q, a);
+      expect(r.ok && r.marks[0].status, `${q} in "${a}"`).toBe('missing');
+    }
+  });
+});

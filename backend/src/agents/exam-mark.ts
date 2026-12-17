@@ -9,7 +9,7 @@
 // explained 1, partial ½; owner 2026-12-16).
 // Only the question, the scheme points and the answer text go to the models: never names, emails or ids.
 import { z } from 'zod';
-import { quoteIsFrom, type KeyPoint, type PointStatus } from './class-check.ts';
+import { normalise, quoteIsFrom, type KeyPoint, type PointStatus } from './class-check.ts';
 import { DATA_RULE, extractJson } from './kit.ts';
 import { UNCLEAR } from './exam-scan-read.ts';
 import { AIC_MODELS, aicChat, type AicChatFn, type AicMessage } from '../shared/aicredits.ts';
@@ -101,6 +101,22 @@ export interface ExamMarkInput { question: string; points: KeyPoint[]; answerTex
 /** lacks: only on "partial" (the part of the question the answer left out). */
 export interface ExamPointMark { id: string; status: ExamPointStatus; studentQuote: string | null; lacks?: string }
 
+/** Short words that never prove a point on their own (a 2-3 letter quote must be a real term like ATP, DNA, CO2, pH). */
+const FILLER = new Set(['is', 'it', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'by', 'so', 'and', 'or', 'no', 'yes', 'not', 'as',
+  'be', 'are', 'was', 'has', 'its', 'we', 'he', 'she', 'you', 'can', 'do', 'for', 'but', 'if', 'up', 'one', 'two', 'all']);
+
+/**
+ * The quote is the student's own words. Exam answers are often one short term ("(e) ATP": live 2026-12-17 the 4-letter
+ * minimum of class checks refused it 3 of 3 runs), so a 2-3 letter quote also counts when it is a WHOLE word of the
+ * answer and not a filler word. Class checks keep quoteIsFrom unchanged.
+ */
+export function examQuoteIsFrom(quote: string | null, answerText: string): boolean {
+  if (quoteIsFrom(quote, answerText)) return true;
+  const q = quote ? normalise(quote) : '';
+  if (q.length < 2 || q.length > 3 || q.includes(' ') || FILLER.has(q)) return false;
+  return ` ${normalise(answerText)} `.includes(` ${q} `);
+}
+
 /**
  * CODE rules for one point (marker and re-check): a quote that is not the student's own words = "missing"; a "partial"
  * that names nothing left out, or argues it in more than MAX_LACKS_WORDS words, = "explained" (owner 2026-12-16: live
@@ -108,7 +124,7 @@ export interface ExamPointMark { id: string; status: ExamPointStatus; studentQuo
  */
 export function finalizePoint(id: string, m: z.infer<typeof ModelPointMark> | undefined, answerText: string): ExamPointMark {
   const quote = m?.studentQuote?.trim() || null;
-  if (!m || m.status === 'missing' || !quoteIsFrom(quote, answerText)) return { id, status: 'missing', studentQuote: null };
+  if (!m || m.status === 'missing' || !examQuoteIsFrom(quote, answerText)) return { id, status: 'missing', studentQuote: null };
   if (m.status === 'partial') {
     const lacks = m.lacks?.replace(/\s+/g, ' ').trim() ?? '';
     const named = lacks && lacks.split(' ').length <= MAX_LACKS_WORDS;

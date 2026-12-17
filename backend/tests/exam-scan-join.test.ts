@@ -207,3 +207,20 @@ describe('mcqChoice', () => {
     expect(mcqChoice('(b) It is a metal\nthat conducts heat well.', options)).toBe(1);
   });
 });
+
+describe('sub-part letter e (live 2026-12-17: "16 E ATP" on a 5-part long answer lost its letter)', () => {
+  it('"7 E" and "7 (e)" on a normal question keep the letter in front of the answer', () => {
+    expect(answer(joinPages([[seg('7 A', ['to stop mixing']), seg('7 E', ['ATP'])]], slots), 'i7')).toBe('(a) to stop mixing\n(e) ATP');
+    expect(answer(joinPages([[seg('7 (e)', ['ATP'])]], slots), 'i7')).toBe('(e) ATP');
+  });
+  it('"(e)" alone carries on a normal answer as a sub-point', () => {
+    expect(answer(joinPages([[seg('7', ['(a) blood']), seg('(e)', ['ATP'])]], slots), 'i7')).toBe('(a) blood\n(e) ATP');
+  });
+  it('"e.g." right after the number is not a part letter', () => {
+    expect(answer(joinPages([[seg('7 e.g.', ['starch'])]], slots), 'i7')).not.toMatch(/^\(e\)/);
+  });
+  it('a case question has no part E: "24 E" stays unmatched, never marked as part A', () => {
+    const r = joinPages([[seg('24 E', ['extra'])]], slots);
+    expect(answer(r, 'i24', 'A')).toBeUndefined();
+  });
+});

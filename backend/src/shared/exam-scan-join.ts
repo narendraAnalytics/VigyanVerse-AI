@@ -21,9 +21,10 @@ export interface JoinResult { answers: JoinedAnswer[]; unmatched: UnmatchedPart[
 export const MAX_ANSWER_CHARS = 3000;
 const MAX_UNMATCHED_CHARS = 1000;
 
-// optional "Q" / "Q." / "Ques" / "Ans" / "Answer" (+ "No."), the number, optional part letter a-d with or without brackets
-const LABEL = /^(?:q(?:ues(?:tion)?)?|ans(?:wer)?)?\s*[.\-:#]?\s*(?:no\.?\s*)?(\d{1,2})(?!\d)\s*[.):\-]?\s*(?:\(\s*([a-d])\s*\)|([a-d])(?![a-z]))?/i;
-const PART_ONLY = /^\(?\s*([a-d])\s*\)?\.?$/i;
+// optional "Q" / "Q." / "Ques" / "Ans" / "Answer" (+ "No."), the number, optional part letter a-e with or without brackets
+// (live 2026-12-17: a long answer has parts (a)-(e); "16 E" lost its letter). "e.g." after the number is not a letter.
+const LABEL = /^(?:q(?:ues(?:tion)?)?|ans(?:wer)?)?\s*[.\-:#]?\s*(?:no\.?\s*)?(\d{1,2})(?!\d)\s*[.):\-]?\s*(?:\(\s*([a-e])\s*\)|([a-e])(?![a-z]|\.[a-z]))?/i;
+const PART_ONLY = /^\(?\s*([a-e])\s*\)?\.?$/i;
 
 export function matchLabel(label: string, slots: PaperSlot[]): { itemId: string; part: string } | null {
   const m = LABEL.exec(label.trim());
@@ -80,7 +81,7 @@ function withLabelLetter(text: string, label: string): string {
 }
 
 /** "(b) ..." / "b) ..." at the start of a line (the bracket is needed: "a list of ..." is not a part). */
-const PART_LINE = /^\s*(?:\(\s*([a-d])\s*\)|([a-d])\s*\))\s*/i;
+const PART_LINE = /^\s*(?:\(\s*([a-e])\s*\)|([a-e])\s*\))\s*/i;
 
 /**
  * Live 2026-12-16: the reader often keeps a case question's parts as LINES under one label ("12", lines "(a) ...",
