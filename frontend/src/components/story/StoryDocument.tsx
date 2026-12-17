@@ -96,7 +96,7 @@ export function StoryNext({ bookHeading = false }: { bookHeading?: boolean }) {
                   <MockDonePill color={C} />
                 ) : p.title === 'Check my handwritten answer' ? (
                   <MockDonePill color={C} ink="violet" delayMs={1200} />
-                ) : p.title === 'Write your mock paper on paper' ? (
+                ) : p.title === 'Write it, snap it, get marked' ? (
                   <MockDonePill color={C} delayMs={2400} />
                 ) : (
                   <span className="rounded-full px-2 py-px font-hand text-[0.85rem] leading-tight" style={{ color: C, boxShadow: `inset 0 0 0 1px ${C}` }}>planned</span>
