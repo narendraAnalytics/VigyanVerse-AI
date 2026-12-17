@@ -7,7 +7,7 @@
 // ResultArrivedNote (owner 2026-12-16): when a poll sees a paper finish while the student is in the Exam Hall, a
 // hand-written note pops up over the book ("Tulsi Ma'am has marked your Biology paper!"). No score in the note.
 import clsx from 'clsx';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '@/lib/store';
 import { usePreview } from '@/components/book/page-context';
@@ -119,37 +119,103 @@ export function ScanSteps({ a }: { a: AttemptRow }) {
   );
 }
 
-/** The card(s) in the Exam Hall: papers with the examiner, and finished ones not opened yet. */
+/**
+ * The paper's subject colour (owner 2026-12-17): Biology green, Chemistry orange, Physics blue (the site's --biology /
+ * --chemistry / --physics); the Full Paper gets all three. A chapter test takes its chapter's subject.
+ */
+function paperSubject(a: AttemptRow, chapterSubject?: string | null): 'biology' | 'chemistry' | 'physics' | 'final' {
+  const p = a.paper === 'chapter' ? chapterSubject : a.paper;
+  return p === 'biology' || p === 'chemistry' || p === 'physics' ? p : 'final';
+}
+
+/** One paper's card: with the examiner (desk + steps), ready (gold, "See my result") or failed (fee back). */
+function PaperCard({ a }: { a: AttemptRow }) {
+  const s = useStore(mockExams);
+  const name = `${PAPER_INFO[a.paper].title} paper`;
+  const subject = s.chapterTests.find((c) => c.chapter_id === a.chapter_id)?.subject;
+  const ink = `is-${paperSubject(a, subject)}`;
+  if (a.status === 'failed') {
+    return (
+      <section className={clsx('scan-status is-failed', ink)} aria-label={`${name}: not marked`}>
+        <p className="scan-status-title">{name}: we could not mark it</p>
+        <p>{failNote(a.fail_reason)}</p>
+        <button type="button" className="mock-btn is-soft" onClick={() => { markScanSeen(a.id); dismissArrived(a.id); mockExams.set({}); }}>OK</button>
+      </section>
+    );
+  }
+  return (
+    <section className={clsx('scan-status', ink, a.status === 'done' && 'is-ready')} aria-label={`${name}: with your AI examiner`} aria-live="polite">
+      <p className="scan-status-title">{name}, written on paper</p>
+      <ExaminerDesk a={a} teachers={paperTeachers(a.paper, subject)} />
+      <ScanSteps a={a} />
+      {a.status === 'done'
+        ? <button type="button" className="mock-btn" onClick={() => { markScanSeen(a.id); dismissArrived(a.id); void openMockReview(a.id); }}>See my result</button>
+        : <p className="text-xs opacity-75">You can close this page: your result will be here.</p>}
+    </section>
+  );
+}
+
+/** A swipe shorter than this (px) is a tap, not a page turn. */
+const SWIPE_PX = 50;
+
+/**
+ * The card(s) in the Exam Hall: papers with the examiner, and finished ones not opened yet. BOOK VIEW (owner 2026-12-17:
+ * seven stacked cards were a long scroll): one paper per page, ready ones first, "Turn back" / "Next" + dots (and a
+ * swipe on phones) when there are two or more. Opening a result takes its page out; the next one shows.
+ */
 export function ScanStatus() {
   const s = useStore(mockExams);
   useScanPolling();
+  const [at, setAt] = useState(0);
+  const [dir, setDir] = useState<'next' | 'back'>('next');
+  const downX = useRef<number | null>(null);
   const shown = s.attempts.filter((a) => a.mode === 'paper' && (withExaminer(a) || ((a.status === 'done' || a.status === 'failed') && !scanSeen(a.id))));
-  if (!shown.length) return null;
+  // finished (ready / failed) first: the most useful page opens the book; otherwise keep the store's order
+  const pages = [...shown.filter((a) => !withExaminer(a)), ...shown.filter(withExaminer)];
+  if (!pages.length) return null;
+  const i = Math.min(at, pages.length - 1);
+  const go = (to: number) => {
+    if (to < 0 || to >= pages.length || to === i) return;
+    setDir(to > i ? 'next' : 'back');
+    setAt(to);
+  };
+  const many = pages.length > 1;
   return (
     <div className="scan-status-list">
       <ResultArrivedNote />
-      {shown.map((a) => {
-        const name = `${PAPER_INFO[a.paper].title} paper`;
-        if (a.status === 'failed') {
-          return (
-            <section key={a.id} className="scan-status is-failed" aria-label={`${name}: not marked`}>
-              <p className="scan-status-title">{name}: we could not mark it</p>
-              <p>{failNote(a.fail_reason)}</p>
-              <button type="button" className="mock-btn is-soft" onClick={() => { markScanSeen(a.id); dismissArrived(a.id); mockExams.set({}); }}>OK</button>
-            </section>
-          );
-        }
-        return (
-          <section key={a.id} className={clsx('scan-status', a.status === 'done' && 'is-ready')} aria-label={`${name}: with your AI examiner`} aria-live="polite">
-            <p className="scan-status-title">{name}, written on paper</p>
-            <ExaminerDesk a={a} teachers={paperTeachers(a.paper, s.chapterTests.find((c) => c.chapter_id === a.chapter_id)?.subject)} />
-            <ScanSteps a={a} />
-            {a.status === 'done'
-              ? <button type="button" className="mock-btn" onClick={() => { markScanSeen(a.id); dismissArrived(a.id); void openMockReview(a.id); }}>See my result</button>
-              : <p className="text-xs opacity-75">You can close this page: your result will be here.</p>}
-          </section>
-        );
-      })}
+      <div
+        className="scan-book-view"
+        aria-roledescription={many ? 'book of papers' : undefined}
+        onPointerDown={(e) => { if (many && e.pointerType !== 'mouse') downX.current = e.clientX; }}
+        onPointerUp={(e) => {
+          const x0 = downX.current;
+          downX.current = null;
+          if (x0 === null) return;
+          const dx = e.clientX - x0;
+          if (Math.abs(dx) >= SWIPE_PX) go(dx < 0 ? i + 1 : i - 1);
+        }}
+        onPointerCancel={() => { downX.current = null; }}
+      >
+        <div key={pages[i].id} className={clsx('scan-book-page', many && (dir === 'next' ? 'turn-next' : 'turn-back'))}>
+          {many && <p className="scan-book-count" aria-live="polite">Paper {i + 1} of {pages.length}</p>}
+          <PaperCard a={pages[i]} />
+        </div>
+        {many && (
+          <nav className="scan-book-nav" aria-label="Your papers">
+            <button type="button" className="scan-book-turn" onClick={() => go(i - 1)} disabled={i === 0}>‹ Turn back</button>
+            <span className="scan-book-dots">
+              {pages.map((p, k) => (
+                <button
+                  key={p.id} type="button" className={clsx('scan-book-dot', `is-${paperSubject(p, s.chapterTests.find((c) => c.chapter_id === p.chapter_id)?.subject)}`, k === i && 'is-on')}
+                  aria-label={`Paper ${k + 1}: ${PAPER_INFO[p.paper].title}${p.status === 'done' ? ', result ready' : p.status === 'failed' ? ', not marked' : ', with your examiner'}`}
+                  aria-current={k === i ? 'page' : undefined} onClick={() => go(k)}
+                />
+              ))}
+            </span>
+            <button type="button" className="scan-book-turn" onClick={() => go(i + 1)} disabled={i === pages.length - 1}>Next ›</button>
+          </nav>
+        )}
+      </div>
     </div>
   );
 }

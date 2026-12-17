@@ -138,6 +138,46 @@
 /* ---------- after Send: status card + result additions (Task 8) ---------- */
 @media all {
   .scan-status-list { display: grid; gap: 0.6rem; margin-top: 0.7rem; }
+  /* Book view (owner 2026-12-17): one paper per page, a short page turn, "Turn back" / "Next" + dots under it. */
+  .scan-book-view { display: grid; gap: 0.45rem; touch-action: pan-y; }
+  .scan-book-page { display: grid; gap: 0.35rem; transform-origin: left center; }
+  .scan-book-page.turn-next { animation: scan-turn-next 0.38s ease-out; }
+  .scan-book-page.turn-back { animation: scan-turn-back 0.38s ease-out; transform-origin: right center; }
+  @keyframes scan-turn-next { from { opacity: 0; transform: perspective(900px) rotateY(-14deg) translateX(18px); } to { opacity: 1; transform: none; } }
+  @keyframes scan-turn-back { from { opacity: 0; transform: perspective(900px) rotateY(14deg) translateX(-18px); } to { opacity: 1; transform: none; } }
+  .scan-book-count { font-family: var(--font-hand); font-size: 0.95rem; color: #8a6a3a; justify-self: end; }
+  .scan-book-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .scan-book-turn {
+    font-family: var(--font-hand); font-weight: 700; font-size: 1rem; color: #7a2e1f; padding: 0.25rem 0.7rem;
+    border-radius: 999px; background: #fffdf6; box-shadow: inset 0 0 0 1.5px #d8c49a;
+  }
+  .scan-book-turn:hover:not(:disabled) { background: #fdf0cf; }
+  .scan-book-turn:focus-visible, .scan-book-dot:focus-visible { outline: 2px solid #7a2e1f; outline-offset: 2px; }
+  .scan-book-turn:disabled { opacity: 0.35; cursor: default; }
+  .scan-book-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15rem; }
+  /* a 24px tap target around a 10px ink dot */
+  .scan-book-dot { width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; }
+  .scan-book-dot::after { content: ''; width: 10px; height: 10px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #b59b6c; }
+  /* Subject colours (owner 2026-12-17): a divider strip down the page's left edge, the title and the dot in the subject's
+     ink; the Full Paper = all three. The gold "ready" glow stays. */
+  .scan-status.is-biology { --paper-ink: var(--biology); }
+  .scan-status.is-chemistry { --paper-ink: var(--chemistry); }
+  .scan-status.is-physics { --paper-ink: var(--physics); }
+  .scan-status.is-final { --paper-ink: #7a2e1f; }
+  .scan-status.is-biology, .scan-status.is-chemistry, .scan-status.is-physics, .scan-status.is-final { position: relative; padding-left: 1.35rem; }
+  .scan-status.is-biology::before, .scan-status.is-chemistry::before, .scan-status.is-physics::before, .scan-status.is-final::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; border-radius: 12px 0 0 12px; background: var(--paper-ink);
+  }
+  .scan-status.is-final::before { background: linear-gradient(180deg, var(--biology) 0 33.4%, var(--chemistry) 33.4% 66.7%, var(--physics) 66.7%); }
+  .scan-status[class*='is-'] .scan-status-title { color: var(--paper-ink, #7a2e1f); }
+  .scan-book-dot.is-biology { --dot: var(--biology); }
+  .scan-book-dot.is-chemistry { --dot: var(--chemistry); }
+  .scan-book-dot.is-physics { --dot: var(--physics); }
+  .scan-book-dot.is-final { --dot: #7a2e1f; }
+  .scan-book-dot::after { box-shadow: inset 0 0 0 2px var(--dot, #b59b6c); }
+  .scan-book-dot.is-final::after { box-shadow: none; background: conic-gradient(var(--biology) 0 33%, var(--chemistry) 0 67%, var(--physics) 0); opacity: 0.45; }
+  .scan-book-dot.is-on::after { width: 14px; height: 14px; background: var(--dot, #7a2e1f); box-shadow: none; opacity: 1; }
+  .scan-book-dot.is-final.is-on::after { background: conic-gradient(var(--biology) 0 33%, var(--chemistry) 0 67%, var(--physics) 0); }
   .scan-status {
     display: grid; gap: 0.5rem; justify-items: start; padding: 0.75rem 0.9rem; border-radius: 12px;
     background: #fffdf6; box-shadow: inset 0 0 0 1.5px #d8c49a, 0 3px 0 rgba(90, 52, 18, 0.12);
@@ -331,4 +371,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .scan-arrived { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-book-page.turn-next, .scan-book-page.turn-back { animation: none; }
 }
