@@ -128,6 +128,36 @@ describe('joinPages', () => {
     expect(answer(r, 'i24', 'C')).toBe('part c text');
   });
 
+  it('case parts written as lines under one number are split into the parts (live reader shape, 2026-12-16)', () => {
+    const r = joinPages([[
+      seg('24', ['(a) Hydrogen gas and a salt.', '(b) Fe > Zn > Al > Mg', '(c) The reactivity series is a list of metals']),
+    ], [
+      seg(null, ['in decreasing order of reactivity.'], { continues: true }),
+      seg('7', ['next answer']),
+    ]], slots);
+    expect(answer(r, 'i24', 'A')).toBe('Hydrogen gas and a salt.');
+    expect(answer(r, 'i24', 'B')).toBe('Fe > Zn > Al > Mg');
+    expect(answer(r, 'i24', 'C')).toBe('The reactivity series is a list of metals\nin decreasing order of reactivity.');
+    expect(answer(r, 'i7')).toBe('next answer');
+  });
+
+  it('case part lines: "b)" style, a skipped part, and a diagram stays with the last part', () => {
+    const r = joinPages([[seg('24', ['b) only part b', 'more of b', 'c) part c'], { diagram: 'a cell' })]], slots);
+    expect(answer(r, 'i24', 'A')).toBeUndefined();
+    expect(answer(r, 'i24', 'B')).toBe('only part b\nmore of b');
+    expect(answer(r, 'i24', 'C')).toBe('part c\n[Diagram] a cell');
+  });
+
+  it('a line starting with a letter the case does not have, or a plain word, stays in the part', () => {
+    const r = joinPages([[seg('24', ['(a) first', '(d) not a part here', 'a list of metals'])]], slots);
+    expect(answer(r, 'i24', 'A')).toBe('first\n(d) not a part here\na list of metals');
+  });
+
+  it('a normal answer keeps its (a) / (b) lines together', () => {
+    const r = joinPages([[seg('5', ['(a) Iodine', '(b) Ductility', '(c) Malleability'])]], slots);
+    expect(answer(r, 'i5')).toBe('(a) Iodine\n(b) Ductility\n(c) Malleability');
+  });
+
   it('a letter label inside a normal answer is its own sub-part, kept in that answer', () => {
     const r = joinPages([[seg('7', ['intro']), seg('(a)', ['first point'])]], slots);
     expect(answer(r, 'i7')).toBe('intro\n(a) first point');

@@ -5,7 +5,8 @@
 //   - a segment without a number carries on the answer above it (also across pages);
 //   - the same number written twice (an answer added later) -> one answer, both texts in page order, a blank line between;
 //   - a number the paper does not have -> kept aside in `unmatched` (shown to the student), never marked;
-//   - "(b)" / "c)" alone switches the part of a case question; inside a normal answer it is just a sub-point;
+//   - "(b)" / "c)" alone switches the part of a case question, also as the START OF A LINE under the case number (the
+//     reader often keeps parts as lines); inside a normal answer it is just a sub-point;
 //   - "[could not read clearly]" stays in the text exactly (the marker never gets a guess).
 // No question number anywhere (labelsFound = 0) -> the worker fails the paper with a refund, not a score of 0.
 import { UNCLEAR, type ScanSegment } from '../agents/exam-scan-read.ts';
@@ -78,6 +79,25 @@ function withLabelLetter(text: string, label: string): string {
   return `(${letter}) ${text}`.trim();
 }
 
+/** "(b) ..." / "b) ..." at the start of a line (the bracket is needed: "a list of ..." is not a part). */
+const PART_LINE = /^\s*(?:\(\s*([a-d])\s*\)|([a-d])\s*\))\s*/i;
+
+/**
+ * Live 2026-12-16: the reader often keeps a case question's parts as LINES under one label ("12", lines "(a) ...",
+ * "(b) ...", "(c) ..."), so parts B and C were never marked. Split the text where a line starts a part of THIS case; the
+ * first run (part null) belongs to the part already open. A diagram line stays with the last run.
+ */
+function caseRuns(text: string, parts: string[]): { part: string | null; text: string }[] {
+  const runs: { part: string | null; lines: string[] }[] = [{ part: null, lines: [] }];
+  for (const line of text.split('\n')) {
+    const m = PART_LINE.exec(line);
+    const letter = (m?.[1] ?? m?.[2])?.toUpperCase();
+    if (m && letter && parts.includes(letter)) runs.push({ part: letter, lines: [line.slice(m[0].length)] });
+    else runs[runs.length - 1].lines.push(line);
+  }
+  return runs.map((r) => ({ part: r.part, text: r.lines.join('\n').trim() }));
+}
+
 export function joinPages(pages: ScanSegment[][], slots: PaperSlot[]): JoinResult {
   const answers = new Map<string, JoinedAnswer>();
   const unmatched: UnmatchedPart[] = [];
@@ -100,6 +120,21 @@ export function joinPages(pages: ScanSegment[][], slots: PaperSlot[]): JoinResul
     unmatched.push({ label, text });
     current = { stray: unmatched.length - 1 };
   };
+  const caseSlot = (itemId: string) => {
+    const s = slots.find((x) => x.itemId === itemId);
+    return s && s.kind === 'case' ? s : null;
+  };
+  /** Text of a case question: opens `part` (open) or carries on the open answer (sep), then any parts its lines start. */
+  const routeCase = (itemId: string, parts: string[], text: string, to: { open: string } | { carry: JoinedAnswer; sep: string }) => {
+    const [first, ...rest] = caseRuns(text, parts);
+    if ('open' in to) {
+      // a label alone (text on the next lines / page) still opens its part, so what follows lands there
+      if (first.text || !rest.length) openAnswer(itemId, to.open, first.text);
+    } else {
+      add(to.carry, first.text, to.sep);
+    }
+    for (const r of rest) openAnswer(itemId, r.part!, r.text);
+  };
 
   for (const page of pages) {
     page.forEach((seg, i) => {
@@ -109,12 +144,18 @@ export function joinPages(pages: ScanSegment[][], slots: PaperSlot[]): JoinResul
       const cur = current;
       if (label) {
         const m = matchLabel(label, slots);
-        if (m) { labelsFound++; openAnswer(m.itemId, m.part, m.part ? text : withLabelLetter(text, label)); return; }
+        if (m) {
+          labelsFound++;
+          const cs = caseSlot(m.itemId);
+          if (cs) routeCase(m.itemId, cs.parts, text, { open: m.part });
+          else openAnswer(m.itemId, m.part, withLabelLetter(text, label));
+          return;
+        }
         const letter = PART_ONLY.exec(label)?.[1]?.toUpperCase();
         if (letter && cur && 'key' in cur) {
           const a = answers.get(cur.key)!;
           const slot = slots.find((s) => s.itemId === a.itemId)!;
-          if (slot.kind === 'case' && slot.parts.includes(letter)) { openAnswer(a.itemId, letter, text); return; }
+          if (slot.kind === 'case' && slot.parts.includes(letter)) { routeCase(a.itemId, slot.parts, text, { open: letter }); return; }
           add(a, `(${letter.toLowerCase()}) ${text}`.trim(), '\n');
           return;
         }
@@ -122,8 +163,12 @@ export function joinPages(pages: ScanSegment[][], slots: PaperSlot[]): JoinResul
         openStray(label, text);
         return;
       }
-      if (cur && 'key' in cur) add(answers.get(cur.key)!, text, sep);
-      else if (cur && 'stray' in cur) add(unmatched[cur.stray], text, sep);
+      if (cur && 'key' in cur) {
+        const a = answers.get(cur.key)!;
+        const cs = caseSlot(a.itemId);
+        if (cs) routeCase(a.itemId, cs.parts, text, { carry: a, sep });
+        else add(a, text, sep);
+      } else if (cur && 'stray' in cur) add(unmatched[cur.stray], text, sep);
       else if (text) openStray('', text);
     });
   }
