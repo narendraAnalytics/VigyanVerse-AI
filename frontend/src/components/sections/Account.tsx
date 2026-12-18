@@ -44,7 +44,7 @@ export function AccountArt({ kind }: { kind: 'sign-in' | 'sign-up' | 'reset' }) 
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-md pl-10">
       <h1 data-page-heading tabIndex={-1} className="font-display text-4xl outline-none">{title}</h1>
@@ -54,7 +54,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Field({ label, hint, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+export function Field({ label, hint, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   const id = useId();
   return (
     <div className="mb-5">
@@ -66,7 +66,7 @@ function Field({ label, hint, ...props }: React.InputHTMLAttributes<HTMLInputEle
 }
 
 /** Password box with an eye button (show / hide, hidden by default). `rules` adds the live checklist. */
-function PasswordField({ label, hint, rules, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; hint?: string; rules?: boolean }) {
+export function PasswordField({ label, hint, rules, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string; hint?: string; rules?: boolean }) {
   const id = useId();
   const [shown, setShown] = useState(false);
   const value = typeof props.value === 'string' ? props.value : '';
@@ -106,7 +106,7 @@ function PasswordField({ label, hint, rules, ...props }: Omit<React.InputHTMLAtt
   );
 }
 
-function ErrorText({ children }: { children: ReactNode }) {
+export function ErrorText({ children }: { children: ReactNode }) {
   return children ? <p role="alert" className="mb-4 text-sm text-pencil">{children}</p> : null;
 }
 
@@ -186,8 +186,11 @@ export function SignInForm() {
     e.preventDefault();
     setBusy(true); setError(null); setNoMatch(false);
     try {
-      await authPost('sign-in', { email, password });
+      const r = await authPost<{ user: { id: string } }>('sign-in', { email, password });
       await refresh();
+      // A teacher account (owner 2026-12-17) has its own page: never the student bookplate.
+      const who = await supabase().from('profiles').select('role').eq('id', r.user.id).maybeSingle();
+      if ((who.data as { role: string } | null)?.role === 'teacher') { router.push('/teacher'); return; }
       // A new account has no bookplate yet: go there first, otherwise to the book.
       const { data } = await supabase().from('students').select('onboarding_completed_at').limit(1);
       const done = (data as { onboarding_completed_at: string | null }[] | null)?.[0]?.onboarding_completed_at;

@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { ConsentType } from '@/lib/api';
 import { Bindu, Speech } from '@/components/mascot/Bindu';
+import { TeacherShare } from '@/components/teacher/TeacherShare';
 
 const THIS_YEAR = new Date().getFullYear();
 const BIRTH_YEARS = Array.from({ length: 10 }, (_, i) => THIS_YEAR - 11 - i);
@@ -179,6 +180,7 @@ export function BookplateRight() {
           <Speech className="mb-4 max-w-[30ch]">Let’s begin. <Link href="/physics" className="underline">Open a chapter</Link> or <Link href="/tutor" className="underline">ask me a question</Link>.</Speech>
         </div>
       )}
+      {done && <TeacherShare />}
     </div>
   );
 }

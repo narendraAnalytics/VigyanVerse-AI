@@ -12,9 +12,11 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Atom, BookOpen, FileText, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation } from 'lucide-react';
+import { Atom, BookOpen, FileCheck, FileText, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation, School, TrendingDown, Users } from 'lucide-react';
 import { visibleSections, type SectionId } from '@/lib/sections';
 import { useAuth } from '@/lib/auth';
+import { useStore } from '@/lib/store';
+import { teacher, waitingCount, watchTeacherPapers } from '@/lib/teacher-store';
 
 const ICONS: Partial<Record<SectionId, { Icon: typeof Atom; anim: string }>> = {
   home: { Icon: BookOpen, anim: 'nav-anim-flip' },
@@ -27,6 +29,11 @@ const ICONS: Partial<Record<SectionId, { Icon: typeof Atom; anim: string }>> = {
   exams: { Icon: FileText, anim: 'nav-anim-write' },
   library: { Icon: Library, anim: 'nav-anim-hop' },
   learning: { Icon: NotebookPen, anim: 'nav-anim-write' },
+  // the teachers' own navbar (owner 2026-12-17): four teacher items, then the three subjects
+  teacher: { Icon: School, anim: 'nav-anim-hop' },
+  'teacher-students': { Icon: Users, anim: 'nav-anim-hop' },
+  'teacher-papers': { Icon: FileCheck, anim: 'nav-anim-write' },
+  'teacher-chapters': { Icon: TrendingDown, anim: 'nav-anim-sway' },
 };
 
 /** Sticky-note colours for the icon-only navbar: paper and ink per section (warm, never white / black / blue). */
@@ -41,16 +48,24 @@ const NOTES: Partial<Record<SectionId, { paper: string; ink: string; edge: strin
   exams: { paper: '#fbe0d4', ink: '#7a2e1f', edge: '#d99a86' },
   library: { paper: '#ede5cd', ink: '#7e2229', edge: '#c4332b' },
   learning: { paper: '#e6d1ef', ink: '#5b2a70', edge: '#b48ac8' },
+  teacher: { paper: '#cfe6d6', ink: '#1f4a35', edge: '#7fb08f' },
+  'teacher-students': { paper: '#fbe6a2', ink: '#6b4a12', edge: '#d9b24c' },
+  'teacher-papers': { paper: '#f8c4b4', ink: '#8a2c1e', edge: '#d9786a' },
+  'teacher-chapters': { paper: '#d3e9c3', ink: '#2f5a24', edge: '#86b46c' },
 };
 
 const SPRING = { type: 'spring', stiffness: 420, damping: 34 } as const;
 
 export function Ribbons({ current, className }: { current: SectionId; className?: string }) {
-  const { user } = useAuth();
-  const sections = visibleSections(!!user);
+  const { user, profile } = useAuth();
+  const isTeacher = !!user && profile?.role === 'teacher';
+  const sections = visibleSections(!!user, isTeacher);
   const iconOnly = !!user;
   const [hovered, setHovered] = useState<SectionId | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  // teachers: how many papers wait in "To check" (a count on the Papers stamp)
+  const waiting = waitingCount(useStore(teacher).papers);
+  useEffect(() => (isTeacher ? watchTeacherPapers() : undefined), [isTeacher]);
 
   // Phones scroll the bar sideways: keep the open section in view after a page turn.
   useEffect(() => {
@@ -99,9 +114,13 @@ export function Ribbons({ current, className }: { current: SectionId; className?
                       transition={SPRING}
                     />
                   )}
-                  <span aria-hidden className={clsx('nav-stamp', active && 'nav-stamp-on', iconOnly && '!h-8 !w-8')}>
+                  <span aria-hidden className={clsx('nav-stamp relative', active && 'nav-stamp-on', iconOnly && '!h-8 !w-8')}>
                     <Icon className={clsx(iconOnly ? 'h-[17px] w-[17px]' : 'h-[15px] w-[15px]', anim)} strokeWidth={active ? 2.1 : 1.9} />
+                    {s.id === 'teacher-papers' && waiting > 0 && (
+                      <span className="absolute -right-1.5 -top-1.5 min-w-[1.15rem] rounded-full bg-[#c2410c] px-1 text-center text-[0.65rem] font-bold leading-[1.15rem] text-white shadow">{waiting > 99 ? '99+' : waiting}</span>
+                    )}
                   </span>
+                  {s.id === 'teacher-papers' && waiting > 0 && <span className="sr-only">({waiting} to check)</span>}
                   {!iconOnly && <span className="whitespace-nowrap">{s.label}</span>}
                   {/* Bindu's Class is new: a small gold tag while signed out (where the label shows). */}
                   {!iconOnly && (s.id === 'class' || s.id === 'library') && <span aria-hidden className="class-new-tag">New</span>}

@@ -4,15 +4,16 @@
 // Class, signed in only. The papers, marking and Statement of Marks are the SAME code as before (MockExam.tsx); only the
 // place changed. Left page = the paper boxes; right page = "My results" (every paper written) + roll number + rules.
 import Link from 'next/link';
-import { useEffect } from 'react';
-import { FileText } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { useAuth, nextSetupStep } from '@/lib/auth';
 import { usePreview } from '@/components/book/page-context';
 import { rupees } from '@/lib/wallet-store';
-import { loadMockStatus, mockExams, MOCK_OPEN, openMockReview, openUploadFromLink, PAPER_INFO, startPaper } from '@/lib/mock-exam-store';
+import { type AttemptRow, loadMockStatus, mockExams, MOCK_OPEN, openMockReview, openUploadFromLink, PAPER_INFO, startPaper } from '@/lib/mock-exam-store';
 import { StudentGate } from './Gate';
 import { MockExamHall, MockExamScreen } from './MockExam';
+import { ShownScore } from '@/components/teacher/TeacherTag';
 import './mock-exam.css';
 
 function useReady() {
@@ -95,17 +96,7 @@ export function ExamsRight() {
         {!ready || preview ? null : !done.length ? (
           <p className="mt-1 text-sm text-ink-soft">No paper written yet. When a subject is complete in the Online Class, its paper opens on the left page.</p>
         ) : (
-          <ul className="mock-results">
-            {done.map((a) => (
-              <li key={a.id}>
-                <span className="mock-results-paper"><FileText className="mr-1 inline h-4 w-4" aria-hidden />{PAPER_INFO[a.paper].title}</span>
-                <span className="mock-results-date">{new Date(a.submitted_at ?? a.started_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                <span className="mock-results-score">{Number(a.score ?? 0)}/{Number(a.max_score ?? 0)}</span>
-                <span className="mock-results-tag">{a.counted ? 'Result' : 'Practice'}</span>
-                <button type="button" className="mock-link" onClick={() => void openMockReview(a.id)}>See it</button>
-              </li>
-            ))}
-          </ul>
+          <ResultsBook done={done} />
         )}
       </section>
 
@@ -155,5 +146,56 @@ function WrittenAsk() {
         <button type="button" className="mock-btn is-soft" onClick={() => mockExams.set({ writtenAsk: null })}>Not now</button>
       </div>
     </section>
+  );
+}
+
+// My results as a small book (owner 2026-12-18: the long list made the page scroll): subject tabs, 5 papers a page,
+// ◀ Page 1 of 3 ▶, newest first; a subject-colour strip on each row.
+const RESULT_TABS = [
+  { id: 'all', label: 'All' }, { id: 'physics', label: 'Physics' }, { id: 'chemistry', label: 'Chemistry' },
+  { id: 'biology', label: 'Biology' }, { id: 'final', label: 'Full Paper' },
+] as const;
+const PER_PAGE = 5;
+type DoneRow = AttemptRow;
+
+function ResultsBook({ done }: { done: DoneRow[] }) {
+  const [tab, setTab] = useState<(typeof RESULT_TABS)[number]['id']>('all');
+  const [page, setPage] = useState(0);
+  const tabs = RESULT_TABS.filter((t) => t.id === 'all' || done.some((a) => a.paper === t.id));
+  const rows = tab === 'all' ? done : done.filter((a) => a.paper === tab);
+  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  const at = Math.min(page, pages - 1);
+  const shown = rows.slice(at * PER_PAGE, at * PER_PAGE + PER_PAGE);
+  return (
+    <div className="mock-rbook">
+      {tabs.length > 2 && (
+        <div className="mock-rtabs" role="tablist" aria-label="Results by subject">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} data-subject={t.id}
+              className={tab === t.id ? 'is-on' : undefined} onClick={() => { setTab(t.id); setPage(0); }}>
+              {t.label}<small>{t.id === 'all' ? done.length : done.filter((a) => a.paper === t.id).length}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      <ul className="mock-results" key={tab + at}>
+        {shown.map((a) => (
+          <li key={a.id} data-subject={a.paper}>
+            <span className="mock-results-paper"><FileText className="mr-1 inline h-4 w-4" aria-hidden />{PAPER_INFO[a.paper].title}</span>
+            <span className="mock-results-date">{new Date(a.submitted_at ?? a.started_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <span className="mock-results-score"><ShownScore attemptId={a.id} score={a.score ?? 0} />/{Number(a.max_score ?? 0)}</span>
+            <span className="mock-results-tag">{a.counted ? 'Result' : 'Practice'}</span>
+            <button type="button" className="mock-link" onClick={() => void openMockReview(a.id)}>See it</button>
+          </li>
+        ))}
+      </ul>
+      {pages > 1 && (
+        <div className="mock-rpager">
+          <button type="button" disabled={at === 0} onClick={() => setPage(at - 1)} aria-label="Newer results"><ChevronLeft aria-hidden className="h-4 w-4" /></button>
+          <span aria-live="polite">Page {at + 1} of {pages}</span>
+          <button type="button" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} aria-label="Older results"><ChevronRight aria-hidden className="h-4 w-4" /></button>
+        </div>
+      )}
+    </div>
   );
 }

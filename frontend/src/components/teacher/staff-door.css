@@ -1,0 +1,168 @@
+/* The staff door (Home logo -> teacher sign-in pop-up). NEVER wrap these rules in @layer (see frontend/CLAUDE.md
+   Rules: a component .css file loads before globals.css); @media all only groups them. */
+@media all {
+  .sd-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(10, 28, 26, 0.72);
+    backdrop-filter: blur(3px);
+    animation: sd-fade 0.25s ease-out both;
+    --sd-drop: clamp(28px, 9vh, 92px);
+    --sd-w: min(400px, calc(100vw - 28px));
+  }
+
+  /* The pass hangs from the top edge of the window and swings in once. */
+  .sd-swing {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: var(--sd-w);
+    transform-origin: 50% 0;
+    animation: sd-swing 1.15s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  }
+
+  .sd-strap {
+    position: relative;
+    /* physical margins: the vertical text turns margin-inline into top / bottom */
+    margin: 0 auto -14px;
+    width: 30px;
+    height: calc(var(--sd-drop) + 14px);
+    background: linear-gradient(90deg, var(--gold) 0 3px, var(--emerald-deep) 3px calc(100% - 3px), var(--gold) calc(100% - 3px));
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    writing-mode: vertical-rl;
+    font-family: var(--font-display);
+    font-size: 11px;
+    line-height: 30px;
+    letter-spacing: 0.12em;
+    color: var(--gold);
+    white-space: nowrap;
+    text-align: end;
+  }
+
+  .sd-clip {
+    position: relative;
+    z-index: 2;
+    margin: 0 auto -10px;
+    width: 22px;
+    height: 24px;
+    border-radius: 5px 5px 8px 8px;
+    background: linear-gradient(90deg, #8d8a82, #e9e6dd 45%, #a9a59b 60%, #6f6c64);
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+  }
+
+  .sd-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--sd-drop) - 22px);
+    border-radius: 20px;
+    background: #fbf6ea;
+    color: var(--ink);
+    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(34, 30, 23, 0.12);
+    overflow: hidden;
+  }
+
+  .sd-head {
+    position: relative;
+    flex-shrink: 0;
+    padding: 30px 24px 18px;
+    background:
+      radial-gradient(120% 90% at 0% 0%, rgba(201, 162, 74, 0.18), transparent 60%),
+      var(--emerald-deep);
+    color: var(--paper);
+  }
+
+  /* the punched slot the clip goes through */
+  .sd-slot {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    width: 46px;
+    height: 9px;
+    margin-left: -23px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .sd-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    color: var(--paper);
+    background: rgba(243, 233, 210, 0.1);
+    transition: background 0.15s ease;
+  }
+  .sd-close:hover {
+    background: rgba(243, 233, 210, 0.22);
+  }
+  .sd-close:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  .sd-logo {
+    position: relative;
+    flex-shrink: 0;
+    width: 56px;
+    height: 56px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #fbf6ea;
+    box-shadow: 0 0 0 2px var(--gold), 0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .sd-strip {
+    display: flex;
+    flex-shrink: 0;
+    height: 6px;
+  }
+  .sd-strip > span {
+    flex: 1;
+    transition: background-color 0.3s ease;
+  }
+
+  .sd-body {
+    overflow-y: auto;
+    padding: 22px 24px 20px;
+  }
+
+  .sd-foot {
+    flex-shrink: 0;
+    padding: 14px 24px 18px;
+    border-top: 1px dashed rgba(34, 30, 23, 0.22);
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+
+  @keyframes sd-fade {
+    from { opacity: 0; }
+  }
+  @keyframes sd-swing {
+    0% { transform: translateY(-105%) rotate(-10deg); }
+    38% { transform: translateY(0) rotate(7deg); }
+    58% { transform: rotate(-4deg); }
+    76% { transform: rotate(2deg); }
+    90% { transform: rotate(-0.8deg); }
+    100% { transform: rotate(0); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-swing,
+  .sd-backdrop {
+    animation: none;
+  }
+  .sd-strip > span {
+    transition: none;
+  }
+}

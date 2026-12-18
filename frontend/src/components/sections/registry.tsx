@@ -14,6 +14,7 @@ import { ExamsLeft, ExamsRight } from './ExamHall';
 import { LibraryLeft, LibraryRight } from './Library';
 import { AccountArt, SignInForm, SignUpForm, ResetForm } from './Account';
 import { BookplateLeft, BookplateRight } from './Onboarding';
+import { ChaptersLeft, ChaptersRight, PapersLeft, PapersRight, StaffRoomLeft, StaffRoomRight, StudentsLeft, StudentsRight } from './TeacherRoom';
 import { ParentLeft, ParentRight } from './Parent';
 import { WalletLeft, WalletRight } from '@/components/wallet/Wallet';
 import { PolicyIndex, PolicyPage } from './Policies';
@@ -96,6 +97,27 @@ const SPREADS: Record<SectionId, Spread> = {
     left: () => <LearningLeft />, right: () => <LearningRight />,
     leftFrame: { runningHead: head('Part VI', 'My Learning'), ruled: true },
     rightFrame: { runningHead: head('Progress', 'Chapter by chapter'), ruled: true, margin: true },
+  },
+  // Teachers' own pages (owner 2026-12-17): components/sections/TeacherRoom.tsx.
+  teacher: {
+    left: () => <StaffRoomLeft />, right: () => <StaffRoomRight />,
+    leftFrame: { runningHead: head('Staff room', 'Teachers') },
+    rightFrame: { runningHead: head('Staff room', 'Your classes'), ruled: true, margin: true }, rightFirst: true,
+  },
+  'teacher-students': {
+    left: () => <StudentsLeft />, right: () => <StudentsRight />,
+    leftFrame: { runningHead: head('Staff room', 'Students'), ruled: true },
+    rightFrame: { runningHead: head('Students', 'Results'), ruled: true, margin: true },
+  },
+  'teacher-papers': {
+    left: () => <PapersLeft />, right: () => <PapersRight />,
+    leftFrame: { runningHead: head('Staff room', 'Papers'), ruled: true },
+    rightFrame: { runningHead: head('Papers', 'Read and check'), ruled: true, margin: true },
+  },
+  'teacher-chapters': {
+    left: () => <ChaptersLeft />, right: () => <ChaptersRight />,
+    leftFrame: { runningHead: head('Staff room', 'Weak chapters'), ruled: true },
+    rightFrame: { runningHead: head('Weak chapters', 'Who needs help'), ruled: true, margin: true },
   },
   'sign-in': {
     left: () => <AccountArt kind="sign-in" />, right: () => <SignInForm />,

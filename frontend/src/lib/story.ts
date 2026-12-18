@@ -51,7 +51,8 @@ export const STORY = {
       { title: 'Online mock exams', text: 'Board-style practice papers on the website: click the MCQs, and type your written answers or send a photo of each one. MCQs are marked by code, written answers against the marking points.' },
       { title: 'Check my handwritten answer', text: 'Take a photo of an answer you wrote on paper, diagram included, and see which points you got, which you missed and where your first wrong step is.' },
       { title: 'Write it, snap it, get marked', text: 'Write a board-style mock paper with pen and paper, photograph your answer pages, and an AI examiner marks every answer against the marking scheme. Re-check any answer once, free.' },
-      { title: 'Scan a whole class’s papers (for schools)', text: 'Teachers scan their class’s answer booklets, AI suggests marks, the teacher checks and approves every mark, and each student then gets the topics they missed taught again.' },
+      // owner 2026-12-18: was 'Scan a whole class’s papers (for schools)' (PARKED until a real school); the built part is ticked
+      { title: 'Your teacher checks your papers', text: 'Every Exam Hall paper goes to your VigyanVerse teacher by itself once the AI examiner has marked it. The teacher reads your answers, can change a mark and add a note, and you see “Checked by your teacher”.' },
       { title: 'More languages', text: 'Learn and ask in your own Indian language. Every translation will be checked by native speakers, never left to a machine alone.' },
       { title: 'More subjects', text: 'More subjects after Science, starting with the ones Class 10 students ask for most.' },
       { title: 'More boards', text: 'The Andhra Pradesh SSC syllabus, built from the official textbooks.' },

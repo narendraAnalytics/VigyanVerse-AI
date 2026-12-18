@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@/lib/auth';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -98,6 +99,8 @@ export function SubjectRight({ subject }: { subject: Subject }) {
   const s = SUBJECTS[subject];
   const { chapters, loaded, error, retry } = useChapters(subject);
   const router = useRouter();
+  // Teachers read the chapters too (owner 2026-12-17); asking the tutor and practising are for students.
+  const teacherView = useAuth().profile?.role === 'teacher';
 
   const ask = (title: string) => {
     tutorIntent.set({ subject, draft: `Explain the main ideas of “${title}” simply.` });
@@ -132,7 +135,7 @@ export function SubjectRight({ subject }: { subject: Subject }) {
                 {c.assessment_scope === 'formative_only' && (
                   <p className="font-hand mt-0.5 -rotate-1 text-pencil">Formative only: not in the year-end exam</p>
                 )}
-                <div className="mt-2 flex flex-wrap gap-2">
+                {!teacherView && <div className="mt-2 flex flex-wrap gap-2">
                   <button type="button" onClick={() => ask(c.title_en)} className="ghost-button !px-3 !py-1 text-sm">
                     <MessageCircleQuestion aria-hidden className="h-4 w-4" /> Ask the tutor
                   </button>
@@ -141,7 +144,7 @@ export function SubjectRight({ subject }: { subject: Subject }) {
                       <PencilLine aria-hidden className="h-4 w-4" /> Practise
                     </button>
                   )}
-                </div>
+                </div>}
               </div>
             </div>
           </li>

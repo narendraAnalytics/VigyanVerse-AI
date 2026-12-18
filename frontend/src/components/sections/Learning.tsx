@@ -12,6 +12,7 @@ import type { Chapter, MasteryRow } from '@/lib/api';
 import { usePageLayout, usePreview } from '@/components/book/page-context';
 import { Bindu, Speech } from '@/components/mascot/Bindu';
 import { StudentGate } from './Gate';
+import { TeacherLine } from './TeacherLine';
 import { askTopUp, isLocked, priceOf, rupees, wallet } from '@/lib/wallet-store';
 
 /** True when the balance is known and below the smallest quiz (5 questions). */
@@ -52,6 +53,7 @@ export function LearningLeft() {
         <NextStep />
         <DueList />
         <QuizHistory />
+        <TeacherLine />
       </StudentGate>
     </div>
   );

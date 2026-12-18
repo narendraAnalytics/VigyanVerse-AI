@@ -11,6 +11,7 @@ import { supabase } from './supabase';
 import { loadActivity, openAddMoney, refreshBalance } from './wallet-store';
 import { createStore } from './store';
 import { onStudentChange, studentGen } from './student-switch';
+import { loadPaperReviews } from './teacher-review';
 import { removePageObject, shrinkPhoto, signedThumbs, judgeQuality, uploadPage, type ScanProblem } from './scan-upload';
 
 export type MockPaperId = 'biology' | 'chemistry' | 'physics' | 'final' | 'chapter';
@@ -139,6 +140,7 @@ export const answerKey = (itemId: string, part = '') => `${itemId}|${part}`;
 
 export async function loadMockStatus(): Promise<void> {
   const g = studentGen();
+  void loadPaperReviews(); // teacher tags on the Exam Hall cards (lib/teacher-review)
   try {
     const [r, roll] = await Promise.all([
       rpc<{ papers: PaperStatus[]; attempts: AttemptRow[]; chapter_tests?: ChapterTestStatus[]; chapter_price_paise?: number | null }>('mock_status'),
@@ -347,9 +349,23 @@ export async function refreshUploads(): Promise<void> {
   if (!s.paper || s.phase !== 'uploading') return;
   const attemptId = s.paper.attempt_id;
   try {
-    const list = await rpc<{ key: string }[]>('scan_uploads', { p_attempt: attemptId });
+    const [list, row] = await Promise.all([
+      rpc<{ key: string }[]>('scan_uploads', { p_attempt: attemptId }),
+      // own row (RLS): was the paper sent from the OTHER device (owner test 2026-12-18: the phone sent it and showed the
+      // result, the laptop still asked "Send to my AI examiner")?
+      supabase().from('mock_attempts').select('status').eq('id', attemptId).maybeSingle()
+        .then((x) => (x.error ? null : (x.data as { status: string } | null)?.status ?? null)),
+    ]);
     const now = mockExams.get();
     if (now.phase !== 'uploading' || now.paper?.attempt_id !== attemptId) return;
+    if (row && row !== 'uploading' && row !== 'started') {
+      // Sent elsewhere: this device shows the same "Pens down" screen, which polls and offers "See my result".
+      dropThumbs(now.pages);
+      try { localStorage.removeItem(orderKey(attemptId)); } catch { /* ignore */ }
+      mockExams.set({ phase: 'sent', pages: [], adding: 0, sentPages: null, note: null });
+      await loadMockStatus();
+      return;
+    }
     const there = new Set((list ?? []).map((x) => x.key));
     const kept = now.pages.filter((p) => there.has(p.key));
     const known = new Set(kept.map((p) => p.key));

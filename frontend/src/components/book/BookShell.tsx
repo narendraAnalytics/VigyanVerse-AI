@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import gsap from 'gsap';
 import { clsx } from 'clsx';
-import { MAIN_SECTIONS, visibleSections, sectionForPath, sectionById, type SectionId } from '@/lib/sections';
+import { MAIN_SECTIONS, TEACHER_ALSO_OPEN, isTeacherSection, visibleSections, sectionForPath, sectionById, type SectionId } from '@/lib/sections';
 import { useAuth } from '@/lib/auth';
 import { useLowPower, useReducedMotion, useSpread } from '@/lib/device';
 import { Leaf } from './Leaf';
@@ -25,6 +25,7 @@ import { decideIntroVideo, introVideo } from '@/lib/intro-video';
 import { IntroPlayer } from '@/components/intro/IntroPlayer';
 import { LibraryWalk } from '@/components/library/LibraryWalk';
 import { LibraryTab } from '@/components/library/LibraryTab';
+import { StaffDoor } from '@/components/teacher/StaffDoor';
 
 interface Turn {
   from: SectionId;
@@ -58,8 +59,14 @@ export function BookShell() {
   const pathname = usePathname();
   const router = useRouter();
   const target = sectionForPath(pathname).id;
-  const { user } = useAuth();
-  const navSections = visibleSections(!!user);
+  const { user, profile } = useAuth();
+  const isTeacher = !!user && profile?.role === 'teacher';
+  const navSections = visibleSections(!!user, isTeacher);
+
+  // Teachers never see the students' pages (owner 2026-12-17): anything but their own pages and the fine print -> Staff room.
+  useEffect(() => {
+    if (isTeacher && !isTeacherSection(target) && !TEACHER_ALSO_OPEN.includes(target)) router.replace('/teacher');
+  }, [isTeacher, target, router]);
 
   const spread = useSpread();
   const reduced = useReducedMotion();
@@ -247,7 +254,7 @@ export function BookShell() {
                 </div>
 
                 {/* the Knowledge Library's red index tab on the right edge of the book */}
-                {intro === 'done' && (
+                {intro === 'done' && !isTeacher && (
                   <LibraryTab active={(turn?.to ?? current) === 'library'} outside={spread} offset={spread ? rightStack : 0} top={headH + 28} />
                 )}
 
@@ -327,6 +334,7 @@ export function BookShell() {
       {/* Add-money sheet (Razorpay), opened from the balance pill or a "not enough money" reply */}
       <AddMoneySheet />
       <TopUpPrompt />
+      <StaffDoor />
       {/* the home-page intro video: once per device, and again from the Home page button */}
       <IntroPlayer />
       <LibraryWalk />

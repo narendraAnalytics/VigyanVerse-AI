@@ -14,6 +14,8 @@ import { CheckCircle2, ClipboardList, FileText, GraduationCap, Keyboard, Lock, P
 import { ScanSent, ScanUpload } from '@/components/scan/ScanUpload';
 import { failNote, ScanStatus } from '@/components/scan/ScanStatus';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
+import { TeacherAnswerNote, TeacherReview } from '@/components/teacher/TeacherReview';
+import { ShownScore, TeacherTag, useShownScore } from '@/components/teacher/TeacherTag';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { useStore } from '@/lib/store';
 import { isLocked, openAddMoney, rupees, wallet } from '@/lib/wallet-store';
@@ -105,11 +107,12 @@ function LatestPractice({ done, first }: { done: AttemptRow[]; first?: AttemptRo
   const when = latest.submitted_at ?? latest.started_at;
   return (
     <div className={clsx('mock-latest', isNew && 'is-new')}>
-      <span className="mock-latest-score">{fmt(latest.score)}<small>/{fmt(latest.max_score)}</small></span>
+      <span className="mock-latest-score"><ShownScore attemptId={latest.id} score={latest.score} /><small>/{fmt(latest.max_score)}</small></span>
       <span className="mock-latest-text">
         <span><b>Latest practice</b>{isNew && <span className="mock-new">NEW</span>}</span>
         <small>{when ? new Date(when).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}
           {latest.mode === 'paper' ? ' · on paper' : ' · typed'}</small>
+        <TeacherTag attemptId={latest.id} />
       </span>
       <button type="button" className="mock-btn is-soft" onClick={() => { markScanSeen(latest.id); void openMockReview(latest.id); }}>See it</button>
     </div>
@@ -140,8 +143,8 @@ function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physic
         </div>
         {first ? (
           <div className="mock-card-score">
-            <span className="mock-ring">{fmt(first.score)}<small>/{fmt(first.max_score)}</small></span>
-            <span className="mock-card-tag">{first.counted ? 'Your result' : 'Practice'}<br /><small>{done.length > 1 ? 'your first paper' : '1 paper written'}</small></span>
+            <span className="mock-ring"><ShownScore attemptId={first.id} score={first.score} /><small>/{fmt(first.max_score)}</small></span>
+            <span className="mock-card-tag">{first.counted ? 'Your result' : 'Practice'}<br /><small>{done.length > 1 ? 'your first paper' : '1 paper written'}</small><br /><TeacherTag attemptId={first.id} /></span>
           </div>
         ) : locked ? (
           <div className="mock-card-lock">
@@ -156,8 +159,9 @@ function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physic
         )}
         {!locked && status?.bank_ready && <p className="mock-card-fee">Exam fee: {price ? `${rupees(price)} per paper` : 'free'}</p>}
         <div className="mock-card-actions">
-          {!locked && status?.bank_ready && <SitButton paper={paper} again={done.length > 0} price={price} minutes={info.minutes} busy={busy} />}
-          {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>{done.length > 1 ? 'See my first paper' : 'See the result'}</button>}
+          {!locked && status?.bank_ready
+            ? <SitButton paper={paper} again={done.length > 0} price={price} minutes={info.minutes} busy={busy} extra={first && <ResultButton id={first.id} many={done.length > 1} />} />
+            : first && <ResultButton id={first.id} many={done.length > 1} />}
         </div>
         <LatestPractice done={done} first={first} />
       </div>
@@ -189,7 +193,8 @@ function PaperCard({ paper, status }: { paper: 'biology' | 'chemistry' | 'physic
  * Start a paper (fee charged by the server at the start; owner 2026-12-09: Rs 10 a subject, Rs 50 the final). One tap
  * asks first (the fee and the timer start together); a known balance below the fee shows the lock and opens Top up.
  */
-function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId; again: boolean; price: number; minutes: number; busy: boolean }) {
+/** `extra` (the See-the-result button) sits beside this step's own buttons in every view (owner 2026-12-18: side by side). */
+function SitButton({ paper, again, price, minutes, busy, extra }: { paper: MockPaperId; again: boolean; price: number; minutes: number; busy: boolean; extra?: React.ReactNode }) {
   const w = useStore(wallet);
   // null = the button; 'choose' = how will you write it?; a mode = "Start now?" for that mode
   const [ask, setAsk] = useState<null | 'choose' | MockMode>(null);
@@ -202,20 +207,20 @@ function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId;
       ? `This paper costs ${fee} and you have ${rupees(left)}. Top up a little, then sit your paper!`
       : `This paper costs ${fee}. Top up your credits first, then sit your paper!`;
     return (
-      <span className="precheck-lock">
+      <><span className="precheck-lock">
         <button type="button" className="class-locked-btn" aria-describedby={`mock-fee-note-${paper}`}
           onClick={() => openAddMoney({ pricePaise: price, balancePaise: left })}>
           <Lock className="h-4 w-4" aria-hidden /> {label} ({fee}): top up first
         </button>
         <span id={`mock-fee-note-${paper}`} role="note" className="precheck-note">{note}</span>
-      </span>
+      </span>{extra}</>
     );
   }
   if (!ask) {
     return (
-      <button type="button" className="mock-btn" disabled={busy} onClick={() => setAsk('choose')}>
+      <><button type="button" className="mock-btn" disabled={busy} onClick={() => setAsk('choose')}>
         <FileText className="h-4 w-4" aria-hidden /> {label} ({fee})
-      </button>
+      </button>{extra}</>
     );
   }
   if (ask === 'choose') {
@@ -242,7 +247,7 @@ function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId;
           </div>
         </div>
         <p className="scan-mode-line">Same fee. Your first attempt is your result.</p>
-        <div><button type="button" className="mock-btn is-soft" onClick={() => setAsk(null)}>Not now</button></div>
+        <div className="mock-card-actions"><button type="button" className="mock-btn is-soft" onClick={() => setAsk(null)}>Not now</button>{extra}</div>
       </div>
     );
   }
@@ -257,9 +262,14 @@ function SitButton({ paper, again, price, minutes, busy }: { paper: MockPaperId;
           {price ? `Yes, pay ${fee} and start` : 'Yes, start'}
         </button>
         <button type="button" className="mock-btn is-soft" onClick={() => setAsk('choose')}>Back</button>
+        {extra}
       </div>
     </div>
   );
+}
+
+function ResultButton({ id, many }: { id: string; many: boolean }) {
+  return <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(id)}>{many ? 'See my first paper' : 'See the result'}</button>;
 }
 
 function Step({ ok, label }: { ok: boolean; label: string }) {
@@ -286,7 +296,7 @@ function FinalCard({ status, subjects }: { status?: PaperStatus; subjects: Paper
           <p className="mock-card-title">The Final: {info.title}</p>
           <p className="mock-card-pills"><span>{info.section}</span><span>{info.marks} marks</span><span>3 hours</span></p>
         </div>
-        {first && <span className="mock-ring">{fmt(first.score)}<small>/{fmt(first.max_score)}</small></span>}
+        {first && <span className="flex flex-col items-end"><span className="mock-ring"><ShownScore attemptId={first.id} score={first.score} /><small>/{fmt(first.max_score)}</small></span><TeacherTag attemptId={first.id} /></span>}
       </div>
       <ol className="mock-final-steps">
         {(['biology', 'chemistry', 'physics'] as const).map((p) => {
@@ -301,8 +311,9 @@ function FinalCard({ status, subjects }: { status?: PaperStatus; subjects: Paper
         <li className={clsx('is-goal', ready && 'is-ok')}>🎓 Final</li>
       </ol>
       <div className="mock-card-actions">
-        {ready ? <SitButton paper="final" again={done.length > 0} price={status?.price_paise ?? 0} minutes={info.minutes} busy={s.phase === 'starting'} /> : <p className="mock-card-hint">Write all three subject papers first. The final is the full board paper: 39 questions, 80 marks.</p>}
-        {first && <button type="button" className="mock-btn is-soft" onClick={() => void openMockReview(first.id)}>{done.length > 1 ? 'See my first paper' : 'See the result'}</button>}
+        {ready
+          ? <SitButton paper="final" again={done.length > 0} price={status?.price_paise ?? 0} minutes={info.minutes} busy={s.phase === 'starting'} extra={first && <ResultButton id={first.id} many={done.length > 1} />} />
+          : <><p className="mock-card-hint">Write all three subject papers first. The final is the full board paper: 39 questions, 80 marks.</p>{first && <ResultButton id={first.id} many={done.length > 1} />}</>}
       </div>
       <LatestPractice done={done} first={first} />
     </article>
@@ -614,7 +625,9 @@ function Marking() {
 // =====================================================================================================================
 function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
   const paperMode = r.mode === 'paper';
-  const pct = r.max_score ? Math.round((100 * Number(r.score)) / Number(r.max_score)) : 0;
+  // the teacher's total once checked (Done checking), else the AI examiner's
+  const shown = useShownScore(r.attempt_id, r.score);
+  const pct = r.max_score ? Math.round((100 * Number(shown ?? 0)) / Number(r.max_score)) : 0;
   const minutes = Math.round(r.limit_seconds / 60);
   const router = useRouter();
   const note = useStore(mockExams).note;
@@ -629,13 +642,16 @@ function Result({ r, name, roll }: { r: Review; name: string; roll: string }) {
         <button type="button" className="mock-btn" onClick={closeMockScreen}>Back to class</button>
       </div>
       {note && <p className="mock-confirm" role="alert">{note}</p>}
+      {/* teacher + AI (owner 2026-12-17): the paper went to the teacher by itself; under review / checked */}
+      <TeacherReview attemptId={r.attempt_id} maxScore={Number(r.max_score)} />
       <Sheet className="mock-print">
         <PaperHeader paper={r.paper} name={name} roll={roll} date={r.submitted_at} minutes={minutes} marks={Number(r.max_score)} fee={r.fee_paise} />
         <section className="mock-marks-card">
           <div className="mock-total">
-            <span className="mock-total-ring">{fmt(r.score)}<small>/{fmt(r.max_score)}</small></span>
+            <span className="mock-total-ring">{fmt(shown)}<small>/{fmt(r.max_score)}</small></span>
             <div>
-              <p className="mock-h">Marks obtained: {fmt(r.score)} out of {fmt(r.max_score)} ({pct}%)</p>
+              <p className="mock-h">Marks obtained: {fmt(shown)} out of {fmt(r.max_score)} ({pct}%)</p>
+              {shown != null && Number(shown) !== Number(r.score) && <p className="text-sm opacity-75">With your teacher&rsquo;s marks. The AI examiner gave {fmt(r.score)}.</p>}
               <p className="text-sm opacity-75">{r.counted ? 'Your first attempt: this is your result for this paper.' : 'Practice attempt (your first attempt stays your result).'}
                 {r.overtime ? ' Handed in after the time was up.' : ''}</p>
               <p className="text-xs opacity-60">A mock paper shows how ready you are today. It is not a prediction of your board marks.</p>
@@ -877,6 +893,7 @@ function WrittenReview({ t, answer, points, model, paperMode = false, itemId, pa
         </p>
         {paperMode && answer?.answer_text?.includes('[Diagram]') && <p className="scan-diagram-note">Diagram marked from a description of your drawing (AI suggested).</p>}
         {answer?.rechecked && answer.marks_before_recheck != null && <RecheckNote before={answer.marks_before_recheck} after={answer.marks_awarded} />}
+        {s.review && <TeacherAnswerNote attemptId={s.review.attempt_id} itemId={itemId} part={part} aiMarks={answer?.marks_awarded} />}
         {canRecheck && (
           <div className="scan-recheck no-print">
             <button type="button" className="mock-btn is-soft" disabled={!!s.rechecking} onClick={() => void recheck(itemId, part)}>

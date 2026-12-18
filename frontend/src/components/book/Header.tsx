@@ -4,11 +4,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, LogOut, ScrollText, UserRound, Wallet } from 'lucide-react';
+import { ChevronDown, LogOut, School, ScrollText, UserRound, Wallet } from 'lucide-react';
 import { BalancePill } from '@/components/wallet/Wallet';
 import { useAuth } from '@/lib/auth';
 import type { SectionId } from '@/lib/sections';
 import { Ribbons } from './Ribbons';
+import { openStaffDoor } from '@/lib/staff-door';
 
 export function Header({ current }: { current: SectionId }) {
   const { user, profile, loading, signOut } = useAuth();
@@ -28,7 +29,16 @@ export function Header({ current }: { current: SectionId }) {
 
   return (
     <header className="relative flex flex-wrap items-center justify-between gap-x-4 px-[var(--page-pad)] pb-1 pt-1">
-      <Link href="/" className="flex shrink-0 items-center gap-2.5 py-2 text-ink">
+      {/* On the Home page only, the logo is the staff door (teacher sign-in pop-up); everywhere else it goes Home. */}
+      <Link
+        href={profile?.role === 'teacher' ? '/teacher' : '/'}
+        className="flex shrink-0 items-center gap-2.5 py-2 text-ink"
+        onClick={(e) => {
+          if (current !== 'home' || loading) return;
+          if (!user) { e.preventDefault(); openStaffDoor(); }
+          else if (profile?.role === 'teacher') { e.preventDefault(); router.push('/teacher'); }
+        }}
+      >
         <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#fbf6ea] ring-1 ring-gold sm:h-10 sm:w-10">
           <Image src="/logo.png" alt="" fill sizes="40px" className="object-contain p-0.5" priority />
         </span>
@@ -46,7 +56,7 @@ export function Header({ current }: { current: SectionId }) {
           <span className="h-8 w-20 animate-pulse rounded-full bg-ink/10" />
         ) : user ? (
           <>
-          <BalancePill />
+          {profile?.role !== 'teacher' && <BalancePill />}
           <div ref={menuRef} className="relative">
             <button
               type="button"
@@ -61,8 +71,15 @@ export function Header({ current }: { current: SectionId }) {
             </button>
             {open && (
               <div role="menu" className="paper absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-md text-sm shadow-xl ring-1 ring-gold/50">
-                <p className="border-b border-ink/10 px-4 py-2.5 text-ink-faint">{user.email}</p>
-                {profile?.role !== 'parent' && (
+                <p className="border-b border-ink/10 px-4 py-2.5 text-ink-faint">
+                  {profile?.role === 'teacher' ? `Teacher ID: ${(user.email ?? '').split('@')[0]}` : user.email}
+                </p>
+                {profile?.role === 'teacher' && (
+                  <Link role="menuitem" href="/teacher" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-gold/15">
+                    <School aria-hidden className="h-4 w-4" /> Staff room
+                  </Link>
+                )}
+                {profile?.role !== 'parent' && profile?.role !== 'teacher' && (
                   <>
                   <Link role="menuitem" href="/onboarding" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 hover:bg-gold/15">
                     <ScrollText aria-hidden className="h-4 w-4" /> Your bookplate

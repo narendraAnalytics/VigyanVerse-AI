@@ -442,7 +442,10 @@ export const POLICIES: PolicyDoc[] = [
             'Online Class: what you write or say to your teachers (as text: never your voice), your notebook, and which sections you have learned.',
             'Chapter checks and mock board exams: your answers, marks and results, and your roll number, so you can see your progress and your Statements of Marks.',
             ...(process.env.NEXT_PUBLIC_MOCK_OPEN === '1'
-              ? ['Mock exams written on paper: the photos of your answer pages are kept only until your AI examiner has marked them (at most 24 hours), then deleted. The text read from your pages is kept with your result.']
+              ? [
+                'Mock exams written on paper: the photos of your answer pages are kept only until your AI examiner has marked them (at most 24 hours), then deleted. The text read from your pages is kept with your result.',
+                'Teacher check: after the AI examiner, a VigyanVerse teacher may read your mock exam answers and your chapter check results, and change a mark (the AI’s mark and every change are kept). The teacher sees your first name and these results only: never your chats, photos, credits or email. To stop it, write to admin@vigyanverseai.live; the teacher then stops seeing them at once.',
+              ]
               : []),
             'Credits: your balance, top-ups and what each task cost. Razorpay handles card, UPI and bank details; we never see them.',
           ] },

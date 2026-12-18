@@ -5,6 +5,7 @@
 export type SectionId =
   | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library' | 'exams'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
+  | 'teacher' | 'teacher-students' | 'teacher-papers' | 'teacher-chapters'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
 
 export interface Section {
@@ -18,6 +19,12 @@ export interface Section {
 }
 
 export const SECTIONS: Section[] = [
+  // Teachers (owner 2026-12-17): their OWN navbar (TEACHER_SECTIONS), never the student pages. Sign-in = the staff door
+  // pop-up (Home logo, or /teacher signed out). Orders sit before the front matter so turns between them go forward.
+  { id: 'teacher', path: '/teacher', label: 'Staff room', order: -10, color: 'var(--emerald)', main: false },
+  { id: 'teacher-students', path: '/teacher/students', label: 'Students', order: -9, color: 'var(--physics)', main: false },
+  { id: 'teacher-papers', path: '/teacher/papers', label: 'Papers', order: -8, color: 'var(--chemistry)', main: false },
+  { id: 'teacher-chapters', path: '/teacher/chapters', label: 'Weak chapters', order: -7, color: 'var(--biology)', main: false },
   { id: 'sign-in', path: '/sign-in', label: 'Sign in', order: -5, color: 'var(--emerald)', main: false },
   { id: 'sign-up', path: '/sign-up', label: 'Create account', order: -4, color: 'var(--emerald)', main: false },
   { id: 'reset-password', path: '/reset-password', label: 'Reset password', order: -3, color: 'var(--emerald)', main: false },
@@ -58,7 +65,17 @@ export const MAIN_SECTIONS = SECTIONS.filter((s) => s.main);
 /** Sections that only appear in the navbar (and arrow-key / swipe order) once signed in. */
 export const SIGNED_IN_ONLY: SectionId[] = ['tutor', 'learning', 'exams'];
 
-export function visibleSections(signedIn: boolean): Section[] {
+/** The teacher's navbar, in order. */
+export const TEACHER_SECTIONS: SectionId[] = ['teacher', 'teacher-students', 'teacher-papers', 'teacher-chapters'];
+/** The textbook subjects a teacher can read too (owner 2026-12-17), shown after the teacher items in their navbar. */
+export const TEACHER_SUBJECTS: SectionId[] = ['physics', 'chemistry', 'biology'];
+/** Pages a signed-in teacher may open besides their own: the subjects and the fine print. Anything else -> /teacher. */
+export const TEACHER_ALSO_OPEN: SectionId[] = [...TEACHER_SUBJECTS, 'about', 'contact', 'faq', 'pricing', 'terms', 'privacy', 'refunds'];
+
+export const isTeacherSection = (id: SectionId) => TEACHER_SECTIONS.includes(id);
+
+export function visibleSections(signedIn: boolean, teacher = false): Section[] {
+  if (teacher) return [...TEACHER_SECTIONS, ...TEACHER_SUBJECTS].map(sectionById);
   return signedIn ? MAIN_SECTIONS : MAIN_SECTIONS.filter((s) => !SIGNED_IN_ONLY.includes(s.id));
 }
 

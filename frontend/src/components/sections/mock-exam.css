@@ -286,3 +286,27 @@ button.mock-option:hover:not(:disabled) { background: #f6ecd2; }
   font-family: var(--font-hand); font-size: 1.1rem; transition: transform 0.15s ease;
 }
 .mock-hall-link:hover { transform: translateY(-1px) rotate(-0.4deg); }
+
+/* ---------- My results as a small book (owner 2026-12-18) ---------- */
+.mock-rtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+.mock-rtabs button {
+  --c: #8a5a2b; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.65rem; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); color: var(--c); background: #fffaf0;
+  font-size: 0.8rem; font-weight: 600; transition: background 0.15s ease, color 0.15s ease;
+}
+.mock-rtabs button small { font-size: 0.68rem; opacity: 0.75; }
+.mock-rtabs button:hover { background: color-mix(in srgb, var(--c) 10%, #fffaf0); }
+.mock-rtabs button.is-on { background: var(--c); color: #fffaf0; border-color: var(--c); }
+.mock-rtabs button:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.mock-rtabs [data-subject="physics"], .mock-results li[data-subject="physics"] { --c: var(--physics); }
+.mock-rtabs [data-subject="chemistry"], .mock-results li[data-subject="chemistry"] { --c: var(--chemistry); }
+.mock-rtabs [data-subject="biology"], .mock-results li[data-subject="biology"] { --c: var(--biology); }
+.mock-rtabs [data-subject="final"], .mock-results li[data-subject="final"] { --c: #8a6d1f; }
+.mock-results li[data-subject] { border-left: 4px solid var(--c, #e6d3b0); }
+.mock-results { animation: mock-rturn 0.25s ease; }
+@keyframes mock-rturn { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mock-results { animation: none; } }
+.mock-rpager { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-top: 0.5rem; font-family: var(--font-hand); font-size: 1.05rem; color: #7a2e1f; }
+.mock-rpager button { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 999px; border: 1px solid #e6d3b0; background: #fffaf0; color: #7a2e1f; }
+.mock-rpager button:hover:not(:disabled) { background: #f6e9cf; }
+.mock-rpager button:disabled { opacity: 0.35; }
