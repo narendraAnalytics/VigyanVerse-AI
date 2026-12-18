@@ -2,7 +2,8 @@
 // Every amount comes from wallet_ledger rows; the closing balance is the ledger's own balance_after_paise, never a sum.
 // Checked by scripts/check-receipt.ts.
 
-export interface ReceiptRow { id: number; kind: string; delta_paise: number; balance_after_paise: number; task: string | null; created_at: string }
+/** topup_id: set on a Razorpay top-up; null on credits added by VigyanVerse (no payment). */
+export interface ReceiptRow { id: number; kind: string; delta_paise: number; balance_after_paise: number; task: string | null; created_at: string; topup_id?: string | null }
 export interface ReceiptLine {
   label: string; qty: number | null; paise: number; sign: '+' | '-' | '';
   /** Spending / refunds listed under the top-up (or opening balance) before them: drawn indented. */
@@ -30,8 +31,12 @@ const GROUPS: { label: string; match: (task: string) => boolean }[] = [
   { label: 'Mock board exam: Written test (one chapter)', match: (t) => t === 'mock_chapter' },
 ];
 const OTHER = 'Other';
-/** One refund line per feature (owner 2026-12-06): "Refund: Online Class (AI could not answer)". */
-export const refundLabel = (feature: string) => `Refund: ${feature} (AI could not answer)`;
+/**
+ * One refund line per feature (owner 2026-12-06): "Refund: Online Class (AI could not answer)". A mock exam fee comes back
+ * when the paper could not be marked (owner 2026-12-18: say that, not "AI could not answer").
+ */
+export const refundLabel = (feature: string) =>
+  `Refund: ${feature} (${feature.startsWith('Mock board exam') ? 'paper could not be marked' : 'AI could not answer'})`;
 
 /** "23 Nov, 2:01 pm": the time tells two top-ups on the same day apart. */
 const shortDate = (iso: string) => {
@@ -80,7 +85,11 @@ export function buildReceipt(rows: ReceiptRow[], openingPaise: number): Receipt 
   for (const r of rows) {
     if (r.kind === 'topup') {
       flush();
-      lines.push({ label: `Top-up, ${shortDate(r.created_at)} (Razorpay)`, qty: 1, paise: r.delta_paise, sign: '+' });
+      // owner 2026-12-18: a real payment says how it was paid; credits added by VigyanVerse (no Razorpay top-up) say so
+      lines.push({
+        label: r.topup_id ? `Top-up paid via Razorpay, ${shortDate(r.created_at)}` : `Credits added by VigyanVerse, ${shortDate(r.created_at)}`,
+        qty: 1, paise: r.delta_paise, sign: '+',
+      });
       continue;
     }
     const label = GROUPS.find((g) => g.match(r.task ?? ''))?.label ?? OTHER;

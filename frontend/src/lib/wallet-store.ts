@@ -141,7 +141,7 @@ export const receiptView = createStore({
 // Sign-out / another student (student-switch.ts): the receipt of the last student goes (the balance is syncWallet's).
 onStudentChange(() => { receiptView.reset(); });
 
-const LEDGER_COLS = 'id, kind, delta_paise, balance_after_paise, task, created_at';
+const LEDGER_COLS = 'id, kind, delta_paise, balance_after_paise, task, created_at, topup_id';
 
 /** Months from the first ledger row up to now (newest first); opens the newest. */
 export async function loadReceiptMonths(): Promise<void> {

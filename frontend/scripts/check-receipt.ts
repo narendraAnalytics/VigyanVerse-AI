@@ -6,7 +6,7 @@ import { amountInWords, buildReceipt, monthKey, monthLabel, monthsBetween, recei
 
 let id = 0;
 const row = (kind: string, task: string | null, delta: number, after: number, at: string): ReceiptRow =>
-  ({ id: ++id, kind, task, delta_paise: delta, balance_after_paise: after, created_at: at });
+  ({ id: ++id, kind, task, delta_paise: delta, balance_after_paise: after, created_at: at, topup_id: kind === 'topup' ? 'top_' + id : null });
 
 // A December month: opening 4000, two top-ups, class + tutor + quiz + bindu + voice + unknown + a refund.
 const rows: ReceiptRow[] = [
@@ -33,7 +33,7 @@ assert.equal(r.lines[0].paise, 4000);
 // TIME ORDER (owner 2026-12-09): each top-up, then what was spent after it (by feature, with the days), then the next.
 assert.deepEqual(r.lines.map((l) => [l.label, l.qty, l.paise, l.sign, !!l.sub]), [
   ['Opening balance', null, 4000, '', false],
-  ['Top-up, 3 Dec, 10:30 am (Razorpay)', 1, 5000, '+', false],
+  ['Top-up paid via Razorpay, 3 Dec, 10:30 am', 1, 5000, '+', false],
   ['Online Class, 3 Dec', 2, 300, '-', true],
   ['AI Tutor questions, 4 Dec', 2, 100, '-', true],
   ['Voice, 6 Dec', 2, 150, '-', true],
@@ -41,7 +41,7 @@ assert.deepEqual(r.lines.map((l) => [l.label, l.qty, l.paise, l.sign, !!l.sub]),
   ['Bindu explains, 6 Dec', 1, 300, '-', true],
   ['Other, 7 Dec', 1, 25, '-', true],
   ['Refund: Voice (AI could not answer), 7 Dec', 1, 50, '+', true],
-  ['Top-up, 18 Dec, 10:30 am (Razorpay)', 1, 1000, '+', false],
+  ['Top-up paid via Razorpay, 18 Dec, 10:30 am', 1, 1000, '+', false],
 ]);
 assert.equal(byLabel('Photos read'), undefined, 'zero groups are left out');
 
@@ -55,9 +55,9 @@ const owner = buildReceipt([
 ], 0);
 assert.deepEqual(owner.lines.map((l) => [l.label, l.qty, l.paise]), [
   ['Opening balance', null, 0],
-  ['Top-up, 6 Dec, 9:34 am (Razorpay)', 1, 1000],
+  ['Top-up paid via Razorpay, 6 Dec, 9:34 am', 1, 1000],
   ['Library, 6-8 Dec', 2, 1000],
-  ['Top-up, 9 Dec, 10:00 am (Razorpay)', 1, 1000],
+  ['Top-up paid via Razorpay, 9 Dec, 10:00 am', 1, 1000],
   ['Mock board exam: Chemistry paper, 9 Dec', 1, 1000],
 ]);
 assert.equal(owner.closingPaise, 0);
@@ -72,8 +72,12 @@ assert.deepEqual(written.lines.map((l) => [l.label, l.qty, l.paise, l.sign]), [
   ['Opening balance', null, 1000, ''],
   ['Mock board exam: Biology paper, 15 Dec', 1, 1000, '-'],
   ['Mock board exam: Written test (one chapter), 15 Dec', 1, 500, '-'],
-  ['Refund: Mock board exam: Written test (one chapter) (AI could not answer), 15 Dec', 1, 500, '+'],
+  ['Refund: Mock board exam: Written test (one chapter) (paper could not be marked), 15 Dec', 1, 500, '+'],
 ]);
+
+// Credits added by VigyanVerse (no Razorpay top-up behind them) never say Razorpay (owner 2026-12-18).
+const gift = buildReceipt([{ ...row('topup', null, 15000, 15000, '2026-12-18T08:00:00Z'), topup_id: null }], 0);
+assert.equal(gift.lines[1].label, 'Credits added by VigyanVerse, 18 Dec, 1:30 pm');
 
 // Empty month and the very first month.
 const e = buildReceipt([], 1234);
