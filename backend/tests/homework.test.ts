@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkArithmetic, checkEquations, fixCutWords, linkPassages, lostMarksOf, schemeKey, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
+import { checkArithmetic, checkEquations, findQuote, fixCutWords, judgeMessages, linkPassages, readMessages, lostMarksOf, schemeKey, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
 import type { AicResult } from '../src/shared/aicredits.ts';
 
 const L = (n: number, text: string, extra: Partial<HomeworkRead['lines'][number]> = {}) => ({ n, text, isQuestion: false, struck: false, unsure: false, ...extra });
@@ -172,6 +172,35 @@ describe('homework code checks', () => {
     // real words that start a marking-point word or a question word stay (older reports: main -> maintain, label -> labelled)
     const j3: HomeworkJudge = { ...judge, scheme: [{ id: 'p1', marks: 1, text: 'Elastic walls maintain blood flow', source: 'teacher' }], points: [{ ...judge.points[0], why: 'The main idea is missing; label the left ventricle.' }], feedback: { ...feedback } };
     expect(fixCutWords(j3, { question: 'Draw a neat labelled diagram of the human heart.', lines: [], passages: [] })).toEqual([]);
+  });
+
+  it('watch out names EVERY false claim in a sentence (live small-intestine check 2026-12-19: who makes bile was missed)', () => {
+    const sys = judgeMessages('data:image/png;base64,x', bulb, [], 3).map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join(' ');
+    expect(sys).toContain('Check EACH claim inside a sentence on its own');
+    expect(sys).toContain('the liver makes bile, not the small intestine');
+  });
+
+  it('one crossed-out word does not cross out the whole line (live small-intestine check 2026-12-19: coiled refused)', () => {
+    const sys = readMessages('data:image/png;base64,x').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join(' ');
+    expect(sys).toContain('A WHOLE line crossed out');
+    expect(sys).toContain('leave only those words out of');
+  });
+
+  it('quote check on a real student page (small intestine 2026-12-19): end of the line before + spelling slips', () => {
+    const page = [L(1, 'Q: Explain how the small intestine is adapted (3marks)', { isQuestion: true }), L(3, 'Ans: The Small intestine is a long'),
+      L(4, 'and coiled tube. Its'), L(5, 'inner war has many finger like'), L(6, 'projections called villi. They'), L(7, 'increase the surface area to'),
+      L(8, 'absorb digested food. The villi'), L(9, 'have thin walls. So food can'), L(10, 'pass through them easily. The')];
+    // the sentence starts at the END of line 8, the model named line 9
+    expect(findQuote(page, 9, 'The villi have thin walls. So food can pass through them easily.')).toEqual([8, 9, 10]);
+    // the model wrote "wall" for the student's "war"
+    expect(findQuote(page, 5, 'inner wall has many finger like projections called villi')).toEqual([5, 6]);
+    expect(findQuote(page, 3, 'The Small intestine is a long and coiled tube.')).toEqual([3, 4]);
+    // still refused: words that are not there, a different number, a quote far from the named line, the question
+    expect(findQuote(page, 5, 'inner wall has many hair like projections')).toBeNull();
+    expect(findQuote([L(2, 'P = 220 x 0.5 = 11 W')], 2, 'P = 220 x 0.5 = 110 W')).toBeNull();
+    expect(findQuote([L(2, 'Carbon is reduced')], 2, 'Carbon is oxidised')).toBeNull();
+    expect(findQuote(page, 10, 'The villi have thin walls')).toBeNull();
+    expect(findQuote(page, 3, 'Explain how the small intestine')).toBeNull();
   });
 
   it('the scheme must add up to the total in half marks', () => {

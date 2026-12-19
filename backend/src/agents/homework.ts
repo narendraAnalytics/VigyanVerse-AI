@@ -149,7 +149,8 @@ const READ_RULES = `READ (the transcript):
 - Copy mistakes exactly as written: spelling, wrong numbers, wrong units, wrong formulas. NEVER correct, complete or improve the student's text.
 - Messy handwriting: read letter by letter using the words around it; if a mark-carrying word, number, unit, symbol or subscript could be
   read two ways, write your best reading and set "unsure": true. Overwriting or a smudge: copy the final visible version, "unsure": true.
-- A line or word crossed out by the student: still copy it and set "struck": true.
+- A WHOLE line crossed out by the student: still copy it and set "struck": true. A crossed-out word or phrase INSIDE a line (often
+  a misspelt word written again next to it): leave only those words out of "text", keep the rest of the line, "struck": false.
 - Write plainly: "·" decimal point as ".", multiplication sign as "x", division "/", powers with ^ (10^-3), square root sqrt( ), arrows
   "->" (reversible "<=>"), chemical subscripts as plain digits (H2O, Fe3O4), charges with ^ (Na^+, SO4^2-), state symbols as written
   ((s), (aq), (g)), Greek letters by name (rho, Omega, lambda), degree as "deg". Keep the student's units as written. A small table: one
@@ -199,6 +200,9 @@ Use the transcript's line numbers and label ids. You may look at the photo to ch
    - Numerical: formula, substitution, answer with unit. Equation: correct formulas, balancing, final equation. Diagram: the drawing +
      each label the question needs (0.5 each). Theory: one point (1 mark) per key idea; merge small ideas into one point.
 2. JUDGE each point: found true/false, the line number (or "labelId" for a label point) and a short exact quote that STARTS on that line (it may run on to the next lines when the sentence wraps) / from that label.
+   - Crossed-out work: TRUST THE TRANSCRIPT. A crossed-out word inside a line is already left out of it; a word that IS in the
+     transcript is NOT crossed out (a misspelt word crossed out and written again next to it counts as written). Quote the
+     student's words exactly as the transcript has them, spelling slips included.
    - A point is found only if it is really written on a line that is NOT crossed out. A wrong number, coefficient, formula, unit or key
      word does NOT earn the point. The same idea in the student's own words DOES earn a theory point (meaning matters, not exact wording).
    - A label point is found only if the label is written AND points to the correct part. Give a verdict for EVERY label in "labelVerdicts".
@@ -228,7 +232,11 @@ Use the transcript's line numbers and label ids. You may look at the photo to ch
    - "checkYourself": one quick self-check trick for this kind of question.
    - "watchOut": every FALSE science statement in the answer that cost no mark (extra writing beyond the points), one short kind
      sentence each saying what is wrong and what is right (e.g. "Bile is made by the liver, not the small intestine, and it helps digest
-     fats."); [] if none. "overall" must agree with the step verdicts: never call a "mistake" line correct.
+     fats."); [] if none. Check EACH claim inside a sentence on its own: which organ / part / substance does it, where, what it
+     makes, what it does. One sentence can hold TWO false claims, and you must name BOTH: "The small intestine also produces bile
+     which helps to absorb food" = (1) the liver makes bile, not the small intestine; (2) bile breaks fats into small droplets, it
+     does not absorb food. Name the student's exact false words, then the right fact; never only the second half. The "steps"
+     comment for that line names every false claim too. "overall" must agree with the step verdicts: never call a "mistake" line correct.
    - "nextTime": 2-3 short tips (one sentence each) on what to write or do to get FULL marks next time on this kind of question,
      built on what this answer missed or got wrong (a full-marks answer: tips to keep it that way). Never repeat "checkYourself". "conceptNote": 1-2 sentences on the science idea.
    - "photoNote": one sentence if the photo or handwriting made reading hard, with a tip (never mock handwriting), else "".
@@ -319,29 +327,71 @@ const arrows = (t: string) => t.replace(/→|⟶|—>|-->|=>/g, '->');
 export const norm = (t: string) =>
   arrows(plainDigits(t)).toLowerCase().replace(/·/g, '.').replace(/[×✕]/g, 'x').replace(/\s+/g, ' ').trim();
 
+/** Levenshtein distance, for short words only. */
+function editDist(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+/** a spelling slip, not a different word: same first letter, no digits, both >= 3 letters, at most 2 letters apart */
+const slipOf = (a: string, b: string) => !/\d/.test(a + b) && a[0] === b[0] && Math.min(a.length, b.length) >= 3 && editDist(a, b) <= 2;
+const bare = (w: string) => w.replace(/[^a-z0-9]/g, '');
+
 /**
  * Where a quote sits: handwriting wraps a sentence over several lines (owner test 2026-12-12: three correct points were
  * refused because each quote ran on to the next line). The quote must START on the line the model named and may run on
  * over at most 4 more answer lines; a word split with a hyphen at a line end is joined. Returns the lines it covers.
+ * Real student page 2026-12-19 (small intestine, correct points refused): the quote may also start in the LAST 4 WORDS of the line
+ * before ("The villi" ended line 8, the model named line 9), and the model's quote may fix a spelling slip of the student
+ * ("inner wall" for "inner war"): a few words may differ by a slip (slipOf, at most 1 in 6, never a number / formula).
  */
 export function findQuote(lines: HomeworkRead['lines'], n: number, quote: string): number[] | null {
   const q = norm(quote);
   const i = lines.findIndex((l) => l.n === n);
   if (!q || i < 0) return null;
-  let text = '';
-  const starts: { n: number; at: number }[] = [];
-  for (let k = i; k < lines.length && k <= i + 4; k++) {
-    if (lines[k].isQuestion) break;
-    if (text.endsWith('-') && /[a-z]-$/.test(text)) text = text.slice(0, -1);
-    else if (text) text += ' ';
-    starts.push({ n: lines[k].n, at: text.length });
-    text += norm(lines[k].text);
-  }
-  const at = text.indexOf(q);
-  const nextLineAt = starts[1]?.at ?? text.length;
-  if (at < 0 || at >= nextLineAt) return null;
-  const end = at + q.length;
-  return starts.filter((x) => x.at < end).map((x) => x.n);
+  const qWords = q.split(' ').map(bare).filter(Boolean);
+  // minAt: the earliest place the quote may start (the fallback: only the last 4 words of the line before)
+  const from = (k0: number, startLines: number, minAt = 0): number[] | null => {
+    let text = '';
+    const starts: { n: number; at: number }[] = [];
+    for (let k = k0; k < lines.length && k <= k0 + startLines + 3; k++) {
+      if (lines[k].isQuestion) break;
+      if (text.endsWith('-') && /[a-z]-$/.test(text)) text = text.slice(0, -1);
+      else if (text) text += ' ';
+      starts.push({ n: lines[k].n, at: text.length });
+      text += norm(lines[k].text);
+    }
+    if (starts.length < startLines) return null;
+    const limit = starts[startLines]?.at ?? text.length;
+    const cover = (end: number) => starts.filter((x) => x.at < end).map((x) => x.n);
+    const at = text.indexOf(q);
+    if (at >= minAt && at < limit) return cover(at + q.length);
+    // spelling slips: word by word
+    const words: { w: string; at: number; end: number }[] = [];
+    for (const m of text.matchAll(/\S+/g)) { const w = bare(m[0]); if (w) words.push({ w, at: m.index!, end: m.index! + m[0].length }); }
+    const allowed = Math.max(1, Math.floor(qWords.length / 6));
+    for (let st = 0; st < words.length && words[st].at < limit; st++) {
+      if (words[st].at < minAt) continue;
+      if (st + qWords.length > words.length) break;
+      let slips = 0;
+      let ok = true;
+      for (let k = 0; k < qWords.length && ok; k++) {
+        const w = words[st + k].w;
+        if (w === qWords[k]) continue;
+        if (slipOf(w, qWords[k]) && ++slips <= allowed) continue;
+        ok = false;
+      }
+      if (ok) return cover(words[st + qWords.length - 1].end);
+    }
+    return null;
+  };
+  if (i === 0 || lines[i - 1].isQuestion) return from(i, 1);
+  const prev = [...norm(lines[i - 1].text).matchAll(/\S+/g)];
+  return from(i, 1) ?? from(i - 1, 2, prev[Math.max(0, prev.length - 4)]?.index ?? 0);
 }
 
 /**
