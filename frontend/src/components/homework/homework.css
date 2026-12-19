@@ -83,6 +83,14 @@
 
   .hw-good { color: var(--hw-good); }
   .hw-bad { color: var(--hw-bad); }
+  /* half a mark (owner 2026-12-19): amber, never red */
+  .hw-half { color: #a0670f; }
+  .hw-lost { display: flex; gap: 8px; align-items: baseline; }
+  .hw-lost-n { flex-shrink: 0; min-width: 1.9em; font-family: var(--font-body, sans-serif); font-weight: 700; font-size: 0.85rem; color: var(--hw-bad); }
+  .hw-list { margin: 4px 0 0; padding-left: 1.3em; list-style: disc; }
+  .hw-list li { margin: 2px 0; }
+  .hw-list li::marker { color: rgba(43, 42, 51, 0.45); }
+  .hw-list-tips { list-style: '✎  '; }
   .hw-teach { color: var(--hw-teach); }
   .hw-struck { text-decoration: line-through; text-decoration-color: var(--hw-bad); color: rgba(43, 42, 51, 0.5); }
   .hw-unsure { text-decoration: underline dotted rgba(91, 63, 168, 0.7); text-underline-offset: 5px; }

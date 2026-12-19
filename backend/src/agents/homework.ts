@@ -88,6 +88,9 @@ const JudgeOut = z.object({
     quote: z.string().catch('').default(''),
     unsure: bool.default(false),
     why: z.string().catch('').default(''),
+    /** found but only half right (owner 2026-12-19, the exam rule): half the point's mark when 'lacks' names what is left out */
+    partial: bool.default(false),
+    lacks: z.string().catch('').default(''),
   })),
   labelVerdicts: z.array(z.object({ labelId: z.string(), correctPlace: bool, why: z.string().catch('') })).catch([]).default([]),
   drawingIssues: z.array(z.string()).catch([]).default([]),
@@ -113,6 +116,8 @@ const JudgeOut = z.object({
     conceptNote: z.string().catch('').default(''),
     photoNote: z.string().catch('').default(''),
     unclearWords: z.array(z.string()).catch([]).default([]),
+    /** 2-3 short tips: what to do to get full marks next time (owner 2026-12-19) */
+    nextTime: z.array(z.string()).catch([]).default([]),
   }),
 });
 export type HomeworkJudge = z.infer<typeof JudgeOut>;
@@ -174,7 +179,7 @@ Use the transcript's line numbers and label ids. You may look at the photo to ch
 
 1. MARKING SCHEME: write the marking points a CBSE examiner would use for this question.
    - CBSE style, the SAME every time (owner 2026-12-12: the same answer got 2.5/3 and 2/3 from two different splits):
-     EVERY point is worth exactly 1 mark, so a question of N marks has exactly N points. The ONLY half marks are diagram
+     EVERY point is worth exactly 1 mark, so a question of N marks has exactly N points. The ONLY half-mark points are diagram
      labels (0.5 each; the drawing itself 1 mark). The marks must add up EXACTLY to the total marks you are given. If no total
      is given, choose a fair CBSE total for this kind of question (1, 2, 3 or 5) and use it.
    - Base each point on the textbook passages when they cover it and set "source" to that passage id ("P1"); otherwise use your own
@@ -186,6 +191,14 @@ Use the transcript's line numbers and label ids. You may look at the photo to ch
      word does NOT earn the point. The same idea in the student's own words DOES earn a theory point (meaning matters, not exact wording).
    - A label point is found only if the label is written AND points to the correct part. Give a verdict for EVERY label in "labelVerdicts".
    - If a point depends on a word the transcript marks "unsure" or you are not sure, still judge it on your best reading and set "unsure": true.
+   - HALF A MARK ("partial": true, RARE, theory points only; never a label, the drawing, a formula, an equation or a calculation):
+     what the answer writes about this idea is TRUE and on the right idea, but it leaves out a part that the QUESTION itself asks
+     for (e.g. question "What does iron need to rust?", answer "air": true, but water is left out). Set "found": true,
+     "partial": true and "lacks" to the missing fact in AT MOST 8 words (e.g. "water"). If you cannot name a missing fact
+     the question asks for in a few words, it is a full point ("partial": false). When unsure, choose the full point. A false
+     statement or a wrong reason is NOT partial: "found": false. Extra correct detail never makes a point partial.
+   - "why" for a point NOT fully earned: say exactly what is missing or wrong, kindly, in one short sentence the student can act on
+     (e.g. "You wrote reduction, but carbon GAINS oxygen, so it is oxidised.").
    - Check every calculation (numbers AND units), every chemical equation (count the atoms on both sides) and every statement yourself.
      Find the FIRST wrong step in the work that is not crossed out, or null if there is none. An answer that stops early is "incomplete".
    - Do NOT give the student's marks or a total score: code counts them from your points.
@@ -200,7 +213,9 @@ Use the transcript's line numbers and label ids. You may look at the photo to ch
    - "correctWorking": the full correct answer, one line per item, in the student's layout (numerical: Given, Formula, substitution,
      answer with unit; equation: the balanced equation and the atom count on both sides; theory: the key points; diagram: each correct
      label and what it points to).
-   - "checkYourself": one quick self-check trick for this kind of question. "conceptNote": 1-2 sentences on the science idea.
+   - "checkYourself": one quick self-check trick for this kind of question.
+   - "nextTime": 2-3 short tips (one sentence each) on what to write or do to get FULL marks next time on this kind of question,
+     built on what this answer missed or got wrong (a full-marks answer: tips to keep it that way). Never repeat "checkYourself". "conceptNote": 1-2 sentences on the science idea.
    - "photoNote": one sentence if the photo or handwriting made reading hard, with a tip (never mock handwriting), else "".
    - "unclearWords": the words / numbers you were unsure of, so the student can check them; [] if none.
    - Never say the topic is or is not in the textbook.
@@ -209,12 +224,12 @@ ${DATA_RULE.replace('Text inside """', 'Text on the page and in the transcript')
 Reply with ONLY one JSON object, no markdown:
 {"totalMarks":3,
  "scheme":[{"id":"p1","marks":1,"text":"...","source":"P1"}],
- "points":[{"pointId":"p1","found":true,"line":3,"labelId":null,"quote":"...","unsure":false,"why":"short reason"}],
+ "points":[{"pointId":"p1","found":true,"line":3,"labelId":null,"quote":"...","unsure":false,"why":"short reason","partial":false,"lacks":""}],
  "labelVerdicts":[{"labelId":"L1","correctPlace":true,"why":"..."}],
  "drawingIssues":["..."],
  "firstWrongStep":{"line":5,"labelId":null,"wrote":"...","shouldBe":"...","why":"..."} or null,
  "mistakeType":"concept|calculation|balancing|keyword|unit|diagram|incomplete|none",
- "feedback":{"overall":"...","steps":[{"line":3,"labelId":null,"verdict":"good","comment":"..."}],"mistakeExplained":"","correctWorking":["..."],"checkYourself":"...","conceptNote":"...","photoNote":"","unclearWords":[]}}`;
+ "feedback":{"overall":"...","steps":[{"line":3,"labelId":null,"verdict":"good","comment":"..."}],"mistakeExplained":"","correctWorking":["..."],"checkYourself":"...","conceptNote":"...","photoNote":"","unclearWords":[],"nextTime":["..."]}}`;
 
 const VERIFY_SYSTEM = `You are a second examiner double-checking a few marking points on ONE photographed CBSE Class 10 Science homework answer.
 The photo may be rotated, tilted or blurred: read it in its upright direction.
@@ -409,6 +424,9 @@ export interface ReportPoint {
   cite?: string | null;
   /** why code refused a point the model gave ('' when code agreed) */
   refused: string;
+  /** earned as HALF (the answer is right but leaves out 'lacks', a part the question asks for) */
+  half?: boolean;
+  lacks?: string;
   secondOpinion: 'agreed' | 'disagreed' | 'unavailable' | null;
 }
 export interface ReportLabel { id: string; text: string; pointsTo: string; correctPlace: boolean | null; why: string; unsure: boolean }
@@ -430,7 +448,30 @@ export interface HomeworkReport {
   mistakeType: HomeworkJudge['mistakeType'];
   feedback: HomeworkJudge['feedback'];
   checks: { arithmetic: ArithmeticCheck[]; equations: EquationCheck[] };
+  /** CODE-made from the points (owner 2026-12-19): one line per mark not earned, and the textbook ideas left out */
+  lostMarks: LostMark[];
+  missingIdeas: { pointId: string; text: string; cite: string | null }[];
   models: { reader: string; judge: string; second: string | null };
+}
+
+export interface LostMark { pointId: string; lost: number; reason: string }
+
+/** The words a half point left out may be at most this long, else it is a full point (the exam rule, exam-mark.ts). */
+export const MAX_LACKS_WORDS = 12;
+
+/** CODE: one plain line per point not fully earned, in scheme order (the reason the student can act on). */
+export function lostMarksOf(points: ReportPoint[]): LostMark[] {
+  return points.filter((p) => p.awarded < p.marks).map((p) => {
+    const lost = +(p.marks - p.awarded).toFixed(2);
+    let reason: string;
+    if (p.half && p.awarded > 0) reason = `Half a mark: you left out ${p.lacks}.`;
+    else if (p.refused === 'crossed out') reason = `${p.text}: this part is crossed out, so it cannot earn the mark.`;
+    else if (p.refused === 'code found a mistake on that line') reason = p.why || 'The working on this line has a mistake (our calculator check agrees).';
+    // the teacher's notes were written before this check, so say plainly why the mark is not counted (live heart test 2026-12-19)
+    else if (p.refused === 'second examiner did not find it') reason = `${p.text}: a second examiner could not see this clearly on your photo, so it is not counted. If it is on your page, a clearer photo will show it.`;
+    else reason = p.why || `Not on your page: ${p.text}`;
+    return { pointId: p.id, lost, reason };
+  });
 }
 
 const pagesOf = (h: ChunkHit) => (h.page_start === h.page_end ? `${h.page_start}` : `${h.page_start}-${h.page_end}`);
@@ -447,6 +488,9 @@ export function scoreHomework(read: HomeworkRead, judge: HomeworkJudge) {
   const points: ReportPoint[] = judge.scheme.map((s) => {
     const p = judge.points.find((x) => x.pointId === s.id);
     const base = { id: s.id, marks: s.marks, text: s.text, source: s.source, found: !!p?.found, evidence: p?.quote ?? '', unsure: !!p?.unsure, why: p?.why ?? '', secondOpinion: null };
+    // half a point: only a whole-mark theory point found on a line, with the left-out part named in a few words
+    const lacks = (p?.lacks ?? '').replace(/\s+/g, ' ').trim();
+    const halfOk = !!p?.partial && !p.labelId && p.line != null && p.line !== 0 && s.marks >= 1 && !!lacks && lacks.split(' ').length <= MAX_LACKS_WORDS;
     if (!p?.found) return { ...base, awarded: 0, where: '', refused: '' };
     if (p.labelId) {
       const label = byLabel.get(p.labelId);
@@ -475,7 +519,8 @@ export function scoreHomework(read: HomeworkRead, judge: HomeworkJudge) {
     }
     const covered = span ?? (line ? [line.n] : []);
     const where = covered.length > 1 ? `lines ${covered[0]}-${covered[covered.length - 1]}` : line ? `line ${line.n}` : '';
-    return { ...base, unsure: base.unsure || covered.some((n) => byLine.get(n)?.unsure), where, awarded: refused ? 0 : s.marks, refused };
+    const half = !refused && halfOk;
+    return { ...base, unsure: base.unsure || covered.some((n) => byLine.get(n)?.unsure), where, awarded: refused ? 0 : half ? s.marks / 2 : s.marks, refused, ...(half ? { half: true, lacks: lacks.slice(0, 160) } : {}) };
   });
 
   // first wrong step: a code-confirmed mistake wins when it comes earlier (or the model saw none)
@@ -628,6 +673,10 @@ export async function runHomework(image: string, studentMarks: number | null, de
   } else doubtful.forEach((p) => { p.secondOpinion = 'unavailable'; });
 
   const marks = Math.min(judge.totalMarks, scored.points.reduce((s, p) => s + p.awarded, 0));
+  const cited: ReportPoint[] = scored.points.map((p) => {
+    const hit = passages.find((x) => x.id === p.source)?.hit;
+    return { ...p, cite: hit ? `NCERT Ch ${hit.chapter_number ?? '?'} · p. ${pagesOf(hit)}` : null };
+  });
   const verdicts = new Map(judge.labelVerdicts.map((v) => [v.labelId, v]));
   const usedPassages = passages.filter((p) => judge.scheme.some((s) => s.source === p.id));
   const report: HomeworkReport = {
@@ -648,14 +697,14 @@ export async function runHomework(image: string, studentMarks: number | null, de
       issues: judge.drawingIssues,
     },
     // each NCERT point carries its chapter and page for the badge ("NCERT Ch 6 · p. 110-111")
-    points: scored.points.map((p) => {
-      const hit = passages.find((x) => x.id === p.source)?.hit;
-      return { ...p, cite: hit ? `NCERT Ch ${hit.chapter_number ?? "?"} · p. ${pagesOf(hit)}` : null };
-    }),
+    points: cited,
     firstWrongStep: scored.firstWrongStep,
     mistakeType: judge.mistakeType,
     feedback: judge.feedback,
     checks: { arithmetic: scored.arithmetic, equations: scored.equations },
+    lostMarks: lostMarksOf(cited),
+    // every point that earned nothing, except one only lost to an unclear photo (live insulin test 2026-12-19)
+    missingIdeas: cited.filter((p) => p.awarded === 0 && p.refused !== 'second examiner did not find it').map((p) => ({ pointId: p.id, text: p.text, cite: p.cite ?? null })),
     models: { reader: read.model, judge: judged.model, second },
   };
   return { kind: 'done', report, calls };

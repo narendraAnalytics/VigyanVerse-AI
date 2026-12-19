@@ -178,7 +178,7 @@ const TURN_MS = 850; // one page turn
 
 function pointNote(p: HwReport['points'][number]): string {
   const second = p.secondOpinion === 'agreed' ? ' Double-checked by a second examiner.' : p.secondOpinion === 'unavailable' && p.unsure ? ' (I was not fully sure I read this right.)' : '';
-  if (p.awarded > 0) return `${p.evidence ? `“${p.evidence}”` : 'Shown'}${p.where ? ` (${p.where})` : ''}.${second}`;
+  if (p.awarded > 0) return `${p.evidence ? `“${p.evidence}”` : 'Shown'}${p.where ? ` (${p.where})` : ''}.${p.half && p.awarded < p.marks ? ` Half a mark: you left out ${p.lacks}.` : ''}${second}`;
   if (p.refused === 'code found a mistake on that line') return `${p.why || 'The working on this line has a mistake.'} The calculator check agrees.`;
   if (p.refused === 'crossed out') return 'This part is crossed out, so it cannot earn the mark.';
   if (p.refused === 'second examiner did not find it') return `${p.why ? `${p.why} ` : ''}A second examiner could not find it clearly on your page.`;
@@ -221,10 +221,10 @@ function Show({ when, children }: { when: string; children: ReactNode }) {
 function Head({ first, title }: { first: string; title: string }) {
   return useReached(first) ? <h2 className="hw-h2">{title}</h2> : null;
 }
-function Mark({ ok }: { ok: boolean }) {
+function Mark({ ok, half = false }: { ok: boolean; half?: boolean }) {
   return (
-    <span className="hw-mark" aria-label={ok ? 'correct' : 'not earned'}>
-      <svg viewBox="0 0 24 24" className={ok ? 'hw-good' : 'hw-bad'} stroke="currentColor">
+    <span className="hw-mark" aria-label={half ? 'half a mark' : ok ? 'correct' : 'not earned'}>
+      <svg viewBox="0 0 24 24" className={half ? 'hw-half' : ok ? 'hw-good' : 'hw-bad'} stroke="currentColor">
         {ok ? <path pathLength={1} d="M4 13 L10 19 L20 5" /> : <path pathLength={1} d="M5 5 L19 19 M19 5 L5 19" />}
       </svg>
     </span>
@@ -252,17 +252,19 @@ function MarksHead({ r, first }: { r: HwReport; first: string }) {
 function PointRow({ p }: { p: HwReport['points'][number] }) {
   if (!useReached(`p${p.id}`)) return null;
   const ok = p.awarded > 0;
+  const half = ok && p.awarded < p.marks;
+  const tone = half ? 'hw-half' : ok ? 'hw-good' : 'hw-bad';
   return (
     <div className="hw-point">
-      <Mark ok={ok} />
+      <Mark ok={ok} half={half} />
       <p>
-        <Ink id={`p${p.id}`} className={ok ? 'hw-good' : 'hw-bad'} />
+        <Ink id={`p${p.id}`} className={tone} />
         {p.source === 'teacher'
           ? <span className="hw-source hw-source-teacher">Teacher’s point</span>
           : <span className="hw-source hw-source-ncert"><BookOpen aria-hidden className="h-3.5 w-3.5" /> {p.cite ?? 'NCERT'}</span>}
         <Ink id={`pw${p.id}`} className="hw-comment hw-teach" />
       </p>
-      <span className={`hw-score ${ok ? 'hw-good' : 'hw-bad'}`}>{p.awarded}/{p.marks}</span>
+      <span className={`hw-score ${tone}`}>{half ? '½' : p.awarded}/{p.marks}</span>
     </div>
   );
 }
@@ -357,6 +359,39 @@ function buildUnits(r: HwReport, teacher: ReturnType<typeof teacherForSubject>, 
       el: <>{i === 0 && r.diagram.labels.length === 0 && <Head first="di0" title="Your diagram" />}<p className="hw-bad"><Ink id={`di${i}`} /></p></>,
     });
   });
+  // Where you lost marks + ideas you missed (owner 2026-12-19): made by CODE from the points, so they always match the marks
+  const lost = r.lostMarks ?? [];
+  if (lost.length) {
+    U.push({
+      key: 'lm', pieces: lost.map((x, i) => [`lm${i}`, x.reason] as [string, string]),
+      el: (
+        <Show when="lm0">
+          <h2 className="hw-h2">Where you lost marks</h2>
+          <div className="hw-box hw-box-bad">
+            {lost.map((x, i) => <p key={i} className="hw-lost"><Show when={`lm${i}`}><span className="hw-lost-n">−{x.lost === 0.5 ? '½' : x.lost}</span></Show><Ink id={`lm${i}`} /></p>)}
+          </div>
+        </Show>
+      ),
+    });
+  }
+  const missed = r.missingIdeas ?? [];
+  if (missed.length) {
+    U.push({
+      key: 'mi', pieces: missed.map((x, i) => [`mi${i}`, x.text] as [string, string]),
+      el: (
+        <Show when="mi0">
+          <h2 className="hw-h2">Ideas you missed</h2>
+          <ul className="hw-list">
+            {missed.map((x, i) => (
+              <li key={i}><Ink id={`mi${i}`} className="hw-bad" />
+                <Show when={`mi${i}`}>{x.cite ? <span className="hw-source hw-source-ncert"><BookOpen aria-hidden className="h-3.5 w-3.5" /> {x.cite}</span> : <span className="hw-source hw-source-teacher">Teacher’s point</span>}</Show>
+              </li>
+            ))}
+          </ul>
+        </Show>
+      ),
+    });
+  }
   const fw = r.firstWrongStep;
   if (fw) {
     U.push({
@@ -383,6 +418,13 @@ function buildUnits(r: HwReport, teacher: ReturnType<typeof teacherForSubject>, 
     U.push({
       key: 'cw', pieces: r.feedback.correctWorking.map((c, i) => [`cw${i}`, c] as [string, string]),
       el: <Show when="cw0"><h2 className="hw-h2">The correct way</h2><div className="hw-box hw-box-good">{r.feedback.correctWorking.map((_, i) => <p key={i}><Ink id={`cw${i}`} className="hw-good" /></p>)}</div></Show>,
+    });
+  }
+  const tips = (r.feedback.nextTime ?? []).filter((x) => x.trim());
+  if (tips.length) {
+    U.push({
+      key: 'nt', pieces: tips.map((x, i) => [`nt${i}`, x] as [string, string]),
+      el: <Show when="nt0"><h2 className="hw-h2">To get full marks next time</h2><ul className="hw-list hw-list-tips">{tips.map((_, i) => <li key={i}><Ink id={`nt${i}`} className="hw-teach" /></li>)}</ul></Show>,
     });
   }
   U.push({ key: 'ck', pieces: [['ck', r.feedback.checkYourself]], el: <><Head first="ck" title="Check yourself next time" /><p><Ink id="ck" className="hw-teach" /></p></> });

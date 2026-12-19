@@ -19,6 +19,8 @@ export interface HwPoint {
   unsure: boolean; why: string; refused: string; secondOpinion: 'agreed' | 'disagreed' | 'unavailable' | null;
   /** 'NCERT Ch 6 · p. 110-111' for a textbook point (reports from 2026-12-12 on), else null / missing */
   cite?: string | null;
+  /** earned as half: right, but leaves out 'lacks' (reports from 2026-12-19 on) */
+  half?: boolean; lacks?: string;
 }
 export interface HwReport {
   subject: 'physics' | 'chemistry' | 'biology';
@@ -34,7 +36,12 @@ export interface HwReport {
   feedback: {
     overall: string; steps: { line?: number | null; labelId?: string | null; verdict: 'good' | 'mistake' | 'missing' | 'crossed_out'; comment: string }[];
     mistakeExplained: string; correctWorking: string[]; checkYourself: string; conceptNote: string; photoNote: string; unclearWords: string[];
+    /** 2-3 tips for full marks next time (reports from 2026-12-19 on) */
+    nextTime?: string[];
   };
+  /** made by code from the points (reports from 2026-12-19 on; older reports have none) */
+  lostMarks?: { pointId: string; lost: number; reason: string }[];
+  missingIdeas?: { pointId: string; text: string; cite: string | null }[];
 }
 export interface HwRow {
   id: string; status: HwStatus; teacher: TeacherId | null; message: string | null; detail: Record<string, unknown>;

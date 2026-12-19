@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkArithmetic, checkEquations, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
+import { checkArithmetic, checkEquations, lostMarksOf, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
 import type { AicResult } from '../src/shared/aicredits.ts';
 
 const L = (n: number, text: string, extra: Partial<HomeworkRead['lines'][number]> = {}) => ({ n, text, isQuestion: false, struck: false, unsure: false, ...extra });
@@ -12,14 +12,14 @@ const bulb: HomeworkRead = {
   lines: [L(1, 'Q. A small electric bulb ... (3 marks)', { isQuestion: true }), L(2, 'Given : V = 220 V'), L(3, 'I = 0.5 A'), L(4, 'Formula : P = V x I'), L(5, 'P = 220 x 0.5'), L(6, 'P = 11 W'), L(7, '∴ Power of the bulb = 11 W')],
   diagram: { present: false, drawing: '', labels: [] },
 };
-const feedback = { overall: 'Good method, one slip.', steps: [], mistakeExplained: '', correctWorking: [], checkYourself: '', conceptNote: '', photoNote: '', unclearWords: [] };
+const feedback = { overall: 'Good method, one slip.', steps: [], mistakeExplained: '', correctWorking: [], checkYourself: '', conceptNote: '', photoNote: '', unclearWords: [], nextTime: [] };
 const bulbJudge = (p3Found: boolean, p3Line = 6): HomeworkJudge => ({
   totalMarks: 3,
   scheme: [{ id: 'p1', marks: 1, text: 'P = VI', source: 'P1' }, { id: 'p2', marks: 1, text: 'P = 220 x 0.5', source: 'teacher' }, { id: 'p3', marks: 1, text: 'P = 110 W', source: 'teacher' }],
   points: [
-    { pointId: 'p1', found: true, line: 4, labelId: null, quote: 'P = V x I', unsure: false, why: '' },
-    { pointId: 'p2', found: true, line: 5, labelId: null, quote: 'P = 220 × 0·5', unsure: false, why: '' },
-    { pointId: 'p3', found: p3Found, line: p3Line, labelId: null, quote: 'P = 11 W', unsure: false, why: '' },
+    { pointId: 'p1', found: true, line: 4, labelId: null, quote: 'P = V x I', unsure: false, why: '', partial: false, lacks: '' },
+    { pointId: 'p2', found: true, line: 5, labelId: null, quote: 'P = 220 × 0·5', unsure: false, why: '', partial: false, lacks: '' },
+    { pointId: 'p3', found: p3Found, line: p3Line, labelId: null, quote: 'P = 11 W', unsure: false, why: '', partial: false, lacks: '' },
   ],
   labelVerdicts: [], drawingIssues: [], firstWrongStep: null, mistakeType: 'calculation', feedback,
 });
@@ -62,9 +62,9 @@ describe('homework code checks', () => {
       ...bulbJudge(true), totalMarks: 3,
       scheme: [{ id: 'p1', marks: 1, text: 'pancreas makes insulin', source: 'teacher' }, { id: 'p2', marks: 1, text: 'less insulin', source: 'teacher' }, { id: 'p3', marks: 1, text: 'glucose stays in blood', source: 'teacher' }],
       points: [
-        { pointId: 'p1', found: true, line: 2, labelId: null, quote: 'Pancreas is a gland in our body. It produces a hormone called insulin.', unsure: false, why: '' },
-        { pointId: 'p2', found: true, line: 4, labelId: null, quote: 'If the pancreatic cells are damaged', unsure: false, why: '' },
-        { pointId: 'p3', found: true, line: 6, labelId: null, quote: 'glucose is not absorbed by the cells and it remains in the blood.', unsure: false, why: '' },
+        { pointId: 'p1', found: true, line: 2, labelId: null, quote: 'Pancreas is a gland in our body. It produces a hormone called insulin.', unsure: false, why: '', partial: false, lacks: '' },
+        { pointId: 'p2', found: true, line: 4, labelId: null, quote: 'If the pancreatic cells are damaged', unsure: false, why: '', partial: false, lacks: '' },
+        { pointId: 'p3', found: true, line: 6, labelId: null, quote: 'glucose is not absorbed by the cells and it remains in the blood.', unsure: false, why: '', partial: false, lacks: '' },
       ],
     };
     const s = scoreHomework(page, j);
@@ -80,13 +80,55 @@ describe('homework code checks', () => {
       ...bulbJudge(false), totalMarks: 2,
       scheme: [{ id: 'p1', marks: 1, text: 'drawing', source: 'teacher' }, { id: 'p2', marks: 0.5, text: 'Aorta', source: 'teacher' }, { id: 'p3', marks: 0.5, text: 'Pulmonary vein', source: 'teacher' }],
       points: [
-        { pointId: 'p1', found: true, line: 0, labelId: null, quote: '', unsure: false, why: '' },
-        { pointId: 'p2', found: true, line: null, labelId: 'L1', quote: 'Aorta', unsure: false, why: '' },
-        { pointId: 'p3', found: true, line: null, labelId: 'L2', quote: 'Pulmonary vein', unsure: false, why: '' },
+        { pointId: 'p1', found: true, line: 0, labelId: null, quote: '', unsure: false, why: '', partial: false, lacks: '' },
+        { pointId: 'p2', found: true, line: null, labelId: 'L1', quote: 'Aorta', unsure: false, why: '', partial: false, lacks: '' },
+        { pointId: 'p3', found: true, line: null, labelId: 'L2', quote: 'Pulmonary vein', unsure: false, why: '', partial: false, lacks: '' },
       ],
       labelVerdicts: [{ labelId: 'L1', correctPlace: true, why: '' }, { labelId: 'L2', correctPlace: false, why: 'left atrium side' }],
     };
     expect(scoreHomework(page, j).points.map((p) => p.awarded)).toEqual([1, 0.5, 0]);
+  });
+
+  it('half a point (owner 2026-12-19): right but leaves out a part the question asks for; code checks it is a named, short gap', () => {
+    const page: HomeworkRead = {
+      ...bulb, subject: 'chemistry', marksOnPage: 2, question: 'What does iron need to rust? Why is a bicycle chain oiled? (2 marks)',
+      lines: [L(1, 'Q. What does iron need to rust? ...', { isQuestion: true }), L(2, 'Iron needs air to rust.'), L(3, 'Oil keeps air and moisture away from the chain.')],
+    };
+    const j: HomeworkJudge = {
+      ...bulbJudge(true), totalMarks: 2,
+      scheme: [{ id: 'p1', marks: 1, text: 'Iron rusts with oxygen and water', source: 'P1' }, { id: 'p2', marks: 1, text: 'Oil keeps air and moisture away', source: 'P1' }],
+      points: [
+        { pointId: 'p1', found: true, line: 2, labelId: null, quote: 'Iron needs air to rust.', unsure: false, why: 'Water is also needed.', partial: true, lacks: 'water' },
+        { pointId: 'p2', found: true, line: 3, labelId: null, quote: 'Oil keeps air and moisture away', unsure: false, why: '', partial: false, lacks: '' },
+      ],
+    };
+    const s = scoreHomework(page, j);
+    expect(s.points.map((p) => [p.awarded, p.half ?? false, p.lacks ?? ''])).toEqual([[0.5, true, 'water'], [1, false, '']]);
+    // no named gap, or an argument instead of a gap = the full point
+    const noGap = scoreHomework(page, { ...j, points: [{ ...j.points[0], lacks: '' }, j.points[1]] });
+    expect(noGap.points[0].awarded).toBe(1);
+    const essay = scoreHomework(page, { ...j, points: [{ ...j.points[0], lacks: 'a statement that says the iron also needs water vapour from the air around it to rust' }, j.points[1]] });
+    expect(essay.points[0].awarded).toBe(1);
+  });
+
+  it('half points never apply to labels or the drawing; lost marks and missing ideas are made by code', () => {
+    const page: HomeworkRead = { ...bulb, question: 'Draw the heart. (2 marks)', lines: [L(1, 'Draw the heart.', { isQuestion: true })], diagram: { present: true, drawing: 'a heart', labels: [{ id: 'L1', text: 'Aorta', pointsTo: 'arch', unsure: false }] } };
+    const j: HomeworkJudge = {
+      ...bulbJudge(false), totalMarks: 2,
+      scheme: [{ id: 'p1', marks: 1, text: 'drawing', source: 'teacher' }, { id: 'p2', marks: 0.5, text: 'Aorta', source: 'teacher' }, { id: 'p3', marks: 0.5, text: 'Vena cava', source: 'teacher' }],
+      points: [
+        { pointId: 'p1', found: true, line: 0, labelId: null, quote: '', unsure: false, why: '', partial: true, lacks: 'chambers' },
+        { pointId: 'p2', found: true, line: null, labelId: 'L1', quote: 'Aorta', unsure: false, why: '', partial: true, lacks: 'arrow' },
+        { pointId: 'p3', found: false, line: null, labelId: null, quote: '', unsure: false, why: 'Label the vena cava too.', partial: false, lacks: '' },
+      ],
+    };
+    const pts = scoreHomework(page, j).points;
+    expect(pts.map((p) => p.awarded)).toEqual([1, 0.5, 0]);
+    expect(lostMarksOf(pts)).toEqual([{ pointId: 'p3', lost: 0.5, reason: 'Label the vena cava too.' }]);
+    // the bulb: a code-refused point and a half point
+    const bulbPts = scoreHomework(bulb, bulbJudge(true)).points;
+    expect(lostMarksOf(bulbPts)).toEqual([{ pointId: 'p3', lost: 1, reason: 'The working on this line has a mistake (our calculator check agrees).' }]);
+    expect(lostMarksOf([{ ...bulbPts[0], awarded: 0.5, half: true, lacks: 'the unit W' }])).toEqual([{ pointId: 'p1', lost: 0.5, reason: 'Half a mark: you left out the unit W.' }]);
   });
 
   it('the scheme must add up to the total in half marks', () => {
