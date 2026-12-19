@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageReadMessages, parsePageRead, readExamPage, UNCLEAR } from '../src/agents/exam-scan-read.ts';
+import { agreedWords, pageReadMessages, parsePageRead, readExamPage, UNCLEAR } from '../src/agents/exam-scan-read.ts';
 import { AIC_MODELS, AicError, type AicChatFn, type AicMessage, type AicResult } from '../src/shared/aicredits.ts';
 
 const IMG = 'data:image/jpeg;base64,AAAA';
@@ -73,6 +73,43 @@ describe('exam page reader', () => {
     const r = await readExamPage(IMG, { aic });
     expect(r.segments[1].lines[1]).toEqual({ n: 3, text: UNCLEAR, unsure: true });
     expect(r.segments[1].lines[0].text).toBe('Leaves have stomata.');
+  });
+
+  it('readers differ on the last word only: the words both read stay, only the gap is marked (owner 2026-12-19)', async () => {
+    const q10 = {
+      readable: true,
+      segments: [{ label: '10 (i)', continues: false, diagram: null,
+        lines: [{ n: 1, text: 'It is called glacial acid because it freezes in winter', unsure: true }] }],
+    };
+    const { aic } = fakeAic({
+      [AIC_MODELS.examRead]: [q10],
+      [AIC_MODELS.examSecond]: [{ lines: [{ n: 1, text: 'It is called glacial acid because it freezes in wite', sure: false }] }],
+    });
+    const r = await readExamPage(IMG, { aic });
+    expect(r.segments[0].lines[0]).toEqual({ n: 1, text: `It is called glacial acid because it freezes in ${UNCLEAR}`, unsure: true });
+  });
+
+  it('agreedWords: keeps only words read the same by both, one mark per differing place, never a guess', () => {
+    expect(agreedWords('Ester is formed here', 'Ester was formed here')).toBe(`Ester ${UNCLEAR} formed here`);
+    // a word only one reader saw is a difference too
+    expect(agreedWords('carbon gains oxygen', 'carbon gains much oxygen')).toBe(`carbon gains ${UNCLEAR} oxygen`);
+    expect(agreedWords('It freezes in winter', 'It freezes with')).toBe(`It freezes ${UNCLEAR}`);
+    // punctuation and case do not count as a difference
+    expect(agreedWords('Methanol is harmful.', 'methanol is harmful')).toBe('Methanol is harmful.');
+    // too little agreement = the whole line is unclear
+    expect(agreedWords('photosynthesis', 'respiration')).toBeNull();
+    expect(agreedWords('the cell wall is made of cellulose', 'the leaf has many stomata pores')).toBeNull();
+  });
+
+  it('second reader not sure but reads the same words: the whole line stays UNCLEAR (the doubt cannot be placed)', async () => {
+    const one = { readable: true, segments: [{ label: '4', continues: false, diagram: null,
+      lines: [{ n: 1, text: 'Zinc is more reactive', unsure: true }] }] };
+    const { aic } = fakeAic({
+      [AIC_MODELS.examRead]: [one],
+      [AIC_MODELS.examSecond]: [{ lines: [{ n: 1, text: 'Zinc is more reactive', sure: false }] }],
+    });
+    const r = await readExamPage(IMG, { aic });
+    expect(r.segments[0].lines[0].text).toBe(UNCLEAR);
   });
 
   it('second reader not sure either -> UNCLEAR', async () => {

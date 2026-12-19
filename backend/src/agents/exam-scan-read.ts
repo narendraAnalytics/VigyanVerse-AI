@@ -6,7 +6,8 @@
 //
 //   1. Claude Haiku 5.5 reads (one retry), else Muse Ember reads.
 //   2. Lines the reader marked "unsure" go to the SECOND READER (Ember, vision) without the first reading, so it reads
-//      them independently. Same reading (and Ember sure) -> kept; any other outcome -> "[could not read clearly]".
+//      them independently. Same reading (and Ember sure) -> kept; readings that differ -> the words both read the same are
+//      kept and each differing place becomes "[could not read clearly]" (agreedWords; too little agreement = whole line).
 //      Ember is the reader / unavailable / no time left -> unsure lines become "[could not read clearly]".
 //      Unreadable handwriting is NEVER guessed and never marked as a guess (owner rule).
 // Only the photo and fixed instructions go to the models: never the student's name, email, roll number or id.
@@ -152,6 +153,38 @@ const same = (a: string, b: string) => {
   return k(a) === k(b) && k(a).length > 0;
 };
 
+/**
+ * Two independent readings of one line that DISAGREE (owner 2026-12-19: a whole line "It is called glacial acid because it
+ * freezes in winter" was lost because its last word ran off the page). Keep the words BOTH readers read the same, in
+ * order (longest common run of words), and put ONE UNCLEAR in each place where they differ. Nothing is guessed: every
+ * kept word was read twice. Too little agreement (< 2 words or < half of the longer reading) = null (whole line unclear).
+ */
+export function agreedWords(first: string, second: string): string | null {
+  const key = (w: string) => w.toLowerCase().replace(/^[.,;:!?'"()]+|[.,;:!?'"()]+$/g, '');
+  const a = first.split(/\s+/).filter(Boolean), b = second.split(/\s+/).filter(Boolean);
+  const ka = a.map(key), kb = b.map(key);
+  // LCS table over words
+  const L: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      L[i][j] = ka[i] && ka[i] === kb[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    }
+  }
+  const agreed = L[0][0];
+  if (agreed < 2 || agreed * 2 < Math.max(a.length, b.length)) return null;
+  const out: string[] = [];
+  let gap = false;
+  const mark = () => { if (gap) { out.push(UNCLEAR); gap = false; } };
+  let i = 0, j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && ka[i] && ka[i] === kb[j]) { mark(); out.push(a[i]); i++; j++; }
+    else if (j < b.length && (i >= a.length || L[i][j + 1] >= L[i + 1][j])) { gap = true; j++; }
+    else { gap = true; i++; }
+  }
+  mark();
+  return out.join(' ');
+}
+
 const MAIN = { maxTokens: 8000, reasoningEffort: 'low' as const }; // Haiku 5.5 always thinks on AICredits: headroom
 const BACKUP = { maxTokens: 14_000 }; // Ember ignores reasoning settings (homework-check lesson)
 
@@ -218,7 +251,11 @@ export async function readExamPage(image: string, deps: { aic: AicChatFn; budget
     }
     for (const { l } of doubtful) {
       const other = second?.lines.find((x) => x.n === l.n);
-      if (other && other.sure && same(other.text, l.text)) l.unsure = false;
+      if (other && other.sure && same(other.text, l.text)) { l.unsure = false; continue; }
+      // the readers differ: keep the words both read the same, the rest is marked (never a guess). A second reader that is
+      // not sure but reads the same words cannot show WHERE the doubt is: the whole line stays unclear.
+      const kept = other ? agreedWords(l.text, other.text) : null;
+      if (kept && kept.includes(UNCLEAR)) l.text = kept;
       else unclear(l);
     }
   }

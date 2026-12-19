@@ -211,6 +211,11 @@
   .scan-recheck-note.is-down { color: #8a3322; background: linear-gradient(160deg, #fdf0e8 0%, #f8dfd2 100%); border-color: rgba(155, 58, 42, 0.5); }
   @media print { .scan-recheck-note { transform: none; box-shadow: none; } }
   .scan-diagram-note { font-size: 0.78rem; color: #5a4632; font-style: italic; }
+  /* under an answer with an unread part (owner 2026-12-19): hand-written note in the unclear tag's red family */
+  .scan-unclear-note {
+    font-family: var(--font-hand); font-size: 0.9rem; line-height: 1.4; color: #8a2a1e; margin: 0.3rem 0 0.1rem;
+    padding: 0.35rem 0.65rem; background: #fdf1ea; border-left: 3px solid #d9826e; border-radius: 4px 10px 10px 4px;
+  }
   .scan-unmatched { border: 1.5px dashed #c98d7a; border-radius: 8px; padding: 0.7rem 0.9rem; margin: 0.8rem 0; }
   .scan-unmatched li { margin-top: 0.35rem; white-space: pre-wrap; }
   .scan-fail { text-align: center; display: grid; gap: 0.7rem; justify-items: center; padding: 3rem 2rem; }

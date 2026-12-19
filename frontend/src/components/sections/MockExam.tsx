@@ -15,6 +15,7 @@ import { ScanSent, ScanUpload } from '@/components/scan/ScanUpload';
 import { failNote, ScanStatus } from '@/components/scan/ScanStatus';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { TeacherAnswerNote, TeacherReview } from '@/components/teacher/TeacherReview';
+import { paperReviews } from '@/lib/teacher-review';
 import { ShownScore, TeacherTag, useShownScore } from '@/components/teacher/TeacherTag';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { useStore } from '@/lib/store';
@@ -347,8 +348,10 @@ function Sheet({ children, className }: { children: ReactNode; className?: strin
   return <div className={clsx('mock-sheet', className)}>{children}</div>;
 }
 
-function PaperHeader({ paper, name, roll, date, minutes, marks, fee, chapter }: {
+function PaperHeader({ paper, name, roll, date, minutes, marks, fee, chapter, screenOnly }: {
   paper: MockPaperId; name: string; roll: string; date?: string; minutes: number; marks: number; fee: number | null;
+  /** Paper mode: name + roll on screen only, never on the printed sheet (it is photographed for the AI reader). */
+  screenOnly?: boolean;
   chapter?: { number?: number | null; title?: string | null };
 }) {
   const info = PAPER_INFO[paper];
@@ -368,8 +371,8 @@ function PaperHeader({ paper, name, roll, date, minutes, marks, fee, chapter }: 
         : paper === 'chapter' ? `Written test: Chapter ${chapter?.number ?? ''}${chapter?.title ? `. ${chapter.title}` : ''}`
         : `${info.section}: ${info.title}`}</p>
       <dl className="mock-facts">
-        <div><dt>Candidate</dt><dd>{name}</dd></div>
-        <div><dt>Roll No.</dt><dd className="font-mono">{roll}</dd></div>
+        <div><dt>Candidate</dt><dd>{screenOnly ? <span className="no-print">{name}</span> : name}</dd></div>
+        <div><dt>Roll No.</dt><dd className="font-mono">{screenOnly ? <span className="no-print">{roll}</span> : roll}</dd></div>
         <div><dt>Date</dt><dd>{dateLine(date)}</dd></div>
         <div><dt>Time allowed</dt><dd>{minutes >= 120 ? `${minutes / 60} hours` : `${minutes} minutes`}</dd></div>
         <div><dt>Maximum marks</dt><dd>{marks}</dd></div>
@@ -442,9 +445,9 @@ function PaperView({ name, roll }: { name: string; roll: string }) {
       {asking && s.phase !== 'handing' && <p className="mock-confirm">{askLine}{paperMode ? '' : ' (Press "Yes, hand in".)'}</p>}
       {s.note && <p className="mock-confirm">{s.note}</p>}
       <Sheet className={clsx(paperMode && 'mock-print')}>
-        {/* Paper mode (security review 2026-12-16): the photographed pages go to the AI reader, so the printed sheet carries no
-            name or roll number (models never get names / ids). */}
-        <PaperHeader paper={p.paper} name={paperMode ? '' : name} roll={paperMode ? '' : roll} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise}
+        {/* Paper mode (security review 2026-12-16): the photographed pages go to the AI reader, so the PRINTED sheet carries no
+            name or roll number (models never get names / ids). On screen they show (owner 2026-12-19): no-print spans. */}
+        <PaperHeader paper={p.paper} name={name} roll={roll} screenOnly={paperMode} date={p.started_at} minutes={Math.round(p.limit_seconds / 60)} marks={marksTotal} fee={p.fee_paise}
           chapter={{ number: p.chapter_number, title: p.chapter_title }} />
         <section className="mock-instructions">
           <p className="mock-h">General Instructions:</p>
@@ -731,6 +734,24 @@ function ReadText({ text }: { text: string }) {
 }
 
 /**
+ * Under an answer with a part the reader could not read (owner 2026-12-19): say plainly that the red part got no marks, who
+ * can still fix it (the teacher, while the paper waits for them) and how to avoid it next time. A re-check cannot fix a misread.
+ */
+function UnclearNote() {
+  const attemptId = useStore(mockExams).review?.attempt_id;
+  const sends = useStore(paperReviews);
+  const send = attemptId ? sends.byId[attemptId] : undefined;
+  const waiting = !!send && !send.done_at && !send.expired;
+  return (
+    <p className="scan-unclear-note">
+      Our reader could not read the part in red, so it got no marks.
+      {waiting ? ' Your teacher will look at your paper and can change the mark.' : ''}
+      {' '}Tip for next time: keep every word inside the page edges, write a little bigger, and photograph the page flat in good light.
+    </p>
+  );
+}
+
+/**
  * "Save as PDF" (owner test 2026-12-09: page 1 came out blank and every page had the browser's date / URL lines):
  * the statement alone in a clean print window, with the page's own styles and fonts, zero page margin (Chrome then
  * prints no header / footer) and 12 mm padding instead. Pop-ups blocked: print in place (body.mock-printing rules).
@@ -859,6 +880,7 @@ function ReviewBlock({ q, paperMode = false }: { q: ReviewQuestion; paperMode?: 
                   ))}
                 </div>
                 {paperMode && <p className="text-sm"><span className="mock-label">What the examiner read: </span>{q.answers[0]?.answer_text ? <ReadText text={q.answers[0].answer_text} /> : <i>No answer found on your pages</i>}</p>}
+                {paperMode && q.answers[0]?.answer_text?.includes(UNCLEAR) && <UnclearNote />}
                 <p className="text-sm">{sel === null ? (paperMode ? (q.answers[0]?.answer_text ? 'The examiner could not tell which ONE option you chose (0 marks).' : '') : 'You left this blank.') : sel === q.answer_index ? 'Your answer is right.' : `You chose ${'ABCD'[sel]}.`} {t(q.explanation ?? '')}</p>
               </>
             );
@@ -891,6 +913,7 @@ function WrittenReview({ t, answer, points, model, paperMode = false, itemId, pa
         <p className={clsx(!answer?.answer_text && 'italic opacity-60', paperMode && 'whitespace-pre-wrap')}>
           {answer?.answer_text ? (paperMode ? <ReadText text={t(answer.answer_text)} /> : t(answer.answer_text)) : paperMode ? 'No answer found on your pages' : 'Left blank'}
         </p>
+        {paperMode && answer?.answer_text?.includes(UNCLEAR) && <UnclearNote />}
         {paperMode && answer?.answer_text?.includes('[Diagram]') && <p className="scan-diagram-note">Diagram marked from a description of your drawing (AI suggested).</p>}
         {answer?.rechecked && answer.marks_before_recheck != null && <RecheckNote before={answer.marks_before_recheck} after={answer.marks_awarded} />}
         {s.review && <TeacherAnswerNote attemptId={s.review.attempt_id} itemId={itemId} part={part} aiMarks={answer?.marks_awarded} />}
