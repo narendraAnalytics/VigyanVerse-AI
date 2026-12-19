@@ -38,6 +38,8 @@ export interface HwReport {
     mistakeExplained: string; correctWorking: string[]; checkYourself: string; conceptNote: string; photoNote: string; unclearWords: string[];
     /** 2-3 tips for full marks next time (reports from 2026-12-19 on) */
     nextTime?: string[];
+    /** wrong sentences that cost no mark (reports from 2026-12-19 on) */
+    watchOut?: string[];
   };
   /** made by code from the points (reports from 2026-12-19 on; older reports have none) */
   lostMarks?: { pointId: string; lost: number; reason: string }[];

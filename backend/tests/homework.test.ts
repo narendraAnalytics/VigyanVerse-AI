@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkArithmetic, checkEquations, lostMarksOf, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
+import { checkArithmetic, checkEquations, linkPassages, lostMarksOf, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
 import type { AicResult } from '../src/shared/aicredits.ts';
 
 const L = (n: number, text: string, extra: Partial<HomeworkRead['lines'][number]> = {}) => ({ n, text, isQuestion: false, struck: false, unsure: false, ...extra });
@@ -12,7 +12,7 @@ const bulb: HomeworkRead = {
   lines: [L(1, 'Q. A small electric bulb ... (3 marks)', { isQuestion: true }), L(2, 'Given : V = 220 V'), L(3, 'I = 0.5 A'), L(4, 'Formula : P = V x I'), L(5, 'P = 220 x 0.5'), L(6, 'P = 11 W'), L(7, '∴ Power of the bulb = 11 W')],
   diagram: { present: false, drawing: '', labels: [] },
 };
-const feedback = { overall: 'Good method, one slip.', steps: [], mistakeExplained: '', correctWorking: [], checkYourself: '', conceptNote: '', photoNote: '', unclearWords: [], nextTime: [] };
+const feedback = { overall: 'Good method, one slip.', steps: [], mistakeExplained: '', correctWorking: [], checkYourself: '', conceptNote: '', photoNote: '', unclearWords: [], nextTime: [], watchOut: [] };
 const bulbJudge = (p3Found: boolean, p3Line = 6): HomeworkJudge => ({
   totalMarks: 3,
   scheme: [{ id: 'p1', marks: 1, text: 'P = VI', source: 'P1' }, { id: 'p2', marks: 1, text: 'P = 220 x 0.5', source: 'teacher' }, { id: 'p3', marks: 1, text: 'P = 110 W', source: 'teacher' }],
@@ -129,6 +129,24 @@ describe('homework code checks', () => {
     const bulbPts = scoreHomework(bulb, bulbJudge(true)).points;
     expect(lostMarksOf(bulbPts)).toEqual([{ pointId: 'p3', lost: 1, reason: 'The working on this line has a mistake (our calculator check agrees).' }]);
     expect(lostMarksOf([{ ...bulbPts[0], awarded: 0.5, half: true, lacks: 'the unit W' }])).toEqual([{ pointId: 'p1', lost: 0.5, reason: 'Half a mark: you left out the unit W.' }]);
+  });
+
+  it('NCERT link by code (owner 2026-12-19: the badge must never go missing): key words match a found passage', () => {
+    const hit = (content: string) => ({ content, chapter_number: 5, page_start: 85, page_end: 85 }) as never;
+    const passages = [
+      { id: 'P1', hit: hit('Respiration: glucose is broken down in the cytoplasm into pyruvate.') },
+      { id: 'P2', hit: hit('The small intestine is the longest part of the alimentary canal fitted into a compact space because of extensive coiling. The inner lining of the small intestine has numerous finger-like projections called villi which increase the surface area for absorption. The villi are richly supplied with blood vessels which take the absorbed food to each and every cell of the body.') },
+    ];
+    const scheme = [
+      { text: 'Small intestine is long and coiled, giving a large internal surface area for absorption', source: 'teacher' },
+      { text: 'Inner wall has many finger-like villi that increase surface area for absorption of digested food', source: 'teacher' },
+      { text: 'Villi are richly supplied with blood vessels that carry absorbed food to cells', source: 'P1, P2' },
+      { text: 'Bile from the liver emulsifies fats', source: 'teacher' },
+      { text: 'Glucose breaks into pyruvate', source: 'P1' },
+      { text: 'Villi have a rich blood supply to carry the absorbed food away', source: 'teacher' },
+    ];
+    linkPassages(scheme, passages);
+    expect(scheme.map((x) => x.source)).toEqual(['P2', 'P2', 'P1', 'teacher', 'P1', 'P2']);
   });
 
   it('the scheme must add up to the total in half marks', () => {

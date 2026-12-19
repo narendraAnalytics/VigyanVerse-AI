@@ -118,6 +118,8 @@ const JudgeOut = z.object({
     unclearWords: z.array(z.string()).catch([]).default([]),
     /** 2-3 short tips: what to do to get full marks next time (owner 2026-12-19) */
     nextTime: z.array(z.string()).catch([]).default([]),
+    /** false statements that cost no mark (owner 2026-12-19: 'the small intestine makes bile') */
+    watchOut: z.array(z.string()).catch([]).default([]),
   }),
 });
 export type HomeworkJudge = z.infer<typeof JudgeOut>;
@@ -182,8 +184,10 @@ Use the transcript's line numbers and label ids. You may look at the photo to ch
      EVERY point is worth exactly 1 mark, so a question of N marks has exactly N points. The ONLY half-mark points are diagram
      labels (0.5 each; the drawing itself 1 mark). The marks must add up EXACTLY to the total marks you are given. If no total
      is given, choose a fair CBSE total for this kind of question (1, 2, 3 or 5) and use it.
-   - Base each point on the textbook passages when they cover it and set "source" to that passage id ("P1"); otherwise use your own
-     knowledge of the Class 10 syllabus and set "source": "teacher". Never invent textbook text or page numbers.
+   - TEXTBOOK FIRST (owner 2026-12-19: students must see the NCERT page): for EVERY point, look through the passages. If any passage
+     states this idea (in any words), write the point from that passage and set "source" to ONE passage id, the best one ("P2").
+     Use "source": "teacher" ONLY when no passage states the idea; then use your own Class 10 knowledge. Never invent textbook text
+     or page numbers.
    - Numerical: formula, substitution, answer with unit. Equation: correct formulas, balancing, final equation. Diagram: the drawing +
      each label the question needs (0.5 each). Theory: one point (1 mark) per key idea; merge small ideas into one point.
 2. JUDGE each point: found true/false, the line number (or "labelId" for a label point) and a short exact quote that STARTS on that line (it may run on to the next lines when the sentence wraps) / from that label.
@@ -214,6 +218,9 @@ Use the transcript's line numbers and label ids. You may look at the photo to ch
      answer with unit; equation: the balanced equation and the atom count on both sides; theory: the key points; diagram: each correct
      label and what it points to).
    - "checkYourself": one quick self-check trick for this kind of question.
+   - "watchOut": every FALSE science statement in the answer that cost no mark (extra writing beyond the points), one short kind
+     sentence each saying what is wrong and what is right (e.g. "Bile is made by the liver, not the small intestine, and it helps digest
+     fats."); [] if none. "overall" must agree with the step verdicts: never call a "mistake" line correct.
    - "nextTime": 2-3 short tips (one sentence each) on what to write or do to get FULL marks next time on this kind of question,
      built on what this answer missed or got wrong (a full-marks answer: tips to keep it that way). Never repeat "checkYourself". "conceptNote": 1-2 sentences on the science idea.
    - "photoNote": one sentence if the photo or handwriting made reading hard, with a tip (never mock handwriting), else "".
@@ -229,7 +236,7 @@ Reply with ONLY one JSON object, no markdown:
  "drawingIssues":["..."],
  "firstWrongStep":{"line":5,"labelId":null,"wrote":"...","shouldBe":"...","why":"..."} or null,
  "mistakeType":"concept|calculation|balancing|keyword|unit|diagram|incomplete|none",
- "feedback":{"overall":"...","steps":[{"line":3,"labelId":null,"verdict":"good","comment":"..."}],"mistakeExplained":"","correctWorking":["..."],"checkYourself":"...","conceptNote":"...","photoNote":"","unclearWords":[],"nextTime":["..."]}}`;
+ "feedback":{"overall":"...","steps":[{"line":3,"labelId":null,"verdict":"good","comment":"..."}],"mistakeExplained":"","correctWorking":["..."],"checkYourself":"...","conceptNote":"...","photoNote":"","unclearWords":[],"watchOut":[],"nextTime":["..."]}}`;
 
 const VERIFY_SYSTEM = `You are a second examiner double-checking a few marking points on ONE photographed CBSE Class 10 Science homework answer.
 The photo may be rotated, tilted or blurred: read it in its upright direction.
@@ -474,6 +481,34 @@ export function lostMarksOf(points: ReportPoint[]): LostMark[] {
   });
 }
 
+const LINK_STOP = new Set(['that', 'this', 'with', 'from', 'into', 'have', 'they', 'their', 'there', 'which', 'when', 'what', 'will', 'also', 'more', 'than', 'then', 'them', 'each', 'some', 'such', 'only', 'very', 'been', 'being', 'does', 'make', 'makes', 'many', 'much', 'most', 'other', 'your', 'about', 'because', 'student', 'answer', 'point', 'mark', 'marks', 'label', 'pointing', 'shows', 'gives', 'gets', 'used', 'uses']);
+/** light word endings on both sides: coiled / coiling -> coil, longest -> long, vessels -> vessel */
+const linkStem = (w: string) => { const b = w.replace(/ied$/, 'y').replace(/ly$/, '').replace(/(ing|est|ed|es|s)$/, ''); return b.length >= 3 ? b : w; };
+const linkWords = (t: string) => [...new Set(t.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !LINK_STOP.has(w)).map(linkStem))];
+
+/**
+ * CODE link to the textbook (owner 2026-12-19: the NCERT badge must never go missing). The judge often wrote 'teacher' even
+ * when a found passage states the point (4 of 8 reports on 2026-12-12/13, 6 of 6 on 2026-12-19). Every point without a
+ * passage id is matched by its key words: at least 3 of them, and at least half, must be in one passage -> that passage
+ * (the best one). The badge then comes from that passage's real chapter and pages, never from model text.
+ */
+export function linkPassages(scheme: { text: string; source: string }[], passages: Passage[]): void {
+  const pw = passages.map((x) => ({ id: x.id, words: new Set(linkWords(stripPrivateUse(x.hit.content))) }));
+  for (const sc of scheme) {
+    if (passages.some((x) => x.id === sc.source)) continue;
+    const first = (sc.source.match(/P\d+/g) ?? []).find((id) => passages.some((x) => x.id === id));
+    if (first) { sc.source = first; continue; }
+    const kw = linkWords(sc.text);
+    if (kw.length < 3) continue;
+    let best: { id: string; hits: number } | null = null;
+    for (const x of pw) {
+      const hits = kw.filter((w) => x.words.has(w)).length;
+      if (!best || hits > best.hits) best = { id: x.id, hits };
+    }
+    if (best && best.hits >= 3 && best.hits / kw.length >= 0.5) sc.source = best.id;
+  }
+}
+
 const pagesOf = (h: ChunkHit) => (h.page_start === h.page_end ? `${h.page_start}` : `${h.page_start}-${h.page_end}`);
 
 /** CODE: from the reader's transcript + the judge's points to the marks. Exported for tests. */
@@ -648,6 +683,7 @@ export async function runHomework(image: string, studentMarks: number | null, de
   }, 50_000);
   if ('error' in judged) return { kind: 'failed', error: judged.error, quota, charged: true, calls };
   const judge = judged.value;
+  linkPassages(judge.scheme, passages);
   const scored = scoreHomework(page, judge);
 
   // 4. unsure guard: earned points that rest on an unsure reading -> Muse Ember looks for itself

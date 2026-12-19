@@ -169,7 +169,8 @@ export function HomeworkPanel() {
 // scrolls. The teacher writes the pages on screen; turning early shows the earlier pages complete.
 interface Seg { start: number; text: string }
 interface Range { start: number; end: number }
-interface Unit { key: string; pieces: [string, string | null | undefined][]; el: ReactNode }
+/** newPage: this unit always starts a new page (owner 2026-12-19: 'Marks, point by point' opens a page) */
+interface Unit { key: string; pieces: [string, string | null | undefined][]; el: ReactNode; newPage?: boolean }
 interface Script { map: Map<string, Seg>; total: number; unit: Range[]; marksEnd: number }
 const WriteCtx = createContext<{ script: Script; t: number }>({ script: { map: new Map(), total: 0, unit: [], marksEnd: 0 }, t: 0 });
 const CPS = 85; // characters a second
@@ -332,7 +333,7 @@ function buildUnits(r: HwReport, teacher: ReturnType<typeof teacherForSubject>, 
   });
   r.points.forEach((p, i) => {
     U.push({
-      key: `p${p.id}`, pieces: [[`p${p.id}`, p.text], [`pw${p.id}`, pointNote(p)]],
+      key: `p${p.id}`, pieces: [[`p${p.id}`, p.text], [`pw${p.id}`, pointNote(p)]], newPage: i === 0,
       el: <>{i === 0 && <MarksHead r={r} first={`p${p.id}`} />}<PointRow p={p} /></>,
     });
   });
@@ -388,6 +389,19 @@ function buildUnits(r: HwReport, teacher: ReturnType<typeof teacherForSubject>, 
               </li>
             ))}
           </ul>
+        </Show>
+      ),
+    });
+  }
+  // Watch out (owner 2026-12-19): wrong sentences that cost no mark (extra writing, e.g. 'the small intestine makes bile')
+  const watch = (r.feedback.watchOut ?? []).filter((x) => x.trim());
+  if (watch.length) {
+    U.push({
+      key: 'wo', pieces: watch.map((x, i) => [`wo${i}`, x] as [string, string]),
+      el: (
+        <Show when="wo0">
+          <h2 className="hw-h2">Watch out</h2>
+          <div className="hw-box hw-box-watch">{watch.map((_, i) => <p key={i}><Ink id={`wo${i}`} className="hw-half" /></p>)}</div>
         </Show>
       ),
     });
@@ -478,7 +492,7 @@ function HomeworkReportView({ report: r, teacherId, date }: { report: HwReport; 
       let used = 0;
       Array.from(m.children).forEach((c, i) => {
         const h = (c as HTMLElement).offsetHeight;
-        if (cur.length && used + h > room) { out.push(cur); cur = []; used = 0; }
+        if (cur.length && (used + h > room || units[i]?.newPage)) { out.push(cur); cur = []; used = 0; }
         cur.push(i);
         used += h;
       });

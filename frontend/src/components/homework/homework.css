@@ -107,6 +107,8 @@
   .hw-box { margin-top: 6px; border-radius: 6px; padding: 4px 12px; }
   .hw-box-bad { border: 1.5px dashed rgba(192, 57, 43, 0.55); background: rgba(192, 57, 43, 0.04); }
   .hw-box-teach { border-left: 4px solid rgba(91, 63, 168, 0.5); background: rgba(91, 63, 168, 0.04); }
+  /* Watch out: a mistake that cost no mark (amber, never red) */
+  .hw-box-watch { border: 1.5px dashed rgba(160, 103, 15, 0.55); background: rgba(160, 103, 15, 0.05); }
   .hw-box-good { border-left: 4px solid rgba(29, 122, 70, 0.5); background: rgba(29, 122, 70, 0.04); }
 
   .hw-mark svg { width: 22px; height: 22px; margin-top: 4px; }
