@@ -1,5 +1,8 @@
 // Homework check agent (owner 2026-12-12; bake-off + design: checkhand.txt). One photographed homework answer (the
 // question and the student's answer on the page) -> a teacher's report.
+// 2026-12-19 (owner): ONE question whose answer runs over up to 3 photos (pages). Each page is read on its own (side by
+// side), mergePages joins them (lines numbered on across the pages, each keeps its page), the judge and the second
+// examiner see every photo. One check, one price, whatever the number of pages.
 //
 //   1. READ (vision): Claude Haiku 5.5, else Muse Ember: how the photo looks, the question, marks written on the page,
 //      the subject, a line-by-line transcript and any diagram labels. Unreadable / needs turning / a face / no question
@@ -54,8 +57,10 @@ const Line = z.object({
   isQuestion: bool.default(false),
   struck: bool.default(false),
   unsure: bool.default(false),
+  /** which photo the line is on (1-3) when the answer runs over more pages (owner 2026-12-19); set by CODE in mergePages */
+  page: z.coerce.number().int().optional(),
 });
-const Label = z.object({ id: z.string(), text: z.string().catch(''), pointsTo: z.string().catch(''), unsure: bool.default(false) });
+const Label = z.object({ id: z.string(), text: z.string().catch(''), pointsTo: z.string().catch(''), unsure: bool.default(false), page: z.coerce.number().int().optional() });
 const Photo = z.object({
   rotation: z.coerce.number().catch(0).default(0),
   blur: z.string().catch('none').default('none'),
@@ -264,26 +269,74 @@ const VerifyOut = z.object({ points: z.array(z.object({ pointId: z.string(), fou
 
 const imagePart = (url: string) => ({ type: 'image_url' as const, image_url: { url } });
 
-export function readMessages(image: string): AicMessage[] {
+/** The most photos (pages) one check takes: ONE question whose answer runs over up to 3 pages (owner 2026-12-19). */
+export const MAX_HOMEWORK_PAGES = 3;
+
+/** page / of: which photo this is when one answer runs over more pages (each page is read on its own, side by side). */
+export function readMessages(image: string, page = 1, of = 1): AicMessage[] {
+  const text = of <= 1
+    ? 'Read this homework page. JSON only.'
+    : page === 1
+      ? `Read this homework page. It is page 1 of ${of} of ONE answer: the question should be at the top, and the answer carries on over the next pages. JSON only.`
+      : `Read this homework page. It is page ${page} of ${of} of ONE answer: it may only carry on the answer from the page before, with no question on it. Then "question" is "" and "marksOnPage" null: that is fine, still copy every line. Number its lines from 1. JSON only.`;
   return [
     { role: 'system', content: READ_SYSTEM },
-    { role: 'user', content: [{ type: 'text', text: 'Read this homework page. JSON only.' }, imagePart(image)] },
+    { role: 'user', content: [{ type: 'text', text }, imagePart(image)] },
   ];
 }
 
+/**
+ * CODE: join the readings of the pages of ONE answer (owner 2026-12-19: one question, the answer over up to 3 photos).
+ * Lines are numbered on across the pages (page 2 starts after page 1's last line) and keep their page; the question,
+ * marks and subject come from the first page that has them; diagram labels get new ids (L1, L2, ...) across the pages.
+ */
+export function mergePages(pages: HomeworkRead[]): HomeworkRead {
+  if (pages.length === 1) return pages[0];
+  const lines: ReadLine[] = [];
+  const labels: HomeworkRead['diagram']['labels'] = [];
+  pages.forEach((p, i) => {
+    for (const l of [...p.lines].sort((a, b) => a.n - b.n)) lines.push({ ...l, n: lines.length + 1, page: i + 1 });
+    for (const lb of p.diagram.labels) labels.push({ ...lb, id: `L${labels.length + 1}`, page: i + 1 });
+  });
+  const science = pages.find((p) => p.subject === 'physics' || p.subject === 'chemistry' || p.subject === 'biology');
+  const drawn = pages.map((p, i) => (p.diagram.present && p.diagram.drawing ? `Page ${i + 1}: ${p.diagram.drawing}` : '')).filter(Boolean);
+  const first = pages[0];
+  return {
+    readable: true,
+    photo: {
+      ...first.photo,
+      cutOff: pages.some((p) => p.photo.cutOff),
+      face: pages.some((p) => p.photo.face),
+      otherWorkOnPage: pages.some((p) => p.photo.otherWorkOnPage),
+    },
+    subject: science?.subject ?? first.subject,
+    question: pages.find((p) => p.question.trim().length >= 5)?.question ?? first.question,
+    marksOnPage: pages.find((p) => p.marksOnPage != null)?.marksOnPage ?? null,
+    lines,
+    diagram: { present: pages.some((p) => p.diagram.present), drawing: drawn.join(' '), labels },
+  };
+}
+
+const pageCount = (read: HomeworkRead) => Math.max(1, ...read.lines.map((l) => l.page ?? 1));
+/** "The 2 photos are pages 1-2 ..." (only when the answer runs over more than one page) */
+const pagesNote = (n: number) => (n > 1 ? `The ${n} photos are pages 1-${n} of ONE answer, in this order. The transcript's line numbers run on across the pages ("--- Page 2 ---" shows where a page starts).` : '');
+
 export interface Passage { id: string; hit: ChunkHit }
 
-export function judgeMessages(image: string, read: HomeworkRead, passages: Passage[], totalMarks: number | null, fixed: FixedScheme | null = null): AicMessage[] {
+export function judgeMessages(images: string | string[], read: HomeworkRead, passages: Passage[], totalMarks: number | null, fixed: FixedScheme | null = null): AicMessage[] {
+  const imgs = Array.isArray(images) ? images : [images];
+  const many = pageCount(read) > 1;
   const transcript = read.lines
-    .map((l) => `${l.n}. ${l.text}${l.isQuestion ? '   [question]' : ''}${l.struck ? '   [crossed out]' : ''}${l.unsure ? '   [unsure]' : ''}`)
+    .map((l, i) => `${many && l.page && (i === 0 || read.lines[i - 1].page !== l.page) ? `--- Page ${l.page} ---\n` : ''}${l.n}. ${l.text}${l.isQuestion ? '   [question]' : ''}${l.struck ? '   [crossed out]' : ''}${l.unsure ? '   [unsure]' : ''}`)
     .join('\n');
   const labels = read.diagram.labels.length
-    ? read.diagram.labels.map((l) => `${l.id} "${l.text}" -> points to: ${l.pointsTo}${l.unsure ? ' [unsure]' : ''}`).join('\n')
+    ? read.diagram.labels.map((l) => `${l.id} "${l.text}" -> points to: ${l.pointsTo}${l.unsure ? ' [unsure]' : ''}${many && l.page ? ` (page ${l.page})` : ''}`).join('\n')
     : '(no diagram labels)';
   const book = passages.length
     ? passages.map((p) => `[${p.id}] (Ch ${p.hit.chapter_number ?? '?'} ${p.hit.chapter_title_en}) ${stripPrivateUse(p.hit.content).slice(0, 1200)}`).join('\n\n')
     : '(none found: use your own Class 10 knowledge, source "teacher")';
   const text = [
+    ...(many ? [pagesNote(imgs.length), ''] : []),
     `Question: ${read.question}`,
     `Total marks: ${totalMarks ?? 'not given (choose 1, 2, 3 or 5)'}`,
     `Subject: ${read.subject}`,
@@ -302,12 +355,13 @@ export function judgeMessages(image: string, read: HomeworkRead, passages: Passa
   ].join('\n');
   return [
     { role: 'system', content: JUDGE_SYSTEM },
-    { role: 'user', content: [{ type: 'text', text }, imagePart(image)] },
+    { role: 'user', content: [{ type: 'text', text }, ...imgs.map(imagePart)] },
   ];
 }
 
-function verifyMessages(image: string, read: HomeworkRead, points: { id: string; text: string }[]): AicMessage[] {
+function verifyMessages(images: string[], read: HomeworkRead, points: { id: string; text: string }[]): AicMessage[] {
   const text = [
+    ...(images.length > 1 ? [pagesNote(images.length)] : []),
     `Question: ${read.question}`,
     'Points to check:',
     ...points.map((p) => `- ${p.id}: ${p.text}`),
@@ -315,7 +369,7 @@ function verifyMessages(image: string, read: HomeworkRead, points: { id: string;
   ].join('\n');
   return [
     { role: 'system', content: VERIFY_SYSTEM },
-    { role: 'user', content: [{ type: 'text', text }, imagePart(image)] },
+    { role: 'user', content: [{ type: 'text', text }, ...images.map(imagePart)] },
   ];
 }
 
@@ -507,6 +561,8 @@ export interface HomeworkReport {
   inBook: 'grounded' | 'weak' | 'none';
   citations: Citation[];
   photo: HomeworkRead['photo'];
+  /** how many photos (pages) the answer was on (reports from 2026-12-19 on; older reports: 1) */
+  pages: number;
   lines: ReadLine[];
   diagram: { present: boolean; drawing: string; labels: ReportLabel[]; issues: string[] };
   points: ReportPoint[];
@@ -699,8 +755,9 @@ export function schemeOk(j: HomeworkJudge, total: number | null): boolean {
 
 // ---------------------------------------------------------------- run
 export type HomeworkResult =
-  | { kind: 'unreadable'; reason: string; tip: string; calls: ModelCall[] }
-  | { kind: 'turn'; rotation: number; calls: ModelCall[] }
+  | { kind: 'unreadable'; reason: string; tip: string; page?: number; calls: ModelCall[] }
+  /** page: which photo (1-3) needs turning */
+  | { kind: 'turn'; rotation: number; page: number; calls: ModelCall[] }
   | { kind: 'face'; calls: ModelCall[] }
   | { kind: 'no_question'; calls: ModelCall[] }
   | { kind: 'declined'; lane: Exclude<Lane, 'science'>; message: string; calls: ModelCall[] }
@@ -718,7 +775,10 @@ const PRISM_TIMEOUT_MS = 2500;
 const MAIN = { maxTokens: 6000, reasoningEffort: 'low' as const }; // Haiku 5.5 always thinks on AICredits: headroom
 const BACKUP = { maxTokens: 14_000 }; // Ember ignores reasoning settings; 6000 once ran out (finish "length")
 
-export async function runHomework(image: string, studentMarks: number | null, deps: HomeworkDeps): Promise<HomeworkResult> {
+/** images: ONE photo, or the pages of ONE answer in order (at most MAX_HOMEWORK_PAGES; owner 2026-12-19). */
+export async function runHomework(images: string | string[], studentMarks: number | null, deps: HomeworkDeps): Promise<HomeworkResult> {
+  const imgs = (Array.isArray(images) ? images : [images]).slice(0, MAX_HOMEWORK_PAGES);
+  const many = imgs.length > 1;
   const now = deps.now ?? Date.now;
   const start = now();
   const budget = deps.budgetMs ?? 125_000;
@@ -727,10 +787,10 @@ export async function runHomework(image: string, studentMarks: number | null, de
   let quota = false;
 
   /** One JSON step: Haiku first, Muse Ember if Haiku errors or its reply is unusable. */
-  async function step<T>(agent: string, messages: AicMessage[], parse: (raw: unknown) => T | null, mainMs: number): Promise<{ value: T; model: string } | { error: string }> {
+  async function step<T>(agent: string, messages: AicMessage[], parse: (raw: unknown) => T | null, mainMs: number, mainTokens = MAIN.maxTokens): Promise<{ value: T; model: string } | { error: string }> {
     let lastError = '';
     const tries = [
-      { model: AIC_MODELS.homeworkMain, opts: { ...MAIN, timeoutMs: Math.min(mainMs, left() - 2000) }, usedFallback: false },
+      { model: AIC_MODELS.homeworkMain, opts: { ...MAIN, maxTokens: mainTokens, timeoutMs: Math.min(mainMs, left() - 2000) }, usedFallback: false },
       { model: AIC_MODELS.homeworkBackup, opts: { ...BACKUP, timeoutMs: Math.min(60_000, left() - 2000) }, usedFallback: true },
     ];
     for (const t of tries) {
@@ -751,17 +811,26 @@ export async function runHomework(image: string, studentMarks: number | null, de
     return { error: lastError.slice(3, 280) };
   }
 
-  // 1. READ
-  const read = await step('homework_read', readMessages(image), (raw) => {
+  // 1. READ: every page on its own, side by side (a page that needs turning / cannot be read stops the check, free)
+  const reads = await Promise.all(imgs.map((im, i) => step('homework_read', readMessages(im, i + 1, imgs.length), (raw) => {
     const r = ReadOut.safeParse(raw);
     return r.success ? r.data : null;
-  }, 40_000);
-  if ('error' in read) return { kind: 'failed', error: read.error, quota, charged: false, calls };
-  const page = read.value;
-  if (!page.readable) return { kind: 'unreadable', reason: page.reason, tip: page.retakeTip, calls };
-  const rotation = ((Math.round(page.photo.rotation / 90) * 90) % 360 + 360) % 360;
-  if (rotation !== 0) return { kind: 'turn', rotation, calls };
-  if (page.photo.face) return { kind: 'face', calls };
+  }, 40_000)));
+  const readFail = reads.find((r): r is { error: string } => 'error' in r);
+  if (readFail) return { kind: 'failed', error: readFail.error, quota, charged: false, calls };
+  const ok = reads as { value: z.infer<typeof ReadOut>; model: string }[];
+  const pages: HomeworkRead[] = [];
+  for (let i = 0; i < ok.length; i++) {
+    const p = ok[i].value;
+    const at = many ? `Page ${i + 1}: ` : '';
+    if (!p.readable) return { kind: 'unreadable', reason: `${at}${p.reason}`.trim(), tip: p.retakeTip, ...(many ? { page: i + 1 } : {}), calls };
+    const rotation = ((Math.round(p.photo.rotation / 90) * 90) % 360 + 360) % 360;
+    if (rotation !== 0) return { kind: 'turn', rotation, page: i + 1, calls };
+    if (p.photo.face) return { kind: 'face', calls };
+    pages.push(p);
+  }
+  const read = ok[0];
+  const page = mergePages(pages);
   if (page.question.trim().length < 5) return { kind: 'no_question', calls };
   if (!page.lines.some((l) => !l.isQuestion && !l.struck) && !page.diagram.present) return { kind: 'no_question', calls };
 
@@ -792,13 +861,13 @@ export async function runHomework(image: string, studentMarks: number | null, de
   const passages: Passage[] = retrieved.status === 'none' ? [] : retrieved.hits.slice(0, 4).map((hit, i) => ({ id: `P${i + 1}`, hit }));
   const key = deps.getScheme ? await schemeKey(page.question, total) : '';
   const fixed = deps.getScheme ? await deps.getScheme(key).catch(() => null) : null;
-  const judged = await step('homework_judge', judgeMessages(image, page, passages, fixed ? fixed.totalMarks : total, fixed), (raw) => {
+  const judged = await step('homework_judge', judgeMessages(imgs, page, passages, fixed ? fixed.totalMarks : total, fixed), (raw) => {
     const r = JudgeOut.safeParse(raw);
     if (!r.success) return null;
     // a fixed scheme always wins over what the model wrote: same points, same marks for every student
     if (fixed) return { ...r.data, totalMarks: fixed.totalMarks, scheme: fixed.scheme.map((x) => ({ ...x, source: 'teacher' })) };
     return schemeOk(r.data, total) ? r.data : null;
-  }, 50_000);
+  }, many ? 60_000 : 50_000, many ? 9000 : MAIN.maxTokens); // more pages = more lines to comment on
   if ('error' in judged) return { kind: 'failed', error: judged.error, quota, charged: true, calls };
   const judge = judged.value;
   if (!fixed && deps.saveScheme && key) {
@@ -813,7 +882,7 @@ export async function runHomework(image: string, studentMarks: number | null, de
   const doubtful = scored.points.filter((p) => p.awarded > 0 && p.unsure);
   if (doubtful.length && left() > 25_000) {
     try {
-      const r = await deps.aic(AIC_MODELS.homeworkBackup, verifyMessages(image, page, doubtful), { ...BACKUP, temperature: 0, timeoutMs: Math.min(60_000, left() - 3000) });
+      const r = await deps.aic(AIC_MODELS.homeworkBackup, verifyMessages(imgs, page, doubtful), { ...BACKUP, temperature: 0, timeoutMs: Math.min(60_000, left() - 3000) });
       const v = VerifyOut.safeParse(extractJson(r.content));
       calls.push({ agent: 'homework_second', model: r.model, inputTokens: r.inputTokens, outputTokens: r.outputTokens, costInr: r.costInr, latencyMs: r.latencyMs, error: v.success ? undefined : 'unusable reply' });
       if (v.success) {
@@ -847,6 +916,7 @@ export async function runHomework(image: string, studentMarks: number | null, de
     citations: usedPassages.map((p) => ({ chapterNumber: p.hit.chapter_number, chapterTitle: p.hit.chapter_title_en, pages: pagesOf(p.hit), section: p.hit.section_path }))
       .filter((c, i, all) => all.findIndex((x) => x.chapterNumber === c.chapterNumber && x.pages === c.pages) === i),
     photo: page.photo,
+    pages: imgs.length,
     lines: page.lines,
     diagram: {
       present: page.diagram.present,

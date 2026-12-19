@@ -297,11 +297,58 @@ describe('runHomework', () => {
     expect(failed).toMatchObject({ kind: 'failed', charged: true });
   });
 
+  it('ONE answer over 2 pages (owner 2026-12-19): both pages read, lines numbered on, the judge sees both photos, one charge', async () => {
+    const p1: HomeworkRead = { ...bulb, lines: bulb.lines.slice(0, 4) };
+    const p2: HomeworkRead = { ...bulb, question: '', marksOnPage: null, lines: [L(1, 'P = 220 x 0.5'), L(2, 'P = 11 W'), L(3, '∴ Power of the bulb = 11 W')] };
+    const d = deps({ replies: [reply(p1), reply(p2), reply(bulbJudge(true))] });
+    const r = await runHomework(['data:image/png;base64,P1', 'data:image/png;base64,P2'], null, d);
+    if (r.kind !== 'done') throw new Error(r.kind);
+    // the same marks as the one-page bulb answer: line 6 (page 2, line 2) has the wrong 11 W
+    expect(r.report).toMatchObject({ marks: 2, totalMarks: 3, pages: 2 });
+    expect(r.report.lines.map((l) => [l.n, l.page])).toEqual([[1, 1], [2, 1], [3, 1], [4, 1], [5, 2], [6, 2], [7, 2]]);
+    expect(d.charges).toBe(1);
+    const calls = (d.aic as ReturnType<typeof vi.fn>).mock.calls;
+    expect(JSON.stringify(calls[1][1])).toContain('page 2 of 2 of ONE answer');
+    const judge = JSON.stringify(calls[2][1]);
+    expect(judge).toContain('P1');
+    expect(judge).toContain('P2');
+    expect(judge).toContain('--- Page 2 ---');
+  });
+
+  it('a turned or unreadable SECOND page stops the check free and says which page', async () => {
+    const d1 = deps({ replies: [reply(bulb), reply({ ...bulb, photo: { ...photo, rotation: 90 } })] });
+    expect(await runHomework(['a', 'b'], null, d1)).toMatchObject({ kind: 'turn', rotation: 90, page: 2 });
+    const d2 = deps({ replies: [reply(bulb), reply(bulb), reply({ readable: false, reason: 'Too dark.', retakeTip: 'more light' })] });
+    expect(await runHomework(['a', 'b', 'c'], null, d2)).toMatchObject({ kind: 'unreadable', reason: 'Page 3: Too dark.', page: 3 });
+    expect(d1.charges + d2.charges).toBe(0);
+  });
+
+  it('never more than 3 pages', async () => {
+    const d = deps({ replies: [reply(bulb), reply(bulb), reply(bulb), reply(bulbJudge(true))] });
+    const r = await runHomework(['a', 'b', 'c', 'd'], null, d);
+    expect(r.kind === 'done' && r.report.pages).toBe(3);
+  });
+
   it('an unsure earned point is dropped when the second examiner (Ember) does not find it', async () => {
     const j = bulbJudge(false);
     j.points[0].unsure = true;
     const r = await runHomework('x', null, deps({ replies: [reply(bulb), reply(j), reply({ points: [{ pointId: 'p1', found: false }] }, 'meta/muse-ember')] }));
     expect(r.kind === 'done' && r.report.points[0]).toMatchObject({ awarded: 0, secondOpinion: 'disagreed' });
+  });
+});
+
+describe('mergePages', () => {
+  it('question + marks from the page that has them, labels renumbered, diagram from any page', async () => {
+    const { mergePages } = await import('../src/agents/homework.ts');
+    const a: HomeworkRead = { ...bulb, subject: 'unknown', lines: [L(1, 'Q. Draw the heart (5 marks)', { isQuestion: true }), L(2, 'The heart has four chambers.')], diagram: { present: false, drawing: '', labels: [] } };
+    const b: HomeworkRead = { ...bulb, subject: 'biology', question: '', marksOnPage: null, photo: { ...photo, cutOff: true }, lines: [L(1, 'Blood goes to the lungs.')],
+      diagram: { present: true, drawing: 'a heart', labels: [{ id: 'L1', text: 'Aorta', pointsTo: 'top vessel', unsure: false }] } };
+    const m = mergePages([a, b]);
+    expect(m).toMatchObject({ subject: 'biology', marksOnPage: 3, question: bulb.question, photo: { cutOff: true } });
+    expect(m.lines.map((l) => [l.n, l.page, l.text])).toEqual([[1, 1, 'Q. Draw the heart (5 marks)'], [2, 1, 'The heart has four chambers.'], [3, 2, 'Blood goes to the lungs.']]);
+    expect(m.diagram).toMatchObject({ present: true, drawing: 'Page 2: a heart', labels: [{ id: 'L1', page: 2, text: 'Aorta' }] });
+    // one page: unchanged (no page numbers added)
+    expect(mergePages([bulb])).toBe(bulb);
   });
 });
 

@@ -14,7 +14,7 @@ import { teacherForSubject, teacherById } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import {
   askDeleteHomework, clearHomework, closeHomeworkReport, deleteSavedHomework, homework, homeworkShelf, loadHomeworkShelf, openHomeworkReport,
-  openSavedHomework, pickHomeworkPhoto, sendHomework, setHomeworkMarks, SHELF_SIZE, turnHomeworkPhoto, type HwReport, type HwShelfItem,
+  MAX_PAGES, moveHomeworkPageUp, openSavedHomework, pickHomeworkPhotos, removeHomeworkPage, sendHomework, setHomeworkMarks, SHELF_SIZE, turnHomeworkPhoto, type HwReport, type HwShelfItem,
 } from '@/lib/homework-store';
 import './homework.css';
 
@@ -82,18 +82,28 @@ function ShelfSpine({ it, opening, asking, deleting }: { it: HwShelfItem; openin
 export function HomeworkPanel() {
   const h = useStore(homework);
   const locked = isLocked(useStore(wallet), 'homework_check');
+  // one question, its answer on up to MAX_PAGES photos (owner 2026-12-19): several files at once are fine, in the order picked
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    accept: { 'image/png': [], 'image/jpeg': [], 'image/webp': [] }, multiple: false, disabled: locked,
-    onDrop: (files) => { if (files[0]) void pickHomeworkPhoto(files[0]); },
+    accept: { 'image/png': [], 'image/jpeg': [], 'image/webp': [] }, multiple: true, disabled: locked,
+    onDrop: (files) => { if (files.length) void pickHomeworkPhotos(files); },
   });
   // Free for now (owner 2026-12-12): price 0 in task_prices; set a price later and these texts show it again.
   const price = priceOf('homework_check');
   const busy = h.phase === 'sending' || h.phase === 'working';
   const stepNow = Math.min(READ_STEPS.length - 1, Math.floor(h.seconds / 6));
+  const n = h.images.length;
+  const editing = h.phase === 'preview';
 
   return (
     <div className="mt-3">
-      <p className="text-sm text-ink-soft">One answer per photo, with the question written above it. Flat page, good light, no people in the photo. Your AI teacher marks it point by point. The photo is not saved.</p>
+      <p className="text-sm text-ink-soft">Flat page, good light, no people in the photo. Your AI teacher marks it point by point. The photos are not saved.</p>
+      <div className="hw-pages-rule" role="note">
+        <span className="hw-pages-icons" aria-hidden><FileImage /><FileImage /><FileImage /></span>
+        <span>
+          <b>One question, up to {MAX_PAGES} pages.</b> Write the question at the top of page 1. If your answer carries on,
+          add page 2 and page 3 in order, like a notebook. All the pages are checked together, for one price.
+        </span>
+      </div>
       {/* the question's TOTAL (what it is marked out of), not the student's score: a switch, so it never looks like a result */}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
         <span>This question is worth</span>
@@ -110,32 +120,66 @@ export function HomeworkPanel() {
         {h.marks === null ? 'Auto: your teacher reads the marks next to the question on your photo, like “(3 marks)”.' : `Your answer will be marked out of ${h.marks}.`}
       </p>
 
-      {busy && h.image ? (
+      {busy && n ? (
         <div className="mt-3 flex flex-wrap items-start gap-4" aria-live="polite">
-          <div className="hw-scan"><img src={h.image} alt="Your homework photo being read" /><span aria-hidden className="hw-scan-band" /><span aria-hidden className="hw-scan-lens" /></div>
+          <div className="flex flex-wrap gap-2">
+            {h.images.map((src, i) => (
+              <div key={i} className={`hw-scan ${n > 1 ? 'hw-scan-sm' : ''}`}>
+                <img src={src} alt={n > 1 ? `Page ${i + 1} being read` : 'Your homework photo being read'} />
+                <span aria-hidden className="hw-scan-band" /><span aria-hidden className="hw-scan-lens" />
+                {n > 1 && <span className="hw-page-tag">Page {i + 1}</span>}
+              </div>
+            ))}
+          </div>
           <div>
-            <p className="flex items-center gap-2 font-hand text-lg text-image"><Pencil aria-hidden className="hw-wait-pencil h-5 w-5" /> Your AI teacher is reading your page… {h.seconds}s</p>
+            <p className="flex items-center gap-2 font-hand text-lg text-image"><Pencil aria-hidden className="hw-wait-pencil h-5 w-5" /> Your AI teacher is reading your {n > 1 ? `${n} pages` : 'page'}… {h.seconds}s</p>
             <ul className="hw-steps mt-1">
               {READ_STEPS.map((s, i) => (
                 <li key={s} className={i < stepNow ? 'is-done' : i === stepNow ? 'is-now' : ''}>{i < stepNow ? '✓' : i === stepNow ? '✎' : '○'} {s}</li>
               ))}
             </ul>
-            <p className="mt-1 text-xs text-ink-faint">Diagrams can take up to a minute.</p>
+            <p className="mt-1 text-xs text-ink-faint">{n > 1 ? 'More pages and diagrams can take up to a minute.' : 'Diagrams can take up to a minute.'}</p>
           </div>
         </div>
-      ) : h.image && h.phase !== 'idle' ? (
-        <div className="mt-3 flex flex-wrap items-start gap-4">
-          <img src={h.image} alt="Your homework photo" className="hw-preview" />
-          <div className="flex flex-col items-start gap-2">
-            <button type="button" className="hw-go" onClick={() => void sendHomework()}>
-              <PencilLine aria-hidden className="h-5 w-5" />
-              <span className="flex flex-col items-start leading-tight">
-                <span>Check my homework</span>
-                <span className="hw-go-sub">{price > 0 ? rupees(price) : 'Free for now'} · your AI teacher marks it</span>
-              </span>
-            </button>
-            <button type="button" className="hw-act" onClick={() => void turnHomeworkPhoto(1)}><RotateCw aria-hidden className="h-4 w-4" /> Turn the photo</button>
-            <button type="button" className="hw-act" onClick={clearHomework}><ImagePlus aria-hidden className="h-4 w-4" /> Choose another photo</button>
+      ) : n && h.phase !== 'idle' ? (
+        <div className="mt-3 flex flex-col gap-3">
+          <ol className="hw-pages" aria-label="The pages of your answer">
+            {h.images.map((src, i) => (
+              <li key={i} className="hw-page-card">
+                <span className="hw-page-tag">Page {i + 1}{i === 0 ? ' · question' : ''}</span>
+                <img src={src} alt={`Page ${i + 1} of your answer`} className="hw-preview" />
+                {editing && (
+                  <div className="hw-page-tools">
+                    <button type="button" onClick={() => void turnHomeworkPhoto(1, i)} aria-label={`Turn page ${i + 1}`}><RotateCw aria-hidden className="h-4 w-4" /><span>Turn</span></button>
+                    {i > 0 && <button type="button" onClick={() => moveHomeworkPageUp(i)} aria-label={`Make this page ${i}`}><ChevronLeft aria-hidden className="h-4 w-4" /><span>Earlier</span></button>}
+                    <button type="button" onClick={() => removeHomeworkPage(i)} aria-label={`Remove page ${i + 1}`}><X aria-hidden className="h-4 w-4" /><span>Remove</span></button>
+                  </div>
+                )}
+              </li>
+            ))}
+            {editing && n < MAX_PAGES && (
+              <li>
+                <div {...getRootProps()} className={`hw-page-add ${isDragActive ? 'is-drag' : ''}`}>
+                  <input {...getInputProps()} aria-label={`Add page ${n + 1} of your answer`} />
+                  <ImagePlus aria-hidden className="h-6 w-6" />
+                  <span className="font-semibold">Add page {n + 1}</span>
+                  <span className="text-xs">only if your answer carries on</span>
+                  <span className="text-xs opacity-70">{MAX_PAGES - n} more {MAX_PAGES - n === 1 ? 'page' : 'pages'} can fit</span>
+                </div>
+              </li>
+            )}
+          </ol>
+          <div className="flex flex-wrap items-center gap-2">
+            {editing && (
+              <button type="button" className="hw-go" onClick={() => void sendHomework()}>
+                <PencilLine aria-hidden className="h-5 w-5" />
+                <span className="flex flex-col items-start leading-tight">
+                  <span>Check my homework</span>
+                  <span className="hw-go-sub">{price > 0 ? rupees(price) : 'Free for now'} · {n > 1 ? `all ${n} pages, one price` : 'your AI teacher marks it'}</span>
+                </span>
+              </button>
+            )}
+            <button type="button" className="hw-act" onClick={clearHomework}><ImagePlus aria-hidden className="h-4 w-4" /> {h.phase === 'result' ? 'Check another answer' : 'Start again'}</button>
             {h.phase === 'result' && h.row?.report && <button type="button" className="hw-act" onClick={() => openHomeworkReport(true)}><BookOpen aria-hidden className="h-4 w-4" /> Open the report again</button>}
           </div>
         </div>
@@ -147,10 +191,10 @@ export function HomeworkPanel() {
         </button>
       ) : (
         <div {...getRootProps()} className={`mt-3 flex cursor-pointer flex-col items-center rounded-md border-2 border-dashed px-4 py-5 text-center text-sm transition ${isDragActive ? 'border-image bg-image/10' : 'border-image/35 bg-white/40 hover:border-image'}`}>
-          <input {...getInputProps()} aria-label="Upload a photo of your homework" />
+          <input {...getInputProps()} aria-label="Upload photos of your homework: page 1 first, up to 3 pages" />
           <FileImage aria-hidden className="h-6 w-6 text-ink-faint" />
-          <span className="mt-1">{h.phase === 'preparing' ? 'Getting your photo ready…' : <>Drop a photo of your homework or <span className="underline">choose one</span></>}</span>
-          <span className="text-xs text-ink-faint">PNG, JPEG or WebP{price > 0 ? ` · checking it costs ${rupees(price)} · unreadable or non-science photos are free` : ' · free for now'}</span>
+          <span className="mt-1">{h.phase === 'preparing' ? 'Getting your pages ready…' : <>Drop page 1 of your homework or <span className="underline">choose photos</span></>}</span>
+          <span className="text-xs text-ink-faint">Up to {MAX_PAGES} pages · PNG, JPEG or WebP{price > 0 ? ` · checking costs ${rupees(price)} · unreadable or non-science photos are free` : ' · free for now'}</span>
         </div>
       )}
       {h.note && <p role={h.note.kind === 'error' ? 'alert' : 'status'} className={`mt-2 font-hand ${h.note.kind === 'error' ? 'text-pencil' : 'text-image'}`}>{h.note.text}</p>}
@@ -315,14 +359,19 @@ function buildUnits(r: HwReport, teacher: ReturnType<typeof teacherForSubject>, 
       </>
     ),
   });
-  r.lines.filter((l) => !l.isQuestion).forEach((l, i) => {
+  const manyPages = (r.pages ?? 1) > 1;
+  const answerLines = r.lines.filter((l) => !l.isQuestion);
+  answerLines.forEach((l, i) => {
     const s = stepOf(l.n);
+    // an answer over more photos (2026-12-19): a small 'Page 2' mark where each page starts
+    const newPage = manyPages && l.page != null && (i === 0 || answerLines[i - 1].page !== l.page);
     const tone = l.struck || s?.verdict === 'crossed_out' ? 'hw-struck' : s?.verdict === 'mistake' ? 'hw-bad' : s?.verdict === 'good' ? 'hw-good' : '';
     U.push({
       key: `l${l.n}`, pieces: [[`l${l.n}`, l.text], [`lc${l.n}`, s?.comment]],
       el: (
         <>
-          {i === 0 && <Head first={`l${l.n}`} title="What I read on your page" />}
+          {i === 0 && <Head first={`l${l.n}`} title={manyPages ? 'What I read on your pages' : 'What I read on your page'} />}
+          {newPage && <Show when={`l${l.n}`}><span className="hw-page-mark">Page {l.page}</span></Show>}
           <p><span className="hw-n">{l.n}</span><Ink id={`l${l.n}`} className={`${tone} ${l.unsure ? 'hw-unsure' : ''}`} /><Ink id={`lc${l.n}`} className="hw-comment hw-teach" /></p>
         </>
       ),

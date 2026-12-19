@@ -1,6 +1,7 @@
 // Edge Function: "Check my homework" (owner 2026-12-12; design + model bake-off: checkhand.txt). A photo of ONE homework
 // answer (question + answer on the page) -> a teacher's report with marks counted by code.
-// POST { image: "data:image/jpeg;base64,...", marks?: number | null }   -> 202 { id }
+// POST { images: ["data:image/jpeg;base64,...", ...up to 3 pages of ONE answer], marks?: number | null }   -> 202 { id }
+//      (the old { image } with one photo still works)
 //
 //   authenticate -> closed book -> zod -> consent (ai_tutoring) -> limit (reserve_ai_call 'homework_request')
 //   -> image checks (type by file signature, size) -> a homework_checks row 'working' (admin client)
@@ -12,7 +13,7 @@
 // The PHOTO IS NEVER STORED (memory only, sent to the models and dropped). Only the photo goes to the models, never the
 // student's name, email or id. model_usage gets numbers only.
 import { z } from 'zod';
-import { runHomework, type HomeworkResult } from '../../agents/homework.ts';
+import { MAX_HOMEWORK_PAGES, runHomework, type HomeworkResult } from '../../agents/homework.ts';
 import { retrieveContext } from '../../agents/retrieval.ts';
 import { aicChat } from '../../shared/aicredits.ts';
 import { adminBackend } from '../../shared/backend.ts';
@@ -30,10 +31,13 @@ const MAX_COST_INR_PER_DAY = 20;
 const MAX_BYTES = 4 * 1024 * 1024;
 const JOB_BUDGET_MS = 125_000; // under the 150 s wall clock, with room for the database writes
 
+const DataUrl = z.string().max(Math.ceil((MAX_BYTES * 4) / 3) + 64).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/);
+// images: the pages of ONE answer in order (owner 2026-12-19: up to 3); image: one photo (the app before 2026-12-19)
 const Body = z.object({
-  image: z.string().max(Math.ceil((MAX_BYTES * 4) / 3) + 64).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/),
+  images: z.array(DataUrl).min(1).max(MAX_HOMEWORK_PAGES).optional(),
+  image: DataUrl.optional(),
   marks: z.number().min(0.5).max(10).multipleOf(0.5).nullable().optional(),
-});
+}).refine((b) => !!b.images !== !!b.image, { message: 'images or image' });
 
 /** The background-task hook of the Supabase Edge Runtime (absent in tests / Node: the job is awaited instead). */
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -52,21 +56,23 @@ export default withCors(async function (req: Request): Promise<Response> {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: 'Invalid request' }, 400);
-  const { image } = parsed.data;
+  const images = parsed.data.images ?? [parsed.data.image!];
   const studentMarks = parsed.data.marks ?? null;
   const db = user.client.database;
 
-  // the bytes must really be the image type the data URL claims, and not too big
-  const mime = image.slice(5, image.indexOf(';'));
-  let bytes: Uint8Array;
-  try {
-    const bin = atob(image.slice(image.indexOf(',') + 1));
-    bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  } catch {
-    return json({ error: 'bad_image' }, 400);
+  // the bytes of EVERY page must really be the image type the data URL claims, and not too big
+  for (const image of images) {
+    const mime = image.slice(5, image.indexOf(';'));
+    let bytes: Uint8Array;
+    try {
+      const bin = atob(image.slice(image.indexOf(',') + 1));
+      bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    } catch {
+      return json({ error: 'bad_image' }, 400);
+    }
+    if (bytes.length > MAX_BYTES) return json({ error: 'image_too_large' }, 413);
+    if (!signatureMatches(mime, bytes)) return json({ error: 'bad_image' }, 400);
   }
-  if (bytes.length > MAX_BYTES) return json({ error: 'image_too_large' }, 413);
-  if (!signatureMatches(mime, bytes)) return json({ error: 'bad_image' }, 400);
 
   const consent = await db.rpc('has_consent', { p_student: user.userId, p_consent_type: 'ai_tutoring' });
   if (consent.error) return json({ error: 'consent_check_failed' }, 500);
@@ -89,7 +95,7 @@ export default withCors(async function (req: Request): Promise<Response> {
     let charge: Charge | null = null;
     let result: HomeworkResult;
     try {
-      result = await runHomework(image, studentMarks, {
+      result = await runHomework(images, studentMarks, {
         aic: aicChat,
         decide: prismDecide,
         retrieve: async (q, subject) => {
@@ -131,8 +137,8 @@ export default withCors(async function (req: Request): Promise<Response> {
     let balancePaise: number | null = paid?.ok ? paid.balancePaise : null;
     switch (result.kind) {
       case 'done': status = 'done'; break;
-      case 'unreadable': status = 'unreadable'; message = result.reason; detail = { tip: result.tip }; break;
-      case 'turn': status = 'turn'; detail = { rotation: result.rotation }; break;
+      case 'unreadable': status = 'unreadable'; message = result.reason; detail = { tip: result.tip, ...(result.page ? { page: result.page } : {}) }; break;
+      case 'turn': status = 'turn'; detail = { rotation: result.rotation, page: result.page }; break;
       case 'face': status = 'face'; break;
       case 'no_question': status = 'no_question'; break;
       case 'declined': status = 'declined'; message = result.message; detail = { lane: result.lane }; break;

@@ -250,3 +250,43 @@
   .hw-spine-ask { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; color: #5a3412; background: #fff4c7; }
   .hw-btn-del { color: #fff; background: #c0392b; border-color: #c0392b; }
 }
+
+/* One question, its answer on up to 3 pages (owner 2026-12-19): the rule note, the numbered page cards, "Add page 2". */
+@media all {
+  .hw-pages-rule {
+    display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; line-height: 1.35rem;
+    color: #3d2a78; background: color-mix(in srgb, var(--image) 8%, #fffdf6); border: 1.5px dashed color-mix(in srgb, var(--image) 40%, transparent);
+  }
+  .hw-pages-rule b { color: var(--image); }
+  .hw-pages-icons { display: inline-flex; flex-shrink: 0; margin-top: 2px; color: var(--image); }
+  .hw-pages-icons svg { width: 18px; height: 18px; }
+  .hw-pages-icons svg + svg { margin-left: -9px; opacity: 0.75; }
+  .hw-pages-icons svg + svg + svg { opacity: 0.5; }
+  .hw-pages { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; list-style: none; margin: 0; padding: 0; }
+  .hw-page-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .hw-page-card .hw-preview { max-height: 220px; }
+  .hw-page-tag {
+    position: absolute; top: 6px; left: 6px; z-index: 2; padding: 1px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.3rem;
+    color: #fffdf6; background: var(--image); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  }
+  .hw-page-tools { display: flex; gap: 4px; }
+  .hw-page-tools button {
+    display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 9px 2px 7px; font-size: 0.78rem; color: var(--image);
+    border: 1.5px solid color-mix(in srgb, var(--image) 30%, transparent); background: rgba(255, 253, 246, 0.8);
+  }
+  .hw-page-tools button:hover { border-color: var(--image); background: #fffdf6; }
+  .hw-page-tools button:focus-visible, .hw-page-add:focus-visible { outline: 2px solid var(--image); outline-offset: 2px; }
+  .hw-page-add {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 150px; min-height: 180px; padding: 10px;
+    text-align: center; cursor: pointer; border-radius: 8px; color: var(--image); font-size: 0.88rem;
+    border: 2px dashed color-mix(in srgb, var(--image) 40%, transparent); background: rgba(255, 253, 246, 0.55); transition: background 0.15s, border-color 0.15s;
+  }
+  .hw-page-add:hover, .hw-page-add.is-drag { border-color: var(--image); background: color-mix(in srgb, var(--image) 8%, #fffdf6); }
+  .hw-scan-sm img { max-height: 170px; }
+  .hw-scan .hw-page-tag { line-height: 1.3rem; }
+  /* in the report: where page 2 / 3 of the answer starts */
+  .hw-page-mark {
+    display: inline-block; margin: 6px 0 2px; padding: 0 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.35rem;
+    color: var(--image); border: 1px solid color-mix(in srgb, var(--image) 40%, transparent);
+  }
+}

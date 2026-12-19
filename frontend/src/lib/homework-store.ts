@@ -1,5 +1,6 @@
 // Check my homework (owner 2026-12-12; backend: Edge Function homework-check, agents/homework.ts). The student picks a
 // photo of ONE homework answer (question + answer on the page) in the AI Tutor's photo box ("This photo is: My homework").
+// 2026-12-19 (owner): ONE question whose answer runs over up to 3 pages = up to 3 photos, in order, checked together for one price.
 // The photo is shrunk (max 1600 px, JPEG: this also drops location data), can be turned, and is sent ONCE; it is never
 // uploaded to storage. The function answers with a row id at once and works in the background: we poll the student's
 // own homework_checks row. A sideways / upside-down photo comes back as 'turn': we turn it and send it again by
@@ -13,7 +14,7 @@ import type { TeacherId } from './class-teachers';
 
 export type HwStatus = 'working' | 'done' | 'unreadable' | 'turn' | 'face' | 'no_question' | 'declined' | 'no_credits' | 'failed';
 
-export interface HwLine { n: number; text: string; isQuestion: boolean; struck: boolean; unsure: boolean }
+export interface HwLine { n: number; text: string; isQuestion: boolean; struck: boolean; unsure: boolean; /** which photo (reports from 2026-12-19 on) */ page?: number }
 export interface HwPoint {
   id: string; marks: number; text: string; source: string; found: boolean; awarded: number; evidence: string; where: string;
   unsure: boolean; why: string; refused: string; secondOpinion: 'agreed' | 'disagreed' | 'unavailable' | null;
@@ -28,6 +29,8 @@ export interface HwReport {
   inBook: 'grounded' | 'weak' | 'none';
   citations: { chapterNumber: number | null; chapterTitle: string; pages: string; section: string | null }[];
   photo: { rotation: number; blur: string; light: string; angle: string; handwriting: string; cutOff: boolean };
+  /** photos (pages) the answer was on (reports from 2026-12-19 on; missing = 1) */
+  pages?: number;
   lines: HwLine[];
   diagram: { present: boolean; drawing: string; labels: { id: string; text: string; pointsTo: string; correctPlace: boolean | null; why: string; unsure: boolean }[]; issues: string[] };
   points: HwPoint[];
@@ -54,8 +57,8 @@ type Phase = 'idle' | 'preparing' | 'preview' | 'sending' | 'working' | 'result'
 
 interface HomeworkState {
   phase: Phase;
-  /** the shrunk photo (data URL), shown in the preview and sent */
-  image: string | null;
+  /** the shrunk photos (data URLs) = the pages of ONE answer in order, shown in the preview and sent (at most MAX_PAGES) */
+  images: string[];
   /** marks for the question: null = "as written on the page" */
   marks: number | null;
   row: HwRow | null;
@@ -65,7 +68,8 @@ interface HomeworkState {
   seconds: number;
   /** the report is open (portal) */
   open: boolean;
-  turnedBySystem: boolean;
+  /** pages (1-3) the app already turned by itself after a free "turn" reply (each page once) */
+  turned: number[];
   /** a SAVED report opened from the shelf (shown on top; closing it keeps the photo box as it was) */
   viewing: HwRow | null;
 }
@@ -88,7 +92,7 @@ interface ShelfState {
 }
 
 export const homework = createStore<HomeworkState>({
-  phase: 'idle', image: null, marks: null, row: null, note: null, seconds: 0, open: false, turnedBySystem: false, viewing: null,
+  phase: 'idle', images: [], marks: null, row: null, note: null, seconds: 0, open: false, turned: [], viewing: null,
 });
 export const homeworkShelf = createStore<ShelfState>({
   owner: null, items: null, loading: false, error: null, opening: null, confirmDelete: null, deleting: null,
@@ -99,6 +103,8 @@ export const SHELF_SIZE = 10;
 onStudentChange(() => { homework.reset(); homeworkShelf.reset(); });
 
 const MAX_SIDE = 1600;
+/** one question, its answer on up to 3 pages (owner 2026-12-19; the server takes at most 3 too) */
+export const MAX_PAGES = 3;
 const POLL_MS = 2500;
 const GIVE_UP_MS = 170_000; // the server stops at 150 s
 
@@ -126,25 +132,62 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 /** A picked file -> a shrunk JPEG (EXIF orientation applied, location data dropped). */
-export async function pickHomeworkPhoto(file: File) {
-  homework.set({ phase: 'preparing', note: null, row: null, turnedBySystem: false });
-  try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const image = await drawTo(bitmap, Math.round(bitmap.width * scale), Math.round(bitmap.height * scale), 0);
-    bitmap.close();
-    homework.set({ phase: 'preview', image });
-  } catch {
-    homework.set({ phase: 'idle', note: { kind: 'error', text: 'That file could not be opened as a photo. Please try a PNG, JPEG or WebP picture.' } });
-  }
+async function shrink(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const image = await drawTo(bitmap, Math.round(bitmap.width * scale), Math.round(bitmap.height * scale), 0);
+  bitmap.close();
+  return image;
 }
 
-/** Turn the preview a quarter turn clockwise (times = 1, 2 or 3). */
-export async function turnHomeworkPhoto(times = 1) {
-  const { image } = homework.get();
+/**
+ * Picked files -> the next pages of the answer, in the order picked (several at once is fine). A new check starts from
+ * an empty list after a finished one; never more than MAX_PAGES: the rest are left out with a note.
+ */
+export async function pickHomeworkPhotos(files: File[]) {
+  const s = homework.get();
+  if (!files.length || s.phase === 'sending' || s.phase === 'working' || s.phase === 'preparing') return;
+  const start = s.phase === 'result' || s.phase === 'idle' ? [] : s.images;
+  const room = MAX_PAGES - start.length;
+  if (room <= 0) { homework.set({ note: { kind: 'info', text: `One check takes ${MAX_PAGES} pages at most. Remove a page to add another.` } }); return; }
+  homework.set({ phase: 'preparing', note: null, row: null, open: false, turned: [] });
+  const added: string[] = [];
+  let bad = false;
+  for (const f of files.slice(0, room)) {
+    try { added.push(await shrink(f)); } catch { bad = true; }
+  }
+  const images = [...start, ...added];
+  const extra = files.length > room;
+  homework.set({
+    phase: images.length ? 'preview' : 'idle',
+    images,
+    note: bad ? { kind: 'error', text: 'A file could not be opened as a photo. Please try a PNG, JPEG or WebP picture.' }
+      : extra ? { kind: 'info', text: `Only ${MAX_PAGES} pages fit in one check, so I kept the first ${MAX_PAGES}.` } : null,
+  });
+}
+
+/** Turn page `index` a quarter turn clockwise (times = 1, 2 or 3). */
+export async function turnHomeworkPhoto(times = 1, index = 0) {
+  const image = homework.get().images[index];
   if (!image) return;
   const img = await loadImage(image);
-  homework.set({ image: await drawTo(img, img.naturalWidth, img.naturalHeight, times) });
+  const turned = await drawTo(img, img.naturalWidth, img.naturalHeight, times);
+  homework.set({ images: homework.get().images.map((x, i) => (i === index ? turned : x)) });
+}
+
+/** Take a page out (the others move up); the last one out -> the empty photo box. */
+export function removeHomeworkPage(index: number) {
+  const images = homework.get().images.filter((_, i) => i !== index);
+  if (!images.length) { clearHomework(); return; }
+  homework.set({ images, note: null, phase: 'preview', row: null, open: false, turned: [] });
+}
+
+/** Move a page one place earlier (page 2 -> page 1). */
+export function moveHomeworkPageUp(index: number) {
+  const images = [...homework.get().images];
+  if (index <= 0 || index >= images.length) return;
+  [images[index - 1], images[index]] = [images[index], images[index - 1]];
+  homework.set({ images, turned: [] });
 }
 
 export function setHomeworkMarks(marks: number | null) {
@@ -152,24 +195,24 @@ export function setHomeworkMarks(marks: number | null) {
 }
 
 export function clearHomework() {
-  homework.set({ viewing: null, phase: 'idle', image: null, row: null, note: null, open: false, seconds: 0, turnedBySystem: false });
+  homework.set({ viewing: null, phase: 'idle', images: [], row: null, note: null, open: false, seconds: 0, turned: [] });
 }
 
 const FREE_NOTE: Partial<Record<HwStatus, string>> = {
   face: 'I can see a person in this photo. Please take it again with only your notebook in it. Nothing was charged.',
-  no_question: 'I could not find the question on the page. Write the question above your answer and take the photo again. Nothing was charged.',
+  no_question: 'I could not find the question on the page. Write the question above your answer (on page 1) and take the photo again. Nothing was charged.',
   failed: 'Sorry, your teacher could not finish this check. Nothing was charged: please try once more.',
 };
 
 export async function sendHomework(): Promise<void> {
   const s = homework.get();
-  if (!s.image || s.phase === 'sending' || s.phase === 'working') return;
+  if (!s.images.length || s.phase === 'sending' || s.phase === 'working') return;
   if (!hasCredits('homework_check', 'check your homework')) return;
   homework.set({ phase: 'sending', note: null, seconds: 0 });
   const g = studentGen();
   let id: string;
   try {
-    id = (await api.homeworkCheck({ image: s.image, marks: s.marks })).id;
+    id = (await api.homeworkCheck({ images: s.images.slice(0, MAX_PAGES), marks: s.marks })).id;
     if (g !== studentGen()) return;
   } catch (e) {
     if (g !== studentGen()) return;
@@ -211,13 +254,15 @@ async function finish(row: HwRow) {
     case 'turn': {
       // the reader saw a sideways / upside-down page (free): turn it and send once more, by ourselves
       const rotation = Number(row.detail?.rotation ?? 0);
-      if (!s.turnedBySystem && [90, 180, 270].includes(rotation)) {
-        await turnHomeworkPhoto(rotation / 90);
-        homework.set({ phase: 'preview', turnedBySystem: true, note: { kind: 'info', text: 'Your photo was turned, so I set it upright and am checking it again (the first look was free).' } });
+      const page = Math.max(1, Number(row.detail?.page ?? 1));
+      const which = s.images.length > 1 ? `Page ${page} was` : 'Your photo was';
+      if (!s.turned.includes(page) && [90, 180, 270].includes(rotation)) {
+        await turnHomeworkPhoto(rotation / 90, page - 1);
+        homework.set({ phase: 'preview', turned: [...s.turned, page], note: { kind: 'info', text: `${which} turned, so I set it upright and am checking it again (the first look was free).` } });
         await sendHomework();
         return;
       }
-      homework.set({ phase: 'preview', note: { kind: 'error', text: 'Your photo still looks turned. Use the Turn button until the writing is upright, then press Check. Nothing was charged.' } });
+      homework.set({ phase: 'preview', note: { kind: 'error', text: `${s.images.length > 1 ? `Page ${page} still looks` : 'Your photo still looks'} turned. Use its Turn button until the writing is upright, then press Check. Nothing was charged.` } });
       return;
     }
     case 'unreadable':
