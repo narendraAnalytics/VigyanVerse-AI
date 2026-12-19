@@ -518,6 +518,47 @@ export function linkPassages(scheme: { text: string; source: string }[], passage
   }
 }
 
+// real words that are also the start of a science word: never "fixed" (photo -> photosynthesis, plan -> plant)
+const CUT_KEEP = new Set(['plan', 'form', 'part', 'photo', 'page', 'line', 'step', 'note', 'mark', 'word', 'list', 'heat', 'cell', 'mass', 'pump', 'acid', 'base', 'salt', 'pure', 'cool', 'warm', 'lens', 'tube', 'wall', 'vein', 'organ', 'term', 'unit', 'test', 'show', 'make', 'take', 'give', 'keep', 'read', 'write', 'draw', 'name', 'same', 'more', 'less', 'over', 'under', 'just', 'each', 'both', 'once', 'well', 'sure', 'what', 'when', 'then', 'than', 'that', 'this', 'with', 'they', 'them', 'their', 'there', 'these', 'those', 'only', 'very', 'much', 'also', 'into', 'onto', 'back', 'good', 'next', 'time', 'tip', 'idea']);
+const CUT_SUFFIX = ['s', 'es', 'ed', 'd', 'ing', 'er', 'ers', 'ly', 'al', 'ion', 'ions', 'y', 'led', 'ling', 'ment', 'ments'];
+
+/**
+ * CODE fix for words the judge cut short (live arteries report 2026-12-19: "Arte walls ARE elastic"). A word the model
+ * wrote that is NOT on the page, in the question, the marking points or the NCERT passages, but is the START of such a
+ * word (1-4 letters missing, and a word of the QUESTION starts the same way: "main" was once turned into "maintain", a marking-point word) becomes the shortest full word:
+ * "Arte" -> "Artery". Real English words are left alone (a known word + a common ending, or CUT_KEEP). Only the model's
+ * own text is touched, never the student's words (unclearWords, firstWrongStep.wrote, quotes).
+ */
+export function fixCutWords(judge: HomeworkJudge, src: { question: string; lines: { text: string }[]; passages: Passage[] }): string[] {
+  const words = (t: string) => t.toLowerCase().match(/[a-z]+/g) ?? [];
+  const topic = new Set(words(src.question));
+  const vocab = new Set([...topic, ...judge.scheme.flatMap((s) => words(s.text)), ...src.lines.flatMap((l) => words(l.text)), ...src.passages.flatMap((p) => words(stripPrivateUse(p.hit.content)))]);
+  const known = (w: string) => vocab.has(w) || CUT_KEEP.has(w) || CUT_SUFFIX.some((s) => vocab.has(w + s) || (w.endsWith(s) && vocab.has(w.slice(0, -s.length))));
+  const fixes: string[] = [];
+  const fix = (text: string): string => text.replace(/[A-Za-z]+/g, (tok) => {
+    const w = tok.toLowerCase();
+    if (w.length < 4 || known(w) || ![...topic].some((t) => t.length > w.length && t.startsWith(w))) return tok;
+    const cands = [...vocab].filter((v) => v.startsWith(w) && v.length - w.length >= 1 && v.length - w.length <= 4);
+    if (!cands.length) return tok;
+    const shortest = Math.min(...cands.map((c) => c.length));
+    const best = cands.filter((c) => c.length === shortest);
+    const pick = best.length === 1 ? best[0] : best.filter((c) => topic.has(c)).length === 1 ? best.find((c) => topic.has(c))! : null;
+    if (!pick) return tok;
+    const out = tok === tok.toUpperCase() && tok.length > 1 ? pick.toUpperCase() : tok[0] === tok[0].toUpperCase() ? pick[0].toUpperCase() + pick.slice(1) : pick;
+    fixes.push(`${tok} -> ${out}`);
+    return out;
+  });
+  for (const p of judge.points) { p.why = fix(p.why); p.lacks = fix(p.lacks); }
+  for (const v of judge.labelVerdicts) v.why = fix(v.why);
+  judge.drawingIssues = judge.drawingIssues.map(fix);
+  if (judge.firstWrongStep) { judge.firstWrongStep.shouldBe = fix(judge.firstWrongStep.shouldBe); judge.firstWrongStep.why = fix(judge.firstWrongStep.why); }
+  const f = judge.feedback;
+  f.overall = fix(f.overall); f.mistakeExplained = fix(f.mistakeExplained); f.checkYourself = fix(f.checkYourself); f.conceptNote = fix(f.conceptNote);
+  for (const s of f.steps) s.comment = fix(s.comment);
+  f.correctWorking = f.correctWorking.map(fix); f.nextTime = f.nextTime.map(fix); f.watchOut = f.watchOut.map(fix);
+  return fixes;
+}
+
 export interface FixedScheme { totalMarks: number; scheme: { id: string; marks: number; text: string }[] }
 
 /**
@@ -714,6 +755,7 @@ export async function runHomework(image: string, studentMarks: number | null, de
     await deps.saveScheme(key, { totalMarks: judge.totalMarks, scheme: judge.scheme.map((x) => ({ id: x.id, marks: x.marks, text: x.text })) }).catch(() => undefined);
   }
   linkPassages(judge.scheme, passages);
+  fixCutWords(judge, { question: page.question, lines: page.lines, passages });
   const scored = scoreHomework(page, judge);
 
   // 4. unsure guard: earned points that rest on an unsure reading -> Muse Ember looks for itself

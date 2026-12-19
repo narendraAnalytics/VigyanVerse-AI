@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkArithmetic, checkEquations, linkPassages, lostMarksOf, schemeKey, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
+import { checkArithmetic, checkEquations, fixCutWords, linkPassages, lostMarksOf, schemeKey, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
 import type { AicResult } from '../src/shared/aicredits.ts';
 
 const L = (n: number, text: string, extra: Partial<HomeworkRead['lines'][number]> = {}) => ({ n, text, isQuestion: false, struck: false, unsure: false, ...extra });
@@ -147,6 +147,31 @@ describe('homework code checks', () => {
     ];
     linkPassages(scheme, passages);
     expect(scheme.map((x) => x.source)).toEqual(['P2', 'P2', 'P1', 'teacher', 'P1', 'P2']);
+  });
+
+  it('a word the judge cut short is put back by code (live arteries report 2026-12-19: "Arte walls ARE elastic")', () => {
+    const hit = (content: string) => ({ content, chapter_number: 5, page_start: 93, page_end: 93 }) as never;
+    const passages = [{ id: 'P1', hit: hit('It can lead to the rupture of an artery. Arteries are the vessels which carry blood away from the heart. Since the blood emerges from the heart under high pressure, the arteries have thick, elastic walls.') }];
+    const judge: HomeworkJudge = {
+      ...bulbJudge(false),
+      scheme: [{ id: 'p1', marks: 1, text: 'Arteries have thick, elastic walls to withstand high pressure', source: 'P1' }],
+      points: [{ pointId: 'p1', found: false, line: 8, labelId: null, quote: '', unsure: false, why: 'Arte walls ARE elastic. The pressure is high, not low.', partial: false, lacks: '' }],
+      feedback: { ...feedback, overall: 'Check the photo and plan your answer: the walls form a thick layer.', nextTime: ['Think about the heart and the pressure.'], unclearWords: ['Arte'] },
+    };
+    const fixes = fixCutWords(judge, { question: 'Why do arteries have thick walls? [3 marks]', lines: [L(2, 'Arteries carry blood from all parts of the body to the heart.')], passages });
+    expect(judge.points[0].why).toBe('Artery walls ARE elastic. The pressure is high, not low.');
+    expect(fixes).toEqual(['Arte -> Artery']);
+    // real words stay, and the student's own words (unclearWords) are never touched
+    expect(judge.feedback.overall).toBe('Check the photo and plan your answer: the walls form a thick layer.');
+    expect(judge.feedback.nextTime).toEqual(['Think about the heart and the pressure.']);
+    expect(judge.feedback.unclearWords).toEqual(['Arte']);
+    // without the passage, the question word itself is used
+    const j2: HomeworkJudge = { ...judge, points: [{ ...judge.points[0], why: 'Arte walls are thick.' }], feedback: { ...feedback } };
+    fixCutWords(j2, { question: 'Why do arteries have thick walls?', lines: [], passages: [] });
+    expect(j2.points[0].why).toBe('Arteries walls are thick.');
+    // real words that start a marking-point word or a question word stay (older reports: main -> maintain, label -> labelled)
+    const j3: HomeworkJudge = { ...judge, scheme: [{ id: 'p1', marks: 1, text: 'Elastic walls maintain blood flow', source: 'teacher' }], points: [{ ...judge.points[0], why: 'The main idea is missing; label the left ventricle.' }], feedback: { ...feedback } };
+    expect(fixCutWords(j3, { question: 'Draw a neat labelled diagram of the human heart.', lines: [], passages: [] })).toEqual([]);
   });
 
   it('the scheme must add up to the total in half marks', () => {
