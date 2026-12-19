@@ -33,6 +33,14 @@ export interface HomeworkDeps {
   retrieve(question: string, subject: Subject | null): Promise<Retrieved>;
   /** Called once the question is known to be readable science, BEFORE the paid judge runs (the function charges). */
   beforeCharge?: () => Promise<boolean>;
+  /**
+   * ONE marking scheme per question per student (owner 2026-12-19: the same photo got 3 / 2.5 / 2 because the judge wrote new
+   * points each run). The function scopes both to the signed-in student: a scheme written from one student's photo is never
+   * used for another student (security review: no cross-user poisoning). getScheme: saved points or null; saveScheme: keep
+   * the first good one. Both optional.
+   */
+  getScheme?(key: string): Promise<FixedScheme | null>;
+  saveScheme?(key: string, scheme: FixedScheme): Promise<void>;
   /** ms for the whole job (the Edge Function wall clock is 150 s on the Free plan). */
   budgetMs?: number;
   now?: () => number;
@@ -257,7 +265,7 @@ export function readMessages(image: string): AicMessage[] {
 
 export interface Passage { id: string; hit: ChunkHit }
 
-export function judgeMessages(image: string, read: HomeworkRead, passages: Passage[], totalMarks: number | null): AicMessage[] {
+export function judgeMessages(image: string, read: HomeworkRead, passages: Passage[], totalMarks: number | null, fixed: FixedScheme | null = null): AicMessage[] {
   const transcript = read.lines
     .map((l) => `${l.n}. ${l.text}${l.isQuestion ? '   [question]' : ''}${l.struck ? '   [crossed out]' : ''}${l.unsure ? '   [unsure]' : ''}`)
     .join('\n');
@@ -281,6 +289,7 @@ export function judgeMessages(image: string, read: HomeworkRead, passages: Passa
     'NCERT textbook passages:',
     book,
     '',
+    ...(fixed ? ['', 'FIXED MARKING SCHEME for this question (used for every student): copy it EXACTLY into "scheme" (same ids, marks and text; source "teacher") and judge the answer against these points only:', ...fixed.scheme.map((x) => `${x.id} (${x.marks} mark${x.marks === 1 ? '' : 's'}): ${x.text}`)] : []),
     'Mark it, then explain. JSON only.',
   ].join('\n');
   return [
@@ -509,6 +518,19 @@ export function linkPassages(scheme: { text: string; source: string }[], passage
   }
 }
 
+export interface FixedScheme { totalMarks: number; scheme: { id: string; marks: number; text: string }[] }
+
+/**
+ * The question as a key: the same question read from two photos gives the same key (case, punctuation, 'Q.', the marks
+ * note and spaces do not count). The total marks are part of the key (a 3-mark and a 5-mark version differ).
+ */
+export async function schemeKey(question: string, total: number | null): Promise<string> {
+  const norm = question.toLowerCase().replace(/\(\s*\d+(\.\d+)?\s*marks?\s*\)/g, ' ').replace(/^\s*(q|ques|question)\s*\.?\s*\d*\s*[.:)-]?\s*/, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${norm}|${total ?? 'auto'}`));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 const pagesOf = (h: ChunkHit) => (h.page_start === h.page_end ? `${h.page_start}` : `${h.page_start}-${h.page_end}`);
 
 /** CODE: from the reader's transcript + the judge's points to the marks. Exported for tests. */
@@ -677,12 +699,20 @@ export async function runHomework(image: string, studentMarks: number | null, de
   if (deps.beforeCharge && !(await deps.beforeCharge())) return { kind: 'stopped', calls };
   const total = studentMarks ?? page.marksOnPage ?? null;
   const passages: Passage[] = retrieved.status === 'none' ? [] : retrieved.hits.slice(0, 4).map((hit, i) => ({ id: `P${i + 1}`, hit }));
-  const judged = await step('homework_judge', judgeMessages(image, page, passages, total), (raw) => {
+  const key = deps.getScheme ? await schemeKey(page.question, total) : '';
+  const fixed = deps.getScheme ? await deps.getScheme(key).catch(() => null) : null;
+  const judged = await step('homework_judge', judgeMessages(image, page, passages, fixed ? fixed.totalMarks : total, fixed), (raw) => {
     const r = JudgeOut.safeParse(raw);
-    return r.success && schemeOk(r.data, total) ? r.data : null;
+    if (!r.success) return null;
+    // a fixed scheme always wins over what the model wrote: same points, same marks for every student
+    if (fixed) return { ...r.data, totalMarks: fixed.totalMarks, scheme: fixed.scheme.map((x) => ({ ...x, source: 'teacher' })) };
+    return schemeOk(r.data, total) ? r.data : null;
   }, 50_000);
   if ('error' in judged) return { kind: 'failed', error: judged.error, quota, charged: true, calls };
   const judge = judged.value;
+  if (!fixed && deps.saveScheme && key) {
+    await deps.saveScheme(key, { totalMarks: judge.totalMarks, scheme: judge.scheme.map((x) => ({ id: x.id, marks: x.marks, text: x.text })) }).catch(() => undefined);
+  }
   linkPassages(judge.scheme, passages);
   const scored = scoreHomework(page, judge);
 

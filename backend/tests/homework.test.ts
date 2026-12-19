@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkArithmetic, checkEquations, linkPassages, lostMarksOf, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
+import { checkArithmetic, checkEquations, linkPassages, lostMarksOf, schemeKey, runHomework, schemeOk, scoreHomework, type HomeworkDeps, type HomeworkJudge, type HomeworkRead } from '../src/agents/homework.ts';
 import type { AicResult } from '../src/shared/aicredits.ts';
 
 const L = (n: number, text: string, extra: Partial<HomeworkRead['lines'][number]> = {}) => ({ n, text, isQuestion: false, struck: false, unsure: false, ...extra });
@@ -205,6 +205,34 @@ describe('runHomework', () => {
     if (r.kind !== 'done') return;
     expect(r.report).toMatchObject({ marks: 2, totalMarks: 3, marksFrom: 'page', subject: 'physics', inBook: 'none' });
     expect(d.charges).toBe(1);
+  });
+
+  it('one marking scheme per question per student (owner 2026-12-19): the first good scheme is saved, later checks reuse it exactly', async () => {
+    const saved = new Map<string, unknown>();
+    const store = { getScheme: vi.fn(async (k: string) => (saved.get(k) as never) ?? null), saveScheme: vi.fn(async (k: string, sc: unknown) => { saved.set(k, sc); }) };
+    // run 1: no saved scheme -> the judge's scheme is kept
+    const r1 = await runHomework('x', null, deps({ replies: [reply(bulb), reply(bulbJudge(true))], ...store }));
+    expect(store.saveScheme).toHaveBeenCalledTimes(1);
+    // run 2: the judge writes DIFFERENT points (2 easy ones), but the saved 3-point scheme wins
+    const other = { ...bulbJudge(true), totalMarks: 3, scheme: [{ id: 'p1', marks: 2, text: 'any formula', source: 'teacher' }, { id: 'p2', marks: 1, text: 'any number', source: 'teacher' }] };
+    const d2 = deps({ replies: [reply(bulb), reply(other)], ...store });
+    const r2 = await runHomework('x', null, d2);
+    if (r1.kind !== 'done' || r2.kind !== 'done') throw new Error('not done');
+    expect(r2.report.points.map((p) => [p.id, p.marks, p.text])).toEqual(r1.report.points.map((p) => [p.id, p.marks, p.text]));
+    expect(r2.report.marks).toBe(r1.report.marks);
+    expect(store.saveScheme).toHaveBeenCalledTimes(1);
+    // the judge was shown the fixed points
+    const judgeText = JSON.stringify((d2.aic as ReturnType<typeof vi.fn>).mock.calls[1][1]);
+    expect(judgeText).toContain('FIXED MARKING SCHEME');
+    expect(judgeText).toContain('P = 110 W');
+  });
+
+  it('schemeKey: the same question from two photos gives one key; another total gives another', async () => {
+    const a = await schemeKey('Q. Explain how the small intestine is adapted for absorption of digested food. (3 marks)', 3);
+    const b = await schemeKey('explain how the Small Intestine is adapted for absorption of digested food?', 3);
+    expect(a).toBe(b);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(await schemeKey('Explain how the small intestine is adapted for absorption of digested food.', 5)).not.toBe(a);
   });
 
   it('an unusable judge reply falls back to Muse Ember; both failing is "failed" after the charge', async () => {

@@ -100,6 +100,14 @@ export default withCors(async function (req: Request): Promise<Response> {
           charge = await chargeTask(db, 'homework_check', id);
           return charge.ok;
         },
+        // one marking scheme per question FOR THIS STUDENT (owner 2026-12-19; never shared across students: security review)
+        getScheme: async (key) => {
+          const { data } = await admin.from('homework_schemes').select('total_marks,scheme').eq('student_id', user.userId).eq('question_key', key).maybeSingle();
+          return data ? { totalMarks: Number(data.total_marks), scheme: data.scheme } : null;
+        },
+        saveScheme: async (key, scheme) => {
+          await admin.from('homework_schemes').upsert({ student_id: user.userId, question_key: key, total_marks: scheme.totalMarks, scheme: scheme.scheme }, { onConflict: 'student_id,question_key', ignoreDuplicates: true });
+        },
         budgetMs: JOB_BUDGET_MS,
       });
     } catch (e) {
