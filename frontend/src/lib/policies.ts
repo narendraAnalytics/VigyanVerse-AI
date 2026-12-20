@@ -86,6 +86,8 @@ export const PRICE_LINES: { task: string; what: string; paise: number; after?: s
   { task: 'class_answer', what: 'Online Class: answering with the teacher muted', paise: 100 },
   // Check my homework (migration homework-price-4, owner 2026-12-13)
   { task: 'homework_check', what: 'Check my homework: your AI teacher marks a photo of one written answer, point by point', paise: 400, after: ' (free if the photo cannot be read or is not science)' },
+  // Check a worksheet (migration worksheet-price, owner 2026-12-20)
+  { task: 'worksheet_check', what: 'Check a worksheet: your AI teacher marks up to 3 written answers (Q1, Q2, Q3), per question checked', paise: 400, after: ' (at most ₹12; a blank answer, a 4th question or a photo that cannot be read is free)' },
   ...(process.env.NEXT_PUBLIC_LIBRARY_OPEN === '1'
     ? [{ task: 'library_ask', what: 'Knowledge Library: a science question answered on two book pages', paise: 500, after: ' (questions that are not about science are free; speaking it adds ₹0.50)' }]
     : []),
@@ -159,7 +161,7 @@ const FAQ: PolicyDoc = {
         ['What are credits?',
           `Credits pay for the AI tasks. 1 credit = ₹1. You top up once and each task takes a little from your credits. Credits do not expire while your account is open.`],
         ['How much does each task cost?',
-          `A typed question to the tutor: ${cost('tutor_turn')}. A question about your photo: ${cost('photo_question')}. Reading an uploaded photo: ${cost('photo_read')}. A spoken question: ${cost('voice_input')}, plus the answer. Hearing an answer read aloud (Listen): ${cost('voice_read')}. "Bindu explains" lesson: ${cost('bindu_explain')} (replays free). A quiz: ${cost('quiz_batch')} for every 5 questions. Check my homework (a teacher marks a photo of your written answer): ${cost('homework_check')}, free if the photo cannot be read. The full list is on the Pricing page.`],
+          `A typed question to the tutor: ${cost('tutor_turn')}. A question about your photo: ${cost('photo_question')}. Reading an uploaded photo: ${cost('photo_read')}. A spoken question: ${cost('voice_input')}, plus the answer. Hearing an answer read aloud (Listen): ${cost('voice_read')}. "Bindu explains" lesson: ${cost('bindu_explain')} (replays free). A quiz: ${cost('quiz_batch')} for every 5 questions. Check my homework (a teacher marks a photo of your written answer): ${cost('homework_check')}, free if the photo cannot be read. Check a worksheet (up to 3 written answers): ${cost('worksheet_check')} for each question checked. The full list is on the Pricing page.`],
         ['Which packs can I buy?',
           `Packs start at ${inr(smallestPack.price_paise)} (about ${Math.floor(smallestPack.credit_paise / PRICE_LINES[0].paise)} tutor questions). The bigger packs give extra credits: ${bonusPacks}.`],
         ['How do I pay? Is it safe?',

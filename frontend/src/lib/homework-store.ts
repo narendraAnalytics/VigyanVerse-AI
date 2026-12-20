@@ -230,10 +230,13 @@ const FREE_NOTE: Partial<Record<HwStatus, string>> = {
   failed: 'Sorry, your teacher could not finish this check. Nothing was charged: please try once more.',
 };
 
+/** the charge a check uses: a worksheet has its own (owner 2026-12-20: own receipt line "Worksheet checks", same Rs 4) */
+export const homeworkTask = (worksheet: boolean) => (worksheet ? 'worksheet_check' : 'homework_check');
+
 export async function sendHomework(): Promise<void> {
   const s = homework.get();
   if (!s.images.length || s.phase === 'sending' || s.phase === 'working') return;
-  if (!hasCredits('homework_check', 'check your homework')) return;
+  if (!hasCredits(homeworkTask(s.worksheet), s.worksheet ? 'check your worksheet' : 'check your homework')) return;
   homework.set({ phase: 'sending', note: null, seconds: 0 });
   const g = studentGen();
   let id: string;
@@ -245,7 +248,7 @@ export async function sendHomework(): Promise<void> {
   } catch (e) {
     if (g !== studentGen()) return;
     const err = e instanceof ApiError ? e : null;
-    if (err?.code === 'no_credits') askTopUp('check your homework', priceOf('homework_check'));
+    if (err?.code === 'no_credits') askTopUp(s.worksheet ? 'check your worksheet' : 'check your homework', priceOf(homeworkTask(s.worksheet)));
     homework.set({ phase: 'preview', note: { kind: 'error', text: err?.message ?? 'The check could not start. Please try again.' } });
     return;
   }
@@ -301,7 +304,7 @@ async function finish(row: HwRow) {
       return;
     case 'no_credits':
       homework.set({ phase: 'preview' });
-      askTopUp('check your homework', Number(row.detail?.pricePaise ?? priceOf('homework_check')), row.balance_paise ?? undefined);
+      askTopUp(homework.get().worksheet ? 'check your worksheet' : 'check your homework', Number(row.detail?.pricePaise ?? priceOf(homeworkTask(homework.get().worksheet))), row.balance_paise ?? undefined);
       return;
     default:
       homework.set({ phase: 'preview', note: { kind: 'error', text: (row.detail?.worksheet && row.message ? row.message : null) ?? (FREE_NOTE[row.status] ?? FREE_NOTE.failed!) } });

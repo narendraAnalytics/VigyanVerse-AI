@@ -75,6 +75,19 @@ assert.deepEqual(written.lines.map((l) => [l.label, l.qty, l.paise, l.sign]), [
   ['Refund: Mock board exam: Written test (one chapter) (paper could not be marked), 15 Dec', 1, 500, '+'],
 ]);
 
+// Check a worksheet has its own line, apart from Homework checks (owner 2026-12-20): 3 questions = Rs 12.
+const sheet = buildReceipt([
+  row('charge', 'homework_check', -400, 2600, '2026-12-20T05:00:00Z'),
+  row('charge', 'worksheet_check', -400, 2200, '2026-12-20T06:00:00Z'),
+  row('charge', 'worksheet_check', -400, 1800, '2026-12-20T06:00:01Z'),
+  row('charge', 'worksheet_check', -400, 1400, '2026-12-20T06:00:02Z'),
+], 3000);
+assert.deepEqual(sheet.lines.map((l) => [l.label, l.qty, l.paise, l.sign]), [
+  ['Opening balance', null, 3000, ''],
+  ['Homework checks, 20 Dec', 1, 400, '-'],
+  ['Worksheet checks, 20 Dec', 3, 1200, '-'],
+]);
+
 // Credits added by VigyanVerse (no Razorpay top-up behind them) never say Razorpay (owner 2026-12-18).
 const gift = buildReceipt([{ ...row('topup', null, 15000, 15000, '2026-12-18T08:00:00Z'), topup_id: null }], 0);
 assert.equal(gift.lines[1].label, 'Credits added by VigyanVerse, 18 Dec, 1:30 pm');

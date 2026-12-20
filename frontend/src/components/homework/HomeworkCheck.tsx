@@ -14,7 +14,7 @@ import { teacherForSubject, teacherById } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import {
   askDeleteHomework, clearHomework, closeHomeworkReport, deleteSavedHomework, homework, homeworkShelf, loadHomeworkShelf, openHomeworkReport,
-  isWorksheet, MAX_PAGES, moveHomeworkPageUp, WORKSHEET_PAGES, WORKSHEET_QUESTIONS, type HwRow, type HwWorksheet, openSavedHomework, pickHomeworkPhotos, removeHomeworkPage, sendHomework, setHomeworkMarks, SHELF_SIZE, turnHomeworkPhoto, type HwReport, type HwShelfItem,
+  homeworkTask, isWorksheet, MAX_PAGES, moveHomeworkPageUp, WORKSHEET_PAGES, WORKSHEET_QUESTIONS, type HwRow, type HwWorksheet, openSavedHomework, pickHomeworkPhotos, removeHomeworkPage, sendHomework, setHomeworkMarks, SHELF_SIZE, turnHomeworkPhoto, type HwReport, type HwShelfItem,
 } from '@/lib/homework-store';
 import './homework.css';
 
@@ -90,7 +90,7 @@ const WS_TAG: Record<HwWorksheet['items'][number]['status'], string> = {
 };
 function WorksheetCard({ row, sheet, saved }: { row: HwRow; sheet: HwWorksheet; saved: boolean }) {
   const charged = Number(row.detail?.charged ?? sheet.checked);
-  const price = priceOf('homework_check');
+  const price = priceOf('worksheet_check'); // same Rs 4 as homework_check (older worksheets were charged under that)
   // "answered" counts only the questions that are checked (the first 3), also on older saved worksheets (owner 2026-12-20)
   const answeredShown = sheet.items.slice(0, WORKSHEET_QUESTIONS).filter((x) => x.status !== 'not_answered').length;
   const skipped = sheet.items.filter((x) => x.status === 'not_checked').map((x) => `Q${x.no}`);
@@ -146,14 +146,15 @@ function WorksheetCard({ row, sheet, saved }: { row: HwRow; sheet: HwWorksheet; 
 // ---------------------------------------------------------------- the panel (in the Tutor's photo box)
 export function HomeworkPanel() {
   const h = useStore(homework);
-  const locked = isLocked(useStore(wallet), 'homework_check');
+  const task = homeworkTask(h.worksheet);
+  const locked = isLocked(useStore(wallet), task);
   // one question, its answer on up to MAX_PAGES photos (owner 2026-12-19): several files at once are fine, in the order picked
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: { 'image/png': [], 'image/jpeg': [], 'image/webp': [] }, multiple: true, disabled: locked,
     onDrop: (files) => { if (files.length) void pickHomeworkPhotos(files); },
   });
   // Free for now (owner 2026-12-12): price 0 in task_prices; set a price later and these texts show it again.
-  const price = priceOf('homework_check');
+  const price = priceOf(task);
   const busy = h.phase === 'sending' || h.phase === 'working';
   const stepNow = Math.min(READ_STEPS.length - 1, Math.floor(h.seconds / 6));
   const n = h.images.length;
@@ -261,7 +262,7 @@ export function HomeworkPanel() {
           </div>
         </div>
       ) : locked ? (
-        <button type="button" onClick={() => hasCredits('homework_check', 'check your homework')} className="mt-3 flex w-full flex-col items-center rounded-md border-2 border-dashed border-pencil/40 bg-white/30 px-4 py-5 text-sm">
+        <button type="button" onClick={() => hasCredits(task, h.worksheet ? 'check your worksheet' : 'check your homework')} className="mt-3 flex w-full flex-col items-center rounded-md border-2 border-dashed border-pencil/40 bg-white/30 px-4 py-5 text-sm">
           <Lock aria-hidden className="h-6 w-6 text-pencil" />
           <span className="mt-1 font-semibold text-pencil">Locked: no credits</span>
           <span className="text-xs text-ink-faint">A homework check costs {rupees(price)}</span>

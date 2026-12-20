@@ -27,7 +27,7 @@ export async function worksheetJob(o: { id: string; images: string[]; userId: st
         return { status: r.status, hits: r.hits };
       },
       chargeQuestion: async (no) => {
-        const c = await chargeTask(db, 'homework_check', id);
+        const c = await chargeTask(db, 'worksheet_check', id); // own receipt line "Worksheet checks" (owner 2026-12-20)
         lastCharge = c;
         if (c.ok) charges.set(no, c);
         return c.ok;

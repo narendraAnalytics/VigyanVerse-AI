@@ -61,6 +61,7 @@ export const TASK_LABEL: Record<string, string> = {
   class_teach: 'Online Class: a section’s lesson',
   library_ask: 'Library question',
   homework_check: 'Homework check',
+  worksheet_check: 'Worksheet check (one question)',
   mock_biology: 'Mock board exam: Biology paper', mock_chemistry: 'Mock board exam: Chemistry paper',
   mock_physics: 'Mock board exam: Physics paper', mock_final: 'Mock board exam: Full paper (final)',
   mock_chapter: 'Written test (one chapter)',
@@ -78,6 +79,8 @@ const DEFAULT_PRICES: Record<string, number> = {
   library_ask: 500,
   // Check my homework: Rs 4 a check (migration homework-price-4, owner 2026-12-13; free until then)
   homework_check: 400,
+  // Check a worksheet: Rs 4 a checked question, its own charge (migration worksheet-price, owner 2026-12-20)
+  worksheet_check: 400,
   // Mock board exams (migration mock-exam-fees, owner 2026-12-09): Rs 10 a subject paper, Rs 50 the final
   mock_biology: 1000, mock_chemistry: 1000, mock_physics: 1000, mock_final: 5000,
   // Scan Exam Paper (migration exam-scan, 2026-12-15): the optional chapter written test, Rs 5
