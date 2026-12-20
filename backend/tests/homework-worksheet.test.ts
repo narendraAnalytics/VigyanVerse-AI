@@ -4,8 +4,9 @@ import type { AicResult } from '../src/shared/aicredits.ts';
 
 const photo = { rotation: 0, blur: 'none', light: 'good', angle: 'straight', handwriting: 'neat', cutOff: false, face: false, otherWorkOnPage: false };
 const W = (n: number, text: string, q: number | null, extra: Partial<WorksheetPage['lines'][number]> = {}) => ({ n, text, isQuestion: false, struck: false, unsure: false, q, ...extra });
-const page = (lines: WorksheetPage['lines'], questions: WorksheetPage['questions'] = []): WorksheetPage =>
-  ({ readable: true, photo, subject: 'physics', questions, lines, diagram: { present: false, drawing: '', labels: [] } });
+type Entry = Omit<WorksheetPage['questions'][number], 'subject'> & { subject?: WorksheetPage['questions'][number]['subject'] };
+const page = (lines: WorksheetPage['lines'], questions: Entry[] = []): WorksheetPage =>
+  ({ readable: true, photo, subject: 'physics', questions: questions.map((e) => ({ subject: 'unknown' as const, ...e })), lines, diagram: { present: false, drawing: '', labels: [] } });
 
 describe('splitWorksheet', () => {
   it('a line without a label carries on the question above it, also onto the next page', () => {
@@ -50,6 +51,20 @@ describe('splitWorksheet', () => {
     const { questions } = splitWorksheet([p]);
     expect(questions.map((q) => [q.no, q.read.lines.map((l) => l.text)])).toEqual([
       [1, ['Q1. Define power. (1 mark)', 'Ans 1. Rate of doing work.']], [2, ['Q2. Define work. (1 mark)', 'Ans 2. Force times distance.']]]);
+  });
+
+  it('each question keeps ITS OWN subject, never the page one (owner 2026-12-20: all three showed Biology)', () => {
+    const p = { ...page([W(1, 'Q1: What is the role of saliva in digestion?', 1, { isQuestion: true }), W(2, 'It has salivary amylase.', null),
+      W(3, 'Q2: Why does carbon form covalent bonds?', 2, { isQuestion: true }), W(4, 'It shares electrons.', null),
+      W(5, 'Q3: How do satellites stay in orbit?', 3, { isQuestion: true }), W(6, 'Gravity keeps them moving round.', null),
+      W(7, 'Q4: Define power.', 4, { isQuestion: true }), W(8, 'Rate of doing work.', null)],
+    [{ q: 1, text: 'What is the role of saliva in digestion?', marks: 2, subject: 'biology' },
+      { q: 2, text: 'Why does carbon form covalent bonds?', marks: 2, subject: 'chemistry' },
+      { q: 3, text: 'How do satellites stay in orbit?', marks: 2, subject: 'physics' },
+      { q: 4, text: 'Define power.', marks: 1, subject: 'unknown' }]), subject: 'biology' as const };
+    const { questions } = splitWorksheet([p]);
+    // Q4 has no subject of its own: 'unknown' (the textbook search looks in all three books), NOT the page's 'biology'
+    expect(questions.map((q) => [q.no, q.read.subject])).toEqual([[1, 'biology'], [2, 'chemistry'], [3, 'physics'], [4, 'unknown']]);
   });
 
   it('no labels at all -> labelsFound 0 (the check stops, free)', () => {

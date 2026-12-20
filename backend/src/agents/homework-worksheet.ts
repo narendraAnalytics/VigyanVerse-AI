@@ -26,7 +26,11 @@ const WsOk = z.object({
     cutOff: bool.default(false), face: bool.default(false), otherWorkOnPage: bool.default(false),
   }).catch({ rotation: 0, blur: 'none', light: 'good', angle: 'straight', handwriting: 'average', cutOff: false, face: false, otherWorkOnPage: false }),
   subject: z.enum(['physics', 'chemistry', 'biology', 'other', 'unknown']).catch('unknown'),
-  questions: z.array(z.object({ q: z.coerce.number().int().positive().max(99), text: z.string().catch(''), marks: z.coerce.number().positive().max(10).nullable().catch(null).default(null) })).catch([]).default([]),
+  questions: z.array(z.object({
+    q: z.coerce.number().int().positive().max(99), text: z.string().catch(''), marks: z.coerce.number().positive().max(10).nullable().catch(null).default(null),
+    // EACH question's own subject (owner 2026-12-20: a worksheet mixes subjects; the page's one subject made all of them Biology)
+    subject: z.enum(['physics', 'chemistry', 'biology', 'other', 'unknown']).catch('unknown').default('unknown'),
+  })).catch([]).default([]),
   lines: z.array(WsLine).min(1),
   diagram: z.object({ present: bool.default(false), drawing: z.string().catch(''), labels: z.array(WsLabel).catch([]).default([]) })
     .catch({ present: false, drawing: '', labels: [] }).default({ present: false, drawing: '', labels: [] }),
@@ -43,12 +47,14 @@ also printed question text. Still ignore the facing page and doodles.
 - Numbered POINTS inside an answer ("1. It makes bile.", "2. It stores glycogen.", "(i)", "a)") are NOT question labels: "q" = null.
   Only a label in front of a QUESTION (or "Q2" / "Ans 2") gives "q".
 - "questions": one entry per question number seen on this page with its question text as written (join its lines; "" if only the
-  answer is here) and its marks if written ("(3 marks)" -> 3, else null).
+  answer is here), its marks if written ("(3 marks)" -> 3, else null) and ITS OWN "subject" (same rule as above, decided for
+  THAT question alone: one worksheet can mix physics, chemistry and biology, e.g. saliva -> biology, carbon bonds -> chemistry,
+  satellites / current -> physics). The top-level "subject" = the first question's.
 - A diagram label: "q" = the question number of the answer it belongs to.
 - "question" and "marksOnPage" are not needed here.
 Reply with ONLY one JSON object, no markdown:
 {"readable":true,"photo":{...as above...},"subject":"physics",
- "questions":[{"q":1,"text":"...","marks":3}],
+ "questions":[{"q":1,"text":"...","marks":3,"subject":"biology"},{"q":2,"text":"...","marks":2,"subject":"chemistry"}],
  "lines":[{"n":1,"text":"...","isQuestion":true,"struck":false,"unsure":false,"q":1}],
  "diagram":{"present":false,"drawing":"","labels":[{"id":"L1","text":"...","pointsTo":"...","unsure":false,"q":2}]}}`;
 
@@ -84,8 +90,10 @@ export function splitWorksheet(pages: WorksheetPage[]): { questions: SheetQuesti
   const order: number[] = [];
   let cur: number | null = null;
   let labelsFound = 0;
-  const slot = (no: number, subject: string) => {
-    if (!byNo.has(no)) { byNo.set(no, { lines: [], labels: [], drawing: [], pageIdx: new Set(), text: '', marks: null, subject }); order.push(no); }
+  // a question's subject comes ONLY from its own entry in the reader's list, never from the page (the page has one subject
+  // for all its questions); none -> 'unknown', so the textbook search looks in all three books and decides
+  const slot = (no: number) => {
+    if (!byNo.has(no)) { byNo.set(no, { lines: [], labels: [], drawing: [], pageIdx: new Set(), text: '', marks: null, subject: 'unknown' }); order.push(no); }
     return byNo.get(no)!;
   };
   const startsQuestion = (l: WorksheetPage['lines'][number]) =>
@@ -95,7 +103,7 @@ export function splitWorksheet(pages: WorksheetPage[]): { questions: SheetQuesti
     for (const l of [...p.lines].sort((a, b) => a.n - b.n)) {
       if (startsQuestion(l)) { cur = l.q as number; labelsFound++; }
       if (cur == null) continue; // writing before the first label (a name, a date): not part of any answer
-      const s = slot(cur, p.subject);
+      const s = slot(cur);
       s.lines.push({ n: s.lines.length + 1, text: l.text, isQuestion: l.isQuestion, struck: l.struck, unsure: l.unsure, page: i + 1 });
       s.pageIdx.add(i);
       lastOnPage = cur;
@@ -110,15 +118,16 @@ export function splitWorksheet(pages: WorksheetPage[]): { questions: SheetQuesti
       if (asked && head && !asked.includes(head)) continue; // e.g. "It stores glycogen." listed as question 2
       if (!s.text && e.text.trim()) s.text = e.text.trim();
       if (s.marks == null && e.marks != null) s.marks = e.marks;
+      if (s.subject === 'unknown' && e.subject !== 'unknown') s.subject = e.subject;
     }
     for (const lb of p.diagram.labels) {
       const no = lb.q != null && byNo.has(lb.q) ? lb.q : lastOnPage;
       if (no == null) continue;
-      const s = slot(no, p.subject);
+      const s = slot(no);
       s.labels.push({ id: `L${s.labels.length + 1}`, text: lb.text, pointsTo: lb.pointsTo, unsure: lb.unsure, page: i + 1 });
       s.pageIdx.add(i);
     }
-    if (p.diagram.present && p.diagram.drawing && lastOnPage != null) slot(lastOnPage, p.subject).drawing.push(p.diagram.drawing);
+    if (p.diagram.present && p.diagram.drawing && lastOnPage != null) slot(lastOnPage).drawing.push(p.diagram.drawing);
   });
   const photo = { rotation: 0, blur: 'none', light: 'good', angle: 'straight', handwriting: 'average', cutOff: pages.some((p) => p.photo.cutOff), face: false, otherWorkOnPage: false };
   const questions = order.map((no): SheetQuestion => {

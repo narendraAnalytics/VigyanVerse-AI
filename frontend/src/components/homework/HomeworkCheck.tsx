@@ -122,6 +122,12 @@ function WorksheetCard({ row, sheet, saved }: { row: HwRow; sheet: HwWorksheet; 
                 <p className="hw-ws-sub">
                   <span className={`hw-ws-pill ${answered ? 'is-yes' : 'is-no'}`}>Answered: {answered ? 'Yes' : 'No'}</span>
                   {answered && <span className="hw-ws-pill">{WS_TAG[x.status]}</span>}
+                  {/* each question's own subject + its AI teacher (owner 2026-12-20: a worksheet mixes subjects) */}
+                  {x.report && (
+                    <span className="hw-ws-pill" style={{ color: SUBJECT_COLOR[x.report.subject], borderColor: SUBJECT_COLOR[x.report.subject] }}>
+                      {x.report.subject[0].toUpperCase() + x.report.subject.slice(1)} · {teacherForSubject(x.report.subject).title}
+                    </span>
+                  )}
                   {x.pages.length > 0 && <span>page{x.pages.length > 1 ? 's' : ''} {x.pages.join(', ')}</span>}
                 </p>
                 {x.message && x.status !== 'done' && answered && <p className="hw-ws-note">{x.message}</p>}
