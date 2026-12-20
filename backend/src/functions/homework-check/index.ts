@@ -14,6 +14,8 @@
 // student's name, email or id. model_usage gets numbers only.
 import { z } from 'zod';
 import { MAX_HOMEWORK_PAGES, runHomework, type HomeworkResult } from '../../agents/homework.ts';
+import { MAX_WORKSHEET_PAGES } from '../../agents/homework-worksheet.ts';
+import { worksheetJob } from './worksheet.ts';
 import { retrieveContext } from '../../agents/retrieval.ts';
 import { aicChat } from '../../shared/aicredits.ts';
 import { adminBackend } from '../../shared/backend.ts';
@@ -34,10 +36,13 @@ const JOB_BUDGET_MS = 125_000; // under the 150 s wall clock, with room for the 
 const DataUrl = z.string().max(Math.ceil((MAX_BYTES * 4) / 3) + 64).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/);
 // images: the pages of ONE answer in order (owner 2026-12-19: up to 3); image: one photo (the app before 2026-12-19)
 const Body = z.object({
-  images: z.array(DataUrl).min(1).max(MAX_HOMEWORK_PAGES).optional(),
+  images: z.array(DataUrl).min(1).max(MAX_WORKSHEET_PAGES).optional(),
+  /** 'worksheet' (owner 2026-12-19): up to 5 photos, up to 3 labelled questions, Rs 4 a question */
+  mode: z.enum(['single', 'worksheet']).optional(),
   image: DataUrl.optional(),
   marks: z.number().min(0.5).max(10).multipleOf(0.5).nullable().optional(),
-}).refine((b) => !!b.images !== !!b.image, { message: 'images or image' });
+}).refine((b) => !!b.images !== !!b.image, { message: 'images or image' })
+  .refine((b) => b.mode === 'worksheet' || (b.images?.length ?? 1) <= MAX_HOMEWORK_PAGES, { message: 'too many pages' });
 
 /** The background-task hook of the Supabase Edge Runtime (absent in tests / Node: the job is awaited instead). */
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -90,6 +95,13 @@ export default withCors(async function (req: Request): Promise<Response> {
   const row = await admin.from('homework_checks').insert([{ student_id: user.userId, status: 'working', marks_asked: studentMarks }]).select('id').limit(1);
   const id = (row.data as { id: string }[] | null)?.[0]?.id;
   if (row.error || !id) return json({ error: 'save_failed' }, 500);
+
+  if (parsed.data.mode === 'worksheet') {
+    const job = worksheetJob({ id, images, userId: user.userId, client: user.client, admin, budgetMs: JOB_BUDGET_MS });
+    if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(job);
+    else await job;
+    return json({ id }, 202);
+  }
 
   const job = (async () => {
     let charge: Charge | null = null;

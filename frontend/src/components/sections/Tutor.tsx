@@ -5,9 +5,10 @@ import { useDropzone } from 'react-dropzone';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { clsx } from 'clsx';
-import { BookMarked, Check, FileImage, ImageIcon, Lightbulb, Loader2, Lock, MessageCircle, Mic, PencilLine, Plus, Presentation, SendHorizontal, Square, Trash2, Volume2, X } from 'lucide-react';
+import { BookMarked, Check, FileImage, ImageIcon, Lightbulb, ListChecks, Loader2, Lock, MessageCircle, Mic, PencilLine, Plus, Presentation, SendHorizontal, Square, Trash2, Volume2, X } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { HomeworkPanel } from '@/components/homework/HomeworkCheck';
+import { homework, setHomeworkWorksheet } from '@/lib/homework-store';
 import { useAuth } from '@/lib/auth';
 import { useConsent } from '@/lib/consent';
 import { chat, markLessonsSaved, displayTitle, IMAGE_TITLE_PREFIX, isImageTitle, loadConversations, newConversation, openConversation, openImage, send, splitImageQuestion, type ChatMessage } from '@/lib/tutor-store';
@@ -168,6 +169,8 @@ function Notes() {
   // choice); the photo types are book-style pills, not a white browser dropdown. The homework photo is never stored.
   const [mode, setMode] = useState<'photo' | 'homework'>('photo');
   const [kind, setKind] = useState<DocKind>('notes');
+  // 'Check a worksheet' (owner 2026-12-19) = the homework panel in worksheet mode (up to 3 questions, Rs 4 each)
+  const worksheet = useStore(homework).worksheet;
   useEffect(() => { if (!preview) void loadDocs(); }, [preview]);
   // No credits for a photo read: lock the drop area before any file is picked or uploaded.
   const locked = isLocked(useStore(wallet), 'photo_read');
@@ -187,9 +190,10 @@ function Notes() {
   return (
     <section aria-labelledby="notes-h" className="paper-graph mt-7 rounded-lg border-[1.5px] border-image/25 p-4">
       <h2 id="notes-h" className="flex items-center gap-2 font-display text-xl text-image"><ImageIcon aria-hidden className="h-5 w-5" /> Photos</h2>
-      <div role="tablist" aria-label="What do you want to do with a photo?" className="mt-3 flex flex-wrap gap-2">
-        <button type="button" role="tab" aria-selected={mode === 'photo'} onClick={() => setMode('photo')} className="photo-mode"><ImageIcon aria-hidden className="h-4 w-4" /> Ask about a photo</button>
-        <button type="button" role="tab" aria-selected={mode === 'homework'} onClick={() => setMode('homework')} className="photo-mode"><PencilLine aria-hidden className="h-4 w-4" /> Check my homework</button>
+      <div role="tablist" aria-label="What do you want to do with a photo?" className="photo-modes mt-3">
+        <button type="button" role="tab" aria-selected={mode === 'photo'} onClick={() => setMode('photo')} className="photo-mode is-photo"><span className="photo-mode-main"><ImageIcon aria-hidden className="h-4 w-4" /> Ask about a photo</span><span className="photo-mode-sub">notes, pages, diagrams</span></button>
+        <button type="button" role="tab" aria-selected={mode === 'homework' && !worksheet} onClick={() => { setMode('homework'); setHomeworkWorksheet(false); }} className="photo-mode is-hw"><span className="photo-mode-main"><PencilLine aria-hidden className="h-4 w-4" /> Check my homework</span><span className="photo-mode-sub">1 question · up to 3 pages</span></button>
+        <button type="button" role="tab" aria-selected={mode === 'homework' && worksheet} onClick={() => { setMode('homework'); setHomeworkWorksheet(true); }} className="photo-mode is-ws"><span className="photo-mode-main"><ListChecks aria-hidden className="h-4 w-4" /> Check a worksheet</span><span className="photo-mode-sub">3 questions · up to 5 pages</span></button>
       </div>
       {mode === 'photo' && <p className="mt-2 text-sm text-ink-soft">Upload a photo of your notes, a textbook page, a diagram or a question paper. The answers then come only from that photo.</p>}
       {!consent.document_upload ? (

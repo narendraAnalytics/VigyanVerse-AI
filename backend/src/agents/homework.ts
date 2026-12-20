@@ -317,9 +317,9 @@ export function mergePages(pages: HomeworkRead[]): HomeworkRead {
   };
 }
 
-const pageCount = (read: HomeworkRead) => Math.max(1, ...read.lines.map((l) => l.page ?? 1));
+const pageCount = (read: HomeworkRead) => new Set(read.lines.map((l) => l.page ?? 1)).size;
 /** "The 2 photos are pages 1-2 ..." (only when the answer runs over more than one page) */
-const pagesNote = (n: number) => (n > 1 ? `The ${n} photos are pages 1-${n} of ONE answer, in this order. The transcript's line numbers run on across the pages ("--- Page 2 ---" shows where a page starts).` : '');
+const pagesNote = (n: number) => (n > 1 ? `The ${n} photos are the pages of ONE answer, in this order. The transcript's line numbers run on across the pages ("--- Page N ---" shows where each page starts).` : '');
 
 export interface Passage { id: string; hit: ChunkHit }
 
@@ -776,7 +776,8 @@ const MAIN = { maxTokens: 6000, reasoningEffort: 'low' as const }; // Haiku 5.5 
 const BACKUP = { maxTokens: 14_000 }; // Ember ignores reasoning settings; 6000 once ran out (finish "length")
 
 /** images: ONE photo, or the pages of ONE answer in order (at most MAX_HOMEWORK_PAGES; owner 2026-12-19). */
-export async function runHomework(images: string | string[], studentMarks: number | null, deps: HomeworkDeps): Promise<HomeworkResult> {
+/** pre: the page(s) already read (a worksheet question, homework-worksheet.ts): no reading step, no photo stops. */
+export async function runHomework(images: string | string[], studentMarks: number | null, deps: HomeworkDeps, pre?: { read: HomeworkRead; model: string }): Promise<HomeworkResult> {
   const imgs = (Array.isArray(images) ? images : [images]).slice(0, MAX_HOMEWORK_PAGES);
   const many = imgs.length > 1;
   const now = deps.now ?? Date.now;
@@ -812,7 +813,7 @@ export async function runHomework(images: string | string[], studentMarks: numbe
   }
 
   // 1. READ: every page on its own, side by side (a page that needs turning / cannot be read stops the check, free)
-  const reads = await Promise.all(imgs.map((im, i) => step('homework_read', readMessages(im, i + 1, imgs.length), (raw) => {
+  const reads = pre ? [{ value: pre.read, model: pre.model }] : await Promise.all(imgs.map((im, i) => step('homework_read', readMessages(im, i + 1, imgs.length), (raw) => {
     const r = ReadOut.safeParse(raw);
     return r.success ? r.data : null;
   }, 40_000)));
@@ -822,7 +823,7 @@ export async function runHomework(images: string | string[], studentMarks: numbe
   const pages: HomeworkRead[] = [];
   for (let i = 0; i < ok.length; i++) {
     const p = ok[i].value;
-    const at = many ? `Page ${i + 1}: ` : '';
+    const at = many && !pre ? `Page ${i + 1}: ` : '';
     if (!p.readable) return { kind: 'unreadable', reason: `${at}${p.reason}`.trim(), tip: p.retakeTip, ...(many ? { page: i + 1 } : {}), calls };
     const rotation = ((Math.round(p.photo.rotation / 90) * 90) % 360 + 360) % 360;
     if (rotation !== 0) return { kind: 'turn', rotation, page: i + 1, calls };

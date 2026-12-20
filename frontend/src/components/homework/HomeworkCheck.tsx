@@ -14,7 +14,7 @@ import { teacherForSubject, teacherById } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import {
   askDeleteHomework, clearHomework, closeHomeworkReport, deleteSavedHomework, homework, homeworkShelf, loadHomeworkShelf, openHomeworkReport,
-  MAX_PAGES, moveHomeworkPageUp, openSavedHomework, pickHomeworkPhotos, removeHomeworkPage, sendHomework, setHomeworkMarks, SHELF_SIZE, turnHomeworkPhoto, type HwReport, type HwShelfItem,
+  isWorksheet, MAX_PAGES, moveHomeworkPageUp, WORKSHEET_PAGES, WORKSHEET_QUESTIONS, type HwRow, type HwWorksheet, openSavedHomework, pickHomeworkPhotos, removeHomeworkPage, sendHomework, setHomeworkMarks, SHELF_SIZE, turnHomeworkPhoto, type HwReport, type HwShelfItem,
 } from '@/lib/homework-store';
 import './homework.css';
 
@@ -30,20 +30,23 @@ const shelfDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { d
 function HomeworkShelf() {
   const { user } = useAuth();
   const sh = useStore(homeworkShelf);
+  // each tab shows only its own checks (owner 2026-12-20)
+  const ws = useStore(homework).worksheet;
   const uid = user?.id ?? null;
-  useEffect(() => { if (uid) void loadHomeworkShelf(); }, [uid]);
+  useEffect(() => { if (uid) void loadHomeworkShelf(); }, [uid, ws]);
   if (!uid || sh.owner !== uid) return null;
-  const items = sh.items ?? [];
+  const mine = sh.worksheet === ws;
+  const items = mine ? sh.items ?? [] : [];
 
   return (
     <section className="hw-shelf" aria-labelledby="hw-shelf-title">
-      <h3 id="hw-shelf-title" className="hw-shelf-title"><Library aria-hidden className="h-4 w-4" /> My checked homework</h3>
-      <p className="text-xs text-ink-faint">Your last {SHELF_SIZE} checks: the marks and the teacher’s report, never the photo. Opening one again is free.</p>
-      {sh.error && <p role="alert" className="mt-1 font-hand text-pencil">{sh.error}</p>}
-      {sh.items === null ? (
-        <p className="mt-2 text-sm text-ink-faint">{sh.loading ? 'Fetching your shelf…' : ''}</p>
+      <h3 id="hw-shelf-title" className="hw-shelf-title"><Library aria-hidden className="h-4 w-4" /> {ws ? 'My checked worksheets' : 'My checked homework'}</h3>
+      <p className="text-xs text-ink-faint">Your last {SHELF_SIZE} {ws ? 'worksheets' : 'checks'}: the marks and the teacher’s report, never the photo. Opening one again is free.</p>
+      {mine && sh.error && <p role="alert" className="mt-1 font-hand text-pencil">{sh.error}</p>}
+      {!mine || sh.items === null ? (
+        <p className="mt-2 text-sm text-ink-faint">Fetching your shelf…</p>
       ) : items.length === 0 ? (
-        <p className="mt-2 font-hand text-ink-soft">Nothing here yet. Your first checked answer will sit on this shelf.</p>
+        <p className="mt-2 font-hand text-ink-soft">{ws ? 'Nothing here yet. Your first checked worksheet will sit on this shelf.' : 'Nothing here yet. Your first checked answer will sit on this shelf.'}</p>
       ) : (
         <ul className="hw-shelf-list">
           {items.map((it) => <ShelfSpine key={it.id} it={it} opening={sh.opening === it.id} asking={sh.confirmDelete === it.id} deleting={sh.deleting === it.id} />)}
@@ -55,7 +58,8 @@ function HomeworkShelf() {
 
 function ShelfSpine({ it, opening, asking, deleting }: { it: HwShelfItem; opening: boolean; asking: boolean; deleting: boolean }) {
   const full = it.marks != null && it.total_marks != null && Number(it.marks) >= Number(it.total_marks);
-  const q = (it.question ?? 'Homework answer').replace(/\s+/g, ' ').trim();
+  // a worksheet sits on its own shelf, so "Worksheet:" in front of "Q1, Q2, Q3 · ..." is not needed
+  const q = (it.question ?? 'Homework answer').replace(/\s+/g, ' ').replace(/^Worksheet:\s*/, '').trim();
   return (
     <li className="hw-spine" style={{ ['--spine' as string]: it.subject ? SUBJECT_COLOR[it.subject] : 'var(--image)' }}>
       {asking ? (
@@ -78,6 +82,67 @@ function ShelfSpine({ it, opening, asking, deleting }: { it: HwShelfItem; openin
   );
 }
 
+// ---------------------------------------------------------------- the worksheet result (owner 2026-12-19)
+// Every question found, in order: answered yes / no, its marks, or why it was not checked; "Open the report" = the usual book.
+const WS_TAG: Record<HwWorksheet['items'][number]['status'], string> = {
+  done: 'Checked', not_answered: 'Not answered', not_checked: 'Not checked (only 3)', declined: 'Not science',
+  no_question: 'Question not found', no_credits: 'No credits', failed: 'Could not check',
+};
+function WorksheetCard({ row, sheet, saved }: { row: HwRow; sheet: HwWorksheet; saved: boolean }) {
+  const charged = Number(row.detail?.charged ?? sheet.checked);
+  const price = priceOf('homework_check');
+  // "answered" counts only the questions that are checked (the first 3), also on older saved worksheets (owner 2026-12-20)
+  const answeredShown = sheet.items.slice(0, WORKSHEET_QUESTIONS).filter((x) => x.status !== 'not_answered').length;
+  const skipped = sheet.items.filter((x) => x.status === 'not_checked').map((x) => `Q${x.no}`);
+  return (
+    <section className="hw-ws" aria-label="Your worksheet result">
+      <header className="hw-ws-head">
+        <div>
+          <p className="hw-ws-title">Worksheet result</p>
+          <p className="hw-ws-meta">
+            {sheet.found} question{sheet.found === 1 ? '' : 's'} found · {answeredShown} answered · {sheet.checked} checked
+            {charged > 0 && price > 0 ? ` · charged ${rupees(price * charged)}` : ' · nothing charged'}
+          </p>
+          {skipped.length > 0 && (
+            <p className="hw-ws-meta">
+              Only the first {WORKSHEET_QUESTIONS} questions are checked. {skipped.join(', ')} {skipped.length === 1 ? 'was' : 'were'} not checked or charged.
+            </p>
+          )}
+        </div>
+        {sheet.checked > 0 && <span className="hw-ws-total" aria-label={`${sheet.marks} out of ${sheet.totalMarks} marks`}>{sheet.marks}/{sheet.totalMarks}</span>}
+      </header>
+      <ol className="hw-ws-list">
+        {sheet.items.map((x) => {
+          const answered = x.status !== 'not_answered';
+          return (
+            <li key={x.no} className={`hw-ws-item is-${x.status}`}>
+              <span className="hw-ws-q">Q{x.no}</span>
+              <div className="min-w-0 flex-1">
+                <p className="hw-ws-text">{x.question || 'Question'}</p>
+                <p className="hw-ws-sub">
+                  <span className={`hw-ws-pill ${answered ? 'is-yes' : 'is-no'}`}>Answered: {answered ? 'Yes' : 'No'}</span>
+                  {answered && <span className="hw-ws-pill">{WS_TAG[x.status]}</span>}
+                  {x.pages.length > 0 && <span>page{x.pages.length > 1 ? 's' : ''} {x.pages.join(', ')}</span>}
+                </p>
+                {x.message && x.status !== 'done' && answered && <p className="hw-ws-note">{x.message}</p>}
+                {/* a blank answer gets no AI answer (owner 2026-12-20): one free pointer instead */}
+                {!answered && <p className="hw-ws-note">Write your answer and check it, or ask the AI Tutor how to answer it.</p>}
+              </div>
+              {x.report && (
+                <div className="flex flex-col items-end gap-1">
+                  <span className={`hw-ws-marks ${x.report.marks >= x.report.totalMarks ? 'is-full' : ''}`}>{x.report.marks}/{x.report.totalMarks}</span>
+                  <button type="button" className="hw-act" onClick={() => homework.set({ openQ: x.no })}><BookOpen aria-hidden className="h-4 w-4" /> Open the report</button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {saved && <button type="button" className="hw-act mt-2" onClick={() => homework.set({ viewing: null, openQ: null })}><X aria-hidden className="h-4 w-4" /> Close</button>}
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- the panel (in the Tutor's photo box)
 export function HomeworkPanel() {
   const h = useStore(homework);
@@ -92,6 +157,8 @@ export function HomeworkPanel() {
   const busy = h.phase === 'sending' || h.phase === 'working';
   const stepNow = Math.min(READ_STEPS.length - 1, Math.floor(h.seconds / 6));
   const n = h.images.length;
+  const ws = h.worksheet;
+  const MAX = ws ? WORKSHEET_PAGES : MAX_PAGES;
   const editing = h.phase === 'preview';
 
   return (
@@ -99,11 +166,20 @@ export function HomeworkPanel() {
       <p className="text-sm text-ink-soft">Flat page, good light, no people in the photo. Your AI teacher marks it point by point. The photos are not saved.</p>
       <div className="hw-pages-rule" role="note">
         <span className="hw-pages-icons" aria-hidden><FileImage /><FileImage /><FileImage /></span>
-        <span>
-          <b>One question, up to {MAX_PAGES} pages.</b> Write the question at the top of page 1. If your answer carries on,
-          add page 2 and page 3 in order, like a notebook. All the pages are checked together, for one price.
-        </span>
+        {ws ? (
+          <span>
+            <b>Up to {WORKSHEET_QUESTIONS} questions, up to {WORKSHEET_PAGES} pages.</b> For each one write <b>Q1</b> and the question with its marks
+            like “(3 marks)”, then your answer under it; then <b>Q2</b>, <b>Q3</b> the same way. Add the pages in order. {price > 0 ? <><b>{rupees(price)} a question</b> (at most {rupees(price * WORKSHEET_QUESTIONS)}). </> : null}
+            Only Q1 to Q3 are checked, and you pay only for the questions that are checked.
+          </span>
+        ) : (
+          <span>
+            <b>One question, up to {MAX_PAGES} pages.</b> Write the question at the top of page 1. If your answer carries on,
+            add page 2 and page 3 in order, like a notebook. All the pages are checked together, for one price.
+          </span>
+        )}
       </div>
+      {!ws && <>
       {/* the question's TOTAL (what it is marked out of), not the student's score: a switch, so it never looks like a result */}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
         <span>This question is worth</span>
@@ -119,6 +195,7 @@ export function HomeworkPanel() {
       <p className="mt-1 text-xs text-ink-faint">
         {h.marks === null ? 'Auto: your teacher reads the marks next to the question on your photo, like “(3 marks)”.' : `Your answer will be marked out of ${h.marks}.`}
       </p>
+      </>}
 
       {busy && n ? (
         <div className="mt-3 flex flex-wrap items-start gap-4" aria-live="polite">
@@ -146,7 +223,7 @@ export function HomeworkPanel() {
           <ol className="hw-pages" aria-label="The pages of your answer">
             {h.images.map((src, i) => (
               <li key={i} className="hw-page-card">
-                <span className="hw-page-tag">Page {i + 1}{i === 0 ? ' · question' : ''}</span>
+                <span className="hw-page-tag">Page {i + 1}{i === 0 && !ws ? ' · question' : ''}</span>
                 <img src={src} alt={`Page ${i + 1} of your answer`} className="hw-preview" />
                 {editing && (
                   <div className="hw-page-tools">
@@ -157,14 +234,14 @@ export function HomeworkPanel() {
                 )}
               </li>
             ))}
-            {editing && n < MAX_PAGES && (
+            {editing && n < MAX && (
               <li>
                 <div {...getRootProps()} className={`hw-page-add ${isDragActive ? 'is-drag' : ''}`}>
                   <input {...getInputProps()} aria-label={`Add page ${n + 1} of your answer`} />
                   <ImagePlus aria-hidden className="h-6 w-6" />
                   <span className="font-semibold">Add page {n + 1}</span>
-                  <span className="text-xs">only if your answer carries on</span>
-                  <span className="text-xs opacity-70">{MAX_PAGES - n} more {MAX_PAGES - n === 1 ? 'page' : 'pages'} can fit</span>
+                  <span className="text-xs">{ws ? 'the next page of your worksheet' : 'only if your answer carries on'}</span>
+                  <span className="text-xs opacity-70">{MAX - n} more {MAX - n === 1 ? 'page' : 'pages'} can fit</span>
                 </div>
               </li>
             )}
@@ -174,13 +251,13 @@ export function HomeworkPanel() {
               <button type="button" className="hw-go" onClick={() => void sendHomework()}>
                 <PencilLine aria-hidden className="h-5 w-5" />
                 <span className="flex flex-col items-start leading-tight">
-                  <span>Check my homework</span>
-                  <span className="hw-go-sub">{price > 0 ? rupees(price) : 'Free for now'} · {n > 1 ? `all ${n} pages, one price` : 'your AI teacher marks it'}</span>
+                  <span>{ws ? 'Check my worksheet' : 'Check my homework'}</span>
+                  <span className="hw-go-sub">{ws ? `${price > 0 ? `${rupees(price)} a question, at most ${rupees(price * WORKSHEET_QUESTIONS)}` : 'Free for now'} · Q1 to Q3` : <>{price > 0 ? rupees(price) : 'Free for now'} · {n > 1 ? `all ${n} pages, one price` : 'your AI teacher marks it'}</>}</span>
                 </span>
               </button>
             )}
             <button type="button" className="hw-act" onClick={clearHomework}><ImagePlus aria-hidden className="h-4 w-4" /> {h.phase === 'result' ? 'Check another answer' : 'Start again'}</button>
-            {h.phase === 'result' && h.row?.report && <button type="button" className="hw-act" onClick={() => openHomeworkReport(true)}><BookOpen aria-hidden className="h-4 w-4" /> Open the report again</button>}
+            {h.phase === 'result' && h.row?.report && !isWorksheet(h.row.report) && <button type="button" className="hw-act" onClick={() => openHomeworkReport(true)}><BookOpen aria-hidden className="h-4 w-4" /> Open the report again</button>}
           </div>
         </div>
       ) : locked ? (
@@ -193,14 +270,25 @@ export function HomeworkPanel() {
         <div {...getRootProps()} className={`mt-3 flex cursor-pointer flex-col items-center rounded-md border-2 border-dashed px-4 py-5 text-center text-sm transition ${isDragActive ? 'border-image bg-image/10' : 'border-image/35 bg-white/40 hover:border-image'}`}>
           <input {...getInputProps()} aria-label="Upload photos of your homework: page 1 first, up to 3 pages" />
           <FileImage aria-hidden className="h-6 w-6 text-ink-faint" />
-          <span className="mt-1">{h.phase === 'preparing' ? 'Getting your pages ready…' : <>Drop page 1 of your homework or <span className="underline">choose photos</span></>}</span>
-          <span className="text-xs text-ink-faint">Up to {MAX_PAGES} pages · PNG, JPEG or WebP{price > 0 ? ` · checking costs ${rupees(price)} · unreadable or non-science photos are free` : ' · free for now'}</span>
+          <span className="mt-1">{h.phase === 'preparing' ? 'Getting your pages ready…' : <>Drop page 1 of your {ws ? 'worksheet' : 'homework'} or <span className="underline">choose photos</span></>}</span>
+          <span className="text-xs text-ink-faint">Up to {MAX} pages · PNG, JPEG or WebP{price > 0 ? ` · checking costs ${rupees(price)} · unreadable or non-science photos are free` : ' · free for now'}</span>
         </div>
       )}
       {h.note && <p role={h.note.kind === 'error' ? 'alert' : 'status'} className={`mt-2 font-hand ${h.note.kind === 'error' ? 'text-pencil' : 'text-image'}`}>{h.note.text}</p>}
-      {h.viewing?.report
-        ? <HomeworkReportView key={h.viewing.id} report={h.viewing.report} teacherId={h.viewing.teacher} date={h.viewing.created_at} />
-        : h.open && h.row?.report && <HomeworkReportView key={h.row.id} report={h.row.report} teacherId={h.row.teacher} date={h.row.created_at} />}
+      {/* a worksheet (owner 2026-12-19): a result card with each question; a question's report opens as the usual book */}
+      {(() => {
+        const row = h.viewing ?? (h.phase === 'result' ? h.row : null);
+        if (row && isWorksheet(row.report)) {
+          const item = h.openQ != null ? row.report.items.find((x) => x.no === h.openQ) : null;
+          return <>
+            <WorksheetCard row={row} sheet={row.report} saved={!!h.viewing} />
+            {item?.report && <HomeworkReportView key={`${row.id}-${item.no}`} report={item.report} teacherId={null} date={row.created_at} />}
+          </>;
+        }
+        if (h.viewing?.report && !isWorksheet(h.viewing.report)) return <HomeworkReportView key={h.viewing.id} report={h.viewing.report} teacherId={h.viewing.teacher} date={h.viewing.created_at} />;
+        if (h.open && h.row?.report && !isWorksheet(h.row.report)) return <HomeworkReportView key={h.row.id} report={h.row.report} teacherId={h.row.teacher} date={h.row.created_at} />;
+        return null;
+      })()}
       <HomeworkShelf />
     </div>
   );

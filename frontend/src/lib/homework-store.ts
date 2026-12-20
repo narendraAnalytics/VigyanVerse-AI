@@ -48,9 +48,17 @@ export interface HwReport {
   lostMarks?: { pointId: string; lost: number; reason: string }[];
   missingIdeas?: { pointId: string; text: string; cite: string | null }[];
 }
+/** 'Check a worksheet' (owner 2026-12-19): up to 3 labelled questions on up to 5 photos, Rs 4 a question */
+export interface HwWorksheetItem {
+  no: number; question: string; pages: number[]; report: HwReport | null;
+  status: 'done' | 'not_answered' | 'not_checked' | 'declined' | 'no_question' | 'no_credits' | 'failed'; message: string | null;
+}
+export interface HwWorksheet { kind: 'worksheet'; pages: number; found: number; answered: number; checked: number; marks: number; totalMarks: number; items: HwWorksheetItem[] }
+export const isWorksheet = (r: HwReport | HwWorksheet | null | undefined): r is HwWorksheet => !!r && (r as HwWorksheet).kind === 'worksheet';
+
 export interface HwRow {
   id: string; status: HwStatus; teacher: TeacherId | null; message: string | null; detail: Record<string, unknown>;
-  report: HwReport | null; created_at: string; balance_paise: number | null;
+  report: HwReport | HwWorksheet | null; created_at: string; balance_paise: number | null;
 }
 
 type Phase = 'idle' | 'preparing' | 'preview' | 'sending' | 'working' | 'result';
@@ -72,6 +80,10 @@ interface HomeworkState {
   turned: number[];
   /** a SAVED report opened from the shelf (shown on top; closing it keeps the photo box as it was) */
   viewing: HwRow | null;
+  /** worksheet mode: several labelled questions, up to WORKSHEET_PAGES photos */
+  worksheet: boolean;
+  /** a worksheet question whose report book is open (its number) */
+  openQ: number | null;
 }
 
 /** One saved check on the "My checked homework" shelf (numbers only: the report is read when it is opened). */
@@ -82,6 +94,8 @@ export interface HwShelfItem {
 interface ShelfState {
   /** the account the list belongs to (a different sign-in never sees it) */
   owner: string | null;
+  /** which tab the list belongs to: worksheets (Check a worksheet) or single checks (Check my homework) */
+  worksheet: boolean;
   items: HwShelfItem[] | null;
   loading: boolean;
   error: string | null;
@@ -92,10 +106,10 @@ interface ShelfState {
 }
 
 export const homework = createStore<HomeworkState>({
-  phase: 'idle', images: [], marks: null, row: null, note: null, seconds: 0, open: false, turned: [], viewing: null,
+  phase: 'idle', images: [], marks: null, row: null, note: null, seconds: 0, open: false, turned: [], viewing: null, worksheet: false, openQ: null,
 });
 export const homeworkShelf = createStore<ShelfState>({
-  owner: null, items: null, loading: false, error: null, opening: null, confirmDelete: null, deleting: null,
+  owner: null, worksheet: false, items: null, loading: false, error: null, opening: null, confirmDelete: null, deleting: null,
 });
 export const SHELF_SIZE = 10;
 // Sign-out / another student (student-switch.ts): the open photo / report and the shelf go; a check still being
@@ -105,6 +119,17 @@ onStudentChange(() => { homework.reset(); homeworkShelf.reset(); });
 const MAX_SIDE = 1600;
 /** one question, its answer on up to 3 pages (owner 2026-12-19; the server takes at most 3 too) */
 export const MAX_PAGES = 3;
+/** worksheet: up to 3 questions on up to 5 pages, Rs 4 a question (max Rs 12) */
+export const WORKSHEET_PAGES = 5;
+export const WORKSHEET_QUESTIONS = 3;
+export const maxPages = () => (homework.get().worksheet ? WORKSHEET_PAGES : MAX_PAGES);
+
+/** Check my homework <-> Check a worksheet: a different limit, so the chosen photos go */
+export function setHomeworkWorksheet(on: boolean) {
+  const s = homework.get();
+  if (s.worksheet === on || s.phase === 'sending' || s.phase === 'working') return;
+  homework.set({ worksheet: on, viewing: null, phase: 'idle', images: [], row: null, note: null, open: false, seconds: 0, turned: [], openQ: null });
+}
 const POLL_MS = 2500;
 const GIVE_UP_MS = 170_000; // the server stops at 150 s
 
@@ -148,8 +173,9 @@ export async function pickHomeworkPhotos(files: File[]) {
   const s = homework.get();
   if (!files.length || s.phase === 'sending' || s.phase === 'working' || s.phase === 'preparing') return;
   const start = s.phase === 'result' || s.phase === 'idle' ? [] : s.images;
-  const room = MAX_PAGES - start.length;
-  if (room <= 0) { homework.set({ note: { kind: 'info', text: `One check takes ${MAX_PAGES} pages at most. Remove a page to add another.` } }); return; }
+  const MAX = maxPages();
+  const room = MAX - start.length;
+  if (room <= 0) { homework.set({ note: { kind: 'info', text: `One check takes ${MAX} pages at most. Remove a page to add another.` } }); return; }
   homework.set({ phase: 'preparing', note: null, row: null, open: false, turned: [] });
   const added: string[] = [];
   let bad = false;
@@ -162,7 +188,7 @@ export async function pickHomeworkPhotos(files: File[]) {
     phase: images.length ? 'preview' : 'idle',
     images,
     note: bad ? { kind: 'error', text: 'A file could not be opened as a photo. Please try a PNG, JPEG or WebP picture.' }
-      : extra ? { kind: 'info', text: `Only ${MAX_PAGES} pages fit in one check, so I kept the first ${MAX_PAGES}.` } : null,
+      : extra ? { kind: 'info', text: `Only ${MAX} pages fit in one check, so I kept the first ${MAX}.` } : null,
   });
 }
 
@@ -212,7 +238,9 @@ export async function sendHomework(): Promise<void> {
   const g = studentGen();
   let id: string;
   try {
-    id = (await api.homeworkCheck({ images: s.images.slice(0, MAX_PAGES), marks: s.marks })).id;
+    id = (await api.homeworkCheck(s.worksheet
+      ? { images: s.images.slice(0, WORKSHEET_PAGES), marks: null, mode: 'worksheet' }
+      : { images: s.images.slice(0, MAX_PAGES), marks: s.marks })).id;
     if (g !== studentGen()) return;
   } catch (e) {
     if (g !== studentGen()) return;
@@ -248,7 +276,7 @@ async function finish(row: HwRow) {
   const s = homework.get();
   switch (row.status) {
     case 'done':
-      homework.set({ phase: 'result', row, open: true });
+      homework.set({ phase: 'result', row, open: !isWorksheet(row.report), openQ: null });
       void loadHomeworkShelf();
       return;
     case 'turn': {
@@ -276,7 +304,7 @@ async function finish(row: HwRow) {
       askTopUp('check your homework', Number(row.detail?.pricePaise ?? priceOf('homework_check')), row.balance_paise ?? undefined);
       return;
     default:
-      homework.set({ phase: 'preview', note: { kind: 'error', text: FREE_NOTE[row.status] ?? FREE_NOTE.failed! } });
+      homework.set({ phase: 'preview', note: { kind: 'error', text: (row.detail?.worksheet && row.message ? row.message : null) ?? (FREE_NOTE[row.status] ?? FREE_NOTE.failed!) } });
   }
 }
 
@@ -286,22 +314,26 @@ export function openHomeworkReport(open: boolean) {
 
 /** Close whatever report is on screen: a saved one just closes; the new one gives a fresh photo box (owner 2026-12-13). */
 export function closeHomeworkReport() {
+  if (homework.get().openQ != null) { homework.set({ openQ: null }); return; } // back to the worksheet card
   if (homework.get().viewing) homework.set({ viewing: null });
   else clearHomework();
 }
 
 // ---------------------------------------------------------------- the shelf: the last SHELF_SIZE finished checks
 // RLS: a student reads / deletes only their own homework_checks rows. The photo was never stored.
+// Each tab shows only its own kind (owner 2026-12-20): Check my homework = single checks, Check a worksheet = worksheets
+// (the server writes detail.worksheet = true on every worksheet row).
 export async function loadHomeworkShelf(): Promise<void> {
   const { data: auth } = await supabase().auth.getSession();
   const uid = auth.session?.user.id ?? null;
   if (!uid) { homeworkShelf.set({ owner: null, items: null, loading: false, error: null }); return; }
-  const first = homeworkShelf.get().owner !== uid;
-  homeworkShelf.set(first ? { owner: uid, items: null, loading: true, error: null, confirmDelete: null } : { loading: true, error: null });
-  const { data, error } = await supabase().from('homework_checks')
-    .select('id, created_at, subject, question, marks, total_marks')
-    .eq('status', 'done').order('created_at', { ascending: false }).limit(SHELF_SIZE);
-  if (homeworkShelf.get().owner !== uid) return;
+  const ws = homework.get().worksheet;
+  const first = homeworkShelf.get().owner !== uid || homeworkShelf.get().worksheet !== ws;
+  homeworkShelf.set(first ? { owner: uid, worksheet: ws, items: null, loading: true, error: null, confirmDelete: null } : { loading: true, error: null });
+  const base = supabase().from('homework_checks').select('id, created_at, subject, question, marks, total_marks').eq('status', 'done');
+  const { data, error } = await (ws ? base.eq('detail->>worksheet', 'true') : base.is('detail->>worksheet', null))
+    .order('created_at', { ascending: false }).limit(SHELF_SIZE);
+  if (homeworkShelf.get().owner !== uid || homeworkShelf.get().worksheet !== ws) return;
   if (error) { homeworkShelf.set({ loading: false, error: 'Your shelf could not be loaded. Please try again.' }); return; }
   homeworkShelf.set({ loading: false, items: (data as HwShelfItem[] | null) ?? [] });
 }
