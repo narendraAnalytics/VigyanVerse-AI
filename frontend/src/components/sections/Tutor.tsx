@@ -190,10 +190,20 @@ function Notes() {
   return (
     <section aria-labelledby="notes-h" className="paper-graph mt-7 rounded-lg border-[1.5px] border-image/25 p-4">
       <h2 id="notes-h" className="flex items-center gap-2 font-display text-xl text-image"><ImageIcon aria-hidden className="h-5 w-5" /> Photos</h2>
+      {/* full names on a hand-written note on hover / focus: the labels are cut short on narrow pages (owner 2026-12-20) */}
       <div role="tablist" aria-label="What do you want to do with a photo?" className="photo-modes mt-3">
-        <button type="button" role="tab" aria-selected={mode === 'photo'} onClick={() => setMode('photo')} className="photo-mode is-photo"><span className="photo-mode-main"><ImageIcon aria-hidden className="h-4 w-4" /> Ask about a photo</span><span className="photo-mode-sub">notes, pages, diagrams</span></button>
-        <button type="button" role="tab" aria-selected={mode === 'homework' && !worksheet} onClick={() => { setMode('homework'); setHomeworkWorksheet(false); }} className="photo-mode is-hw"><span className="photo-mode-main"><PencilLine aria-hidden className="h-4 w-4" /> Check my homework</span><span className="photo-mode-sub">1 question · up to 3 pages</span></button>
-        <button type="button" role="tab" aria-selected={mode === 'homework' && worksheet} onClick={() => { setMode('homework'); setHomeworkWorksheet(true); }} className="photo-mode is-ws"><span className="photo-mode-main"><ListChecks aria-hidden className="h-4 w-4" /> Check a worksheet</span><span className="photo-mode-sub">3 questions · up to 5 pages</span></button>
+        <span role="presentation" className="pm-wrap">
+          <button type="button" role="tab" aria-selected={mode === 'photo'} onClick={() => setMode('photo')} className="photo-mode is-photo"><span className="photo-mode-main"><ImageIcon aria-hidden className="h-4 w-4" /> Ask about a photo</span><span className="photo-mode-sub">notes, pages, diagrams</span></button>
+          <span aria-hidden className="pm-note pm-note-left">Ask about a photo: notes, pages, diagrams</span>
+        </span>
+        <span role="presentation" className="pm-wrap">
+          <button type="button" role="tab" aria-selected={mode === 'homework' && !worksheet} onClick={() => { setMode('homework'); setHomeworkWorksheet(false); }} className="photo-mode is-hw"><span className="photo-mode-main"><PencilLine aria-hidden className="h-4 w-4" /> Check my homework</span><span className="photo-mode-sub">1 question · up to 3 pages</span></button>
+          <span aria-hidden className="pm-note pm-note-mid">Check my homework: 1 question, up to 3 pages</span>
+        </span>
+        <span role="presentation" className="pm-wrap">
+          <button type="button" role="tab" aria-selected={mode === 'homework' && worksheet} onClick={() => { setMode('homework'); setHomeworkWorksheet(true); }} className="photo-mode is-ws"><span className="photo-mode-main"><ListChecks aria-hidden className="h-4 w-4" /> Check a worksheet</span><span className="photo-mode-sub">3 questions · up to 5 pages</span></button>
+          <span aria-hidden className="pm-note pm-note-right">Check a worksheet: 3 questions, up to 5 pages</span>
+        </span>
       </div>
       {mode === 'photo' && <p className="mt-2 text-sm text-ink-soft">Upload a photo of your notes, a textbook page, a diagram or a question paper. The answers then come only from that photo.</p>}
       {!consent.document_upload ? (

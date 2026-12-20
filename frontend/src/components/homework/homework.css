@@ -342,3 +342,30 @@
   .photo-modes .photo-mode:focus-visible { outline: 2px solid var(--pm); outline-offset: 2px; }
   @media (max-width: 560px) { .photo-mode-main { font-size: 0.82rem; } .photo-mode-sub { display: none; } .photo-modes .photo-mode { padding: 7px 8px; } }
 }
+
+/* Hand-written note under a photo button with its FULL name (owner 2026-12-20: the labels are cut short); the button
+   clips its own content, so the note sits beside it in .pm-wrap. Butter paper + the button's own ink, never black / white. */
+@media all {
+  .pm-wrap { position: relative; display: grid; min-width: 0; }
+  .pm-wrap:nth-child(1) { --pm: #3949ab; }
+  .pm-wrap:nth-child(2) { --pm: #7b3fa8; }
+  .pm-wrap:nth-child(3) { --pm: #0f7a6a; }
+  .pm-note {
+    position: absolute; top: calc(100% + 0.5rem); z-index: 30; pointer-events: none; white-space: nowrap;
+    padding: 0.25rem 0.75rem 0.3rem; border-radius: 3px 3px 12px 3px;
+    font-family: var(--font-hand, cursive); font-weight: 700; font-size: 0.95rem; line-height: 1.25; color: var(--pm);
+    background: linear-gradient(transparent 92%, color-mix(in srgb, var(--pm) 22%, transparent) 92%) 0 0 / 100% 1.25em, linear-gradient(180deg, #fff6cf, #fdeaa8);
+    box-shadow: 0 6px 14px rgba(90, 52, 18, 0.18), 0 1px 2px rgba(90, 52, 18, 0.2);
+    opacity: 0; transform: translateY(-4px) scale(0.96) rotate(-1deg); transition: opacity 0.18s ease, transform 0.22s ease;
+  }
+  .pm-note::before { /* a strip of tape */
+    content: ''; position: absolute; top: -0.42rem; left: 50%; width: 1.9rem; height: 0.6rem; translate: -50% 0; rotate: 3deg;
+    background: color-mix(in srgb, var(--pm) 35%, #f3e9d2); opacity: 0.85; border-radius: 1px;
+  }
+  .pm-note-left { left: 0; transform-origin: 20% 0; }
+  .pm-note-mid { left: 50%; translate: -50% 0; transform-origin: 50% 0; }
+  .pm-note-right { right: 0; transform-origin: 80% 0; }
+  .pm-wrap:hover .pm-note, .pm-wrap:has(.photo-mode:focus-visible) .pm-note { opacity: 1; transform: translateY(0) scale(1) rotate(-2deg); }
+  @media (hover: none) { .pm-wrap:hover .pm-note { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .pm-note { transition: opacity 0.16s ease; transform: none; } }
+}
