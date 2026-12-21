@@ -5,7 +5,7 @@
 export type SectionId =
   | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library' | 'exams'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
-  | 'teacher' | 'teacher-students' | 'teacher-papers' | 'teacher-chapters'
+  | 'teacher' | 'teacher-students' | 'teacher-papers' | 'teacher-chapters' | 'teacher-schools'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
 
 export interface Section {
@@ -25,6 +25,7 @@ export const SECTIONS: Section[] = [
   { id: 'teacher-students', path: '/teacher/students', label: 'Students', order: -9, color: 'var(--physics)', main: false },
   { id: 'teacher-papers', path: '/teacher/papers', label: 'Papers', order: -8, color: 'var(--chemistry)', main: false },
   { id: 'teacher-chapters', path: '/teacher/chapters', label: 'Weak chapters', order: -7, color: 'var(--biology)', main: false },
+  { id: 'teacher-schools', path: '/teacher/schools', label: 'Other schools', order: -6, color: 'var(--story)', main: false },
   { id: 'sign-in', path: '/sign-in', label: 'Sign in', order: -5, color: 'var(--emerald)', main: false },
   { id: 'sign-up', path: '/sign-up', label: 'Create account', order: -4, color: 'var(--emerald)', main: false },
   { id: 'reset-password', path: '/reset-password', label: 'Reset password', order: -3, color: 'var(--emerald)', main: false },
@@ -66,7 +67,7 @@ export const MAIN_SECTIONS = SECTIONS.filter((s) => s.main);
 export const SIGNED_IN_ONLY: SectionId[] = ['tutor', 'learning', 'exams'];
 
 /** The teacher's navbar, in order. */
-export const TEACHER_SECTIONS: SectionId[] = ['teacher', 'teacher-students', 'teacher-papers', 'teacher-chapters'];
+export const TEACHER_SECTIONS: SectionId[] = ['teacher', 'teacher-students', 'teacher-papers', 'teacher-chapters', 'teacher-schools'];
 /** The textbook subjects a teacher can read too (owner 2026-12-17), shown after the teacher items in their navbar. */
 export const TEACHER_SUBJECTS: SectionId[] = ['physics', 'chemistry', 'biology'];
 /** Pages a signed-in teacher may open besides their own: the subjects and the fine print. Anything else -> /teacher. */

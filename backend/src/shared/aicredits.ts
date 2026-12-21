@@ -27,10 +27,15 @@ export const AIC_MODELS = {
   examRecheck: 'anthropic/claude-haiku-5.5',
   // Mock exams: the examiner that marks each written answer (agents/exam-mark.ts; Sarvam 105B is its backup).
   examMark: 'anthropic/claude-haiku-5.5',
+  // Answer keys for other schools (agents/school-key.ts, scankey.txt): Haiku reads and writes the key; the second examiner
+  // solves the paper on its own, compares and looks for mistakes. Pilot 2026-12-21: Rs 1.30-1.59 a paper.
+  keyMain: 'anthropic/claude-haiku-5.5',
+  keySecond: 'deepseek/deepseek-v4.1-flash-1214',
 } as const;
 
-/** OpenAI-style content parts: text, or an image as a data URL (homework-check sends the photo this way). */
-export type AicPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+/** OpenAI-style content parts: text, an image as a data URL (homework-check), or a PDF as a data URL (school-key). */
+export type AicPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
+  | { type: 'file'; file: { filename: string; file_data: string } };
 export interface AicMessage { role: 'system' | 'user' | 'assistant'; content: string | AicPart[] }
 
 export interface AicResult {

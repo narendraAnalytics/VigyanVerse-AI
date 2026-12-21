@@ -61,7 +61,7 @@ export const TASK_LABEL: Record<string, string> = {
   class_teach: 'Online Class: a section’s lesson',
   library_ask: 'Library question',
   homework_check: 'Homework check',
-  worksheet_check: 'Worksheet check (one question)',
+  worksheet_check: 'Worksheet check',
   mock_biology: 'Mock board exam: Biology paper', mock_chemistry: 'Mock board exam: Chemistry paper',
   mock_physics: 'Mock board exam: Physics paper', mock_final: 'Mock board exam: Full paper (final)',
   mock_chapter: 'Written test (one chapter)',

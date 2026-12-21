@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Atom, BookOpen, FileCheck, FileText, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation, School, TrendingDown, Users } from 'lucide-react';
+import { Atom, BookOpen, FileCheck, FileKey, FileText, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation, School, TrendingDown, Users } from 'lucide-react';
 import { visibleSections, type SectionId } from '@/lib/sections';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
@@ -34,6 +34,7 @@ const ICONS: Partial<Record<SectionId, { Icon: typeof Atom; anim: string }>> = {
   'teacher-students': { Icon: Users, anim: 'nav-anim-hop' },
   'teacher-papers': { Icon: FileCheck, anim: 'nav-anim-write' },
   'teacher-chapters': { Icon: TrendingDown, anim: 'nav-anim-sway' },
+  'teacher-schools': { Icon: FileKey, anim: 'nav-anim-write' },
 };
 
 /** Sticky-note colours for the icon-only navbar: paper and ink per section (warm, never white / black / blue). */
@@ -52,6 +53,7 @@ const NOTES: Partial<Record<SectionId, { paper: string; ink: string; edge: strin
   'teacher-students': { paper: '#fbe6a2', ink: '#6b4a12', edge: '#d9b24c' },
   'teacher-papers': { paper: '#f8c4b4', ink: '#8a2c1e', edge: '#d9786a' },
   'teacher-chapters': { paper: '#d3e9c3', ink: '#2f5a24', edge: '#86b46c' },
+  'teacher-schools': { paper: '#f3dcb8', ink: '#6a4316', edge: '#c99a5a' },
 };
 
 const SPRING = { type: 'spring', stiffness: 420, damping: 34 } as const;

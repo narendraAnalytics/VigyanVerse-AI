@@ -4,6 +4,7 @@
 // identity from the session token, consent, limits and grading; the app only displays results.
 import { supabase, publicClient } from './supabase';
 import { askTopUp, noteBalance, rupees } from './wallet-store';
+import type { KeyHeading, KeyItem, KeyPaper, KeyQuestion } from './school-key';
 
 export type Lang = 'en' | 'te';
 export type Subject = 'physics' | 'chemistry' | 'biology';
@@ -217,6 +218,11 @@ const MESSAGES: Record<string, string> = {
   student_failed: 'Could not check your account. Try again in a moment.',
   not_finished: 'Answer your teacher’s questions on this part first.',
   explain_first: 'Tell your teacher what you understood first.',
+  teachers_only: 'This page is for teacher accounts.',
+  not_a_paper: 'No questions were found. Is this a question paper?',
+  too_long: 'This paper has more than 60 questions. Send it in two parts.',
+  file_too_large: 'That file is too big. Keep it under 5 MB.',
+  bad_file: 'That file could not be opened. Choose a PDF or a clear photo.',
 };
 
 export function friendly(code: string, fallback = 'Something went wrong. Try again.'): string {
@@ -252,9 +258,9 @@ async function functionError(error: Error & { context?: unknown }): Promise<unkn
   return { code: timedOut ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR', message: error.message };
 }
 
-async function call<T>(slug: string, body: unknown): Promise<T> {
+async function call<T>(slug: string, body: unknown, timeout = 40_000): Promise<T> {
   // Edge Functions may take up to their time limit: give the request a little longer.
-  const { data, error } = await supabase().functions.invoke<T>(slug, { body: body as Record<string, unknown>, timeout: 40_000 });
+  const { data, error } = await supabase().functions.invoke<T>(slug, { body: body as Record<string, unknown>, timeout });
   if (error) throw toApiError(await functionError(error));
   noteBalance((data as { balancePaise?: unknown } | null)?.balancePaise);
   return data as T;
@@ -281,7 +287,14 @@ async function classCall<T>(body: unknown): Promise<T> {
   }
 }
 
+/** Answer keys for other schools: a long paper takes longer than the usual 40 s (the server stops at 110 s). */
+const KEY_TIMEOUT = 125_000;
+type KeyTopic = Pick<KeyHeading, 'className' | 'subject' | 'chapter'>;
+
 export const api = {
+  schoolKeyRead: (files: string[]) => call<{ paper: KeyPaper }>('school-key', { step: 'read', files }, KEY_TIMEOUT),
+  schoolKeySolve: (body: { head: KeyTopic; questions: KeyQuestion[] }) => call<{ first: unknown[]; second: unknown[] }>('school-key', { step: 'solve', ...body }, KEY_TIMEOUT),
+  schoolKeyCheck: (body: { head: KeyTopic; questions: KeyQuestion[]; first: unknown[]; second: unknown[] }) => call<{ items: KeyItem[] }>('school-key', { step: 'check', ...body }, KEY_TIMEOUT),
   tutorChat: (body: { message: string; conversationId?: string; mode?: 'tutor' | 'socratic'; subject?: Subject; newTopic?: boolean; title?: string; documentId?: string }) =>
     call<TutorReply>('tutor-chat', body),
   quizGenerate: (body: { chapterId: string; count?: number; language?: Lang; difficulty?: 1 | 2 | 3; assessmentId?: string; batch?: number }) =>

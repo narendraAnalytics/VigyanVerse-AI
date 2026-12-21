@@ -53,13 +53,14 @@ export const STORY = {
       { title: 'Write it, snap it, get marked', text: 'Write a board-style mock paper with pen and paper, photograph your answer pages, and an AI examiner marks every answer against the marking scheme. Re-check any answer once, free.' },
       // owner 2026-12-18: was 'Scan a whole class’s papers (for schools)' (PARKED until a real school); the built part is ticked
       { title: 'Your teacher checks your papers', text: 'Every Exam Hall paper goes to your VigyanVerse teacher by itself once the AI examiner has marked it. The teacher reads your answers, can change a mark and add a note, and you see “Checked by your teacher”.' },
+      { title: 'Answer keys for other schools', text: 'A school shares its science question paper with us. Two AI examiners work out every answer and check each other, then our teacher reads the key, corrects it and approves it. The school gets a neat PDF with the marks for every point.' },
       { title: 'More languages', text: 'Learn and ask in your own Indian language. Every translation will be checked by native speakers, never left to a machine alone.' },
       { title: 'More subjects', text: 'More subjects after Science, starting with the ones Class 10 students ask for most.' },
       { title: 'More boards', text: 'The Andhra Pradesh SSC syllabus, built from the official textbooks.' },
       { title: '1:1 learning', text: 'One-to-one learning shaped around one student: their weak chapters, their pace and their exam date.' },
       { title: 'More videos and diagrams', text: 'New explainer videos, and drawn diagrams for more topics such as the glass slab, the prism and electric circuits.' },
     ] as StoryItem[],
-    promise: 'Features marked done are ready to use and are listed on the Pricing page. Everything else here is still a plan: a feature goes on the Pricing page only when it is ready, and we never charge for a plan.',
+    promise: 'Features marked done are ready, and anything we charge students for is listed on the Pricing page. Everything else here is still a plan: a feature goes on the Pricing page only when it is ready, and we never charge for a plan.',
   },
   work: {
     heading: 'Work with us',

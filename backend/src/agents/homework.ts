@@ -678,7 +678,7 @@ export async function schemeKey(question: string, total: number | null): Promise
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const pagesOf = (h: ChunkHit) => (h.page_start === h.page_end ? `${h.page_start}` : `${h.page_start}-${h.page_end}`);
+export const pagesOf = (h: ChunkHit) => (h.page_start === h.page_end ? `${h.page_start}` : `${h.page_start}-${h.page_end}`);
 
 /** CODE: from the reader's transcript + the judge's points to the marks. Exported for tests. */
 export function scoreHomework(read: HomeworkRead, judge: HomeworkJudge) {

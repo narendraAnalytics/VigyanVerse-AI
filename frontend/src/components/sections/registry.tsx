@@ -15,6 +15,7 @@ import { LibraryLeft, LibraryRight } from './Library';
 import { AccountArt, SignInForm, SignUpForm, ResetForm } from './Account';
 import { BookplateLeft, BookplateRight } from './Onboarding';
 import { ChaptersLeft, ChaptersRight, PapersLeft, PapersRight, StaffRoomLeft, StaffRoomRight, StudentsLeft, StudentsRight } from './TeacherRoom';
+import { SchoolKeyLeft, SchoolKeyRight } from '@/components/teacher/SchoolKey';
 import { ParentLeft, ParentRight } from './Parent';
 import { WalletLeft, WalletRight } from '@/components/wallet/Wallet';
 import { PolicyIndex, PolicyPage } from './Policies';
@@ -118,6 +119,11 @@ const SPREADS: Record<SectionId, Spread> = {
     left: () => <ChaptersLeft />, right: () => <ChaptersRight />,
     leftFrame: { runningHead: head('Staff room', 'Weak chapters'), ruled: true },
     rightFrame: { runningHead: head('Weak chapters', 'Who needs help'), ruled: true, margin: true },
+  },
+  'teacher-schools': {
+    left: () => <SchoolKeyLeft />, right: () => <SchoolKeyRight />,
+    leftFrame: { runningHead: head('Staff room', 'Other schools') },
+    rightFrame: { runningHead: head('Other schools', 'Answer key'), ruled: true, margin: true },
   },
   'sign-in': {
     left: () => <AccountArt kind="sign-in" />, right: () => <SignInForm />,

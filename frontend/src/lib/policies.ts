@@ -9,7 +9,7 @@
 
 import { NCII_STATEMENT } from './site-copy';
 
-export const UPDATED = '9 December 2026';
+export const UPDATED = '21 December 2026';
 
 export const BUSINESS = {
   brand: 'VigyanVerse AI',
@@ -470,6 +470,7 @@ export const POLICIES: PolicyDoc[] = [
             ['Sarvam AI (India)', 'Runs the AI models that read your question or photo and write the answer, check your Online Class answers, step in when the mock exam marker is unavailable, and the voice features'],
             ['Anthropic and Amazon (United States)', 'Make the AI models (Claude and Amazon Nova) that write Knowledge Library answers, reached through an AI service partner in India'],
             ['Anthropic and Meta (United States)', 'Make the AI models (Claude and Muse) that read and mark a photo of your homework in Check my homework, reached through an AI service partner in India. Only the photo goes to them, never your name, email or any id, and we do not keep the photo: only the marks and the written feedback are saved, and you can delete them' + (process.env.NEXT_PUBLIC_MOCK_OPEN === '1' ? '. They also mark the written answers of your mock board exams (typed or on paper), read the photographed pages of a mock exam you write on paper, and re-check an answer when you ask. Only the page photos, the questions and the marking scheme go to them, never your name, email, roll number or any id. The photos are deleted as soon as marking finishes (at most 24 hours); only the text read from them is kept' : '')],
+            ['Anthropic (United States) and DeepSeek', 'Make the AI models (Claude and DeepSeek) that draft answer keys for question papers other schools share with us, reached through an AI service partner in India. Claude reads the whole page, including any school or teacher name printed on it; DeepSeek gets only the class, subject, chapter, questions and draft answers. No student data is sent, and we do not keep the paper or the key'],
             ['Vercel', 'Hosts the website'],
             ['Razorpay', 'Processes payments'],
             ['Google / GitHub', 'Sign-in, only if you choose it'],

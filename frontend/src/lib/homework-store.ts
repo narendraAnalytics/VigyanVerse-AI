@@ -157,7 +157,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 /** A picked file -> a shrunk JPEG (EXIF orientation applied, location data dropped). */
-async function shrink(file: File): Promise<string> {
+export async function shrink(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const image = await drawTo(bitmap, Math.round(bitmap.width * scale), Math.round(bitmap.height * scale), 0);
