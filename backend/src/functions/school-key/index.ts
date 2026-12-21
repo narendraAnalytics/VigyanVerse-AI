@@ -58,9 +58,10 @@ export default withCors(async function (req: Request): Promise<Response> {
   const user = await authenticate(req);
   if (!user) return json({ error: 'Unauthorized' }, 401);
   const db = user.client.database;
-  const role = await db.rpc('current_user_role');
-  if (role.error) return json({ error: 'try_again' }, 503);
-  if (role.data !== 'teacher') return json({ error: 'teachers_only' }, 403);
+  // an ACTIVE teacher of an approved school, not just the role: a removed teacher keeps the role on the profile
+  const school = await db.rpc('school_teacher_school');
+  if (school.error) return json({ error: 'try_again' }, 503);
+  if (!school.data) return json({ error: 'teachers_only' }, 403);
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: 'Invalid request' }, 400);

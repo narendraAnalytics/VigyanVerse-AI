@@ -7,6 +7,7 @@
 // stored, photos stay until the student deletes them, money is credited only by the
 // verified Razorpay webhook. Change a policy here and bump UPDATED.
 
+import { SCHOOL_KEY_PRICE } from './partner-copy';
 import { NCII_STATEMENT } from './site-copy';
 
 export const UPDATED = '21 December 2026';
@@ -330,6 +331,14 @@ export const POLICIES: PolicyDoc[] = [
         blocks: [
           { rows: priceRows(), caption: 'Taken from your credits only when the task runs.', kind: 'prices' },
           { p: 'Always free: creating an account, the subject pages and explainer videos, checking your quiz answers, your progress and your revision list.' },
+        ],
+      },
+      {
+        heading: 'For schools',
+        blocks: [
+          { rows: [['Answer key for one science question paper (up to 60 questions, as a PDF or up to 6 clear photos), approved by our teacher and sent as a PDF', `${SCHOOL_KEY_PRICE} a paper`]] },
+          { p: 'This is for schools and coaching centres, and is not paid with student credits. Write to us first: we agree the paper and the payment with you by email.' },
+          { partner: true },
         ],
       },
       {
