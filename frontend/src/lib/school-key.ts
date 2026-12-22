@@ -1,8 +1,8 @@
 // Answer key for another school's paper (owner 2026-12-21): the shapes the school-key Edge Function sends, how questions
 // are laid out on the book's pages, and the A4 printout. No state and no calls here (school-key-store.ts has those).
 import { chemText } from './chem-text';
-import { dotCaption, dotDiagramSvg, ionicOf } from './dot-diagram';
 import { equationPieces } from './equation';
+import { drawingsOf } from './key-drawings';
 
 export interface KeyQuestion {
   id: string; type: 'mcq' | 'written'; marks: number; passage: string; text: string;
@@ -135,8 +135,8 @@ export function printKey(head: KeyHeading, items: KeyItem[], approved: string | 
         if (g.part && g.lines.length > 1) return `<li class="part"><b class="pno">(${esc(g.part)})</b><ol>${g.lines.map((l) => row(l, l.sub ? `<b class="sub">(${l.sub})</b>` : '')).join('')}</ol></li>`;
         return g.lines.map((l, i) => row(l, g.part && i === 0 ? `<b class="pno">(${esc(g.part)})</b>` : '')).join('');
       }).join('')}</ol>`;
-    const ionic = ionicOf(q);
-    const drawing = q.bohr ? bohrSvg(q.bohr) : ionic.length ? ionic.map((c) => `<figure class="dots">${dotDiagramSvg(c)}<figcaption>${esc(dotCaption(c))}</figcaption></figure>`).join('') : q.diagram ? `<p class="why"><b>Diagram:</b> ${t(q.diagram)}</p>` : '';
+    const drawn = drawingsOf(q);
+    const drawing = q.bohr ? bohrSvg(q.bohr) : drawn.length ? drawn.map((d) => `<figure class="dots">${d.svg}<figcaption>${esc(d.caption)}</figcaption></figure>`).join('') : q.diagram ? `<p class="why"><b>Diagram:</b> ${t(q.diagram)}</p>` : '';
     const flag = !approved && waiting(q) ? `<p class="flag">Please check: ${t(q.notes[0] ?? '')}</p>` : '';
     return `${intro}<section><p class="question"><b class="no">Q${esc(q.id)}</b><span>${words(q.question)}</span><em>[${showMarks(q.marks)}]</em></p>${q.passage ? '' : picture}${options}<div class="answer">${answer}${drawing}${flag}</div></section>`;
   }).join('');

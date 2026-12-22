@@ -14,8 +14,8 @@ import { bohrDots, classLabel, keyPages, keyParts, marksWord, printKey, showMark
 import {
   approveKey, clearSchoolKey, goToKeyPage, goToQuestion, markPrinted, pickPaper, readPaper, saveAnswer, schoolKey, setHead, setQuestionMarks, writeKey,
 } from '@/lib/school-key-store';
-import { dotCaption, dotDiagramSvg, ionicOf } from '@/lib/dot-diagram';
 import { equationPieces } from '@/lib/equation';
+import { drawingsOf } from '@/lib/key-drawings';
 import { useStore } from '@/lib/store';
 import './school-key.css';
 
@@ -310,7 +310,7 @@ const PaperPicture = ({ src, words }: { src: string; words?: string }) => (
 function Answer({ q, delay, fmt, src }: { q: KeyItem; delay: number; fmt: (t: string) => string; src?: string }) {
   const [editing, setEditing] = useState(false);
   const right = q.options.find((o) => o.letter.toLowerCase().includes(q.option))?.text ?? '';
-  const ionic = ionicOf(q);
+  const drawn = drawingsOf(q);
   return (
     <motion.section className={clsx('sk-a', colour(q))} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + delay }}>
       <div className="sk-a-head">
@@ -327,11 +327,11 @@ function Answer({ q, delay, fmt, src }: { q: KeyItem; delay: number; fmt: (t: st
                 ? <li key={n} className="sk-part"><b className="sk-part-no">({g.part})</b><ul>{g.lines.map((l, i) => <li key={i}><span>{l.sub && <b className="sk-sub">({l.sub})</b>}<Txt t={l.text} fmt={fmt} /> <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)}</ul></li>
                 : g.lines.map((l, i) => <li key={`${n}-${i}`}><span>{g.part && i === 0 && <b className="sk-part-no">({g.part})</b>}<Txt t={l.text} fmt={fmt} /> <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)
             ))}</ul>}
-          {q.bohr ? <BohrDrawing b={q.bohr} /> : ionic.length > 0 ? ionic.map((c) => (
-            <figure key={dotCaption(c)} className="sk-dots-pic">
+          {q.bohr ? <BohrDrawing b={q.bohr} /> : drawn.length > 0 ? drawn.map((d) => (
+            <figure key={d.caption} className="sk-dots-pic">
               {/* our own SVG, built from numbers and element symbols only */}
-              <div dangerouslySetInnerHTML={{ __html: dotDiagramSvg(c) }} />
-              <figcaption>{dotCaption(c)}</figcaption>
+              <div dangerouslySetInnerHTML={{ __html: d.svg }} />
+              <figcaption>{d.caption}</figcaption>
             </figure>
           )) : q.diagram && <p className="sk-why"><b>Diagram:</b> {fmt(q.diagram)}</p>}
           {src ? <figure className="sk-from-paper"><figcaption><PictureIcon size={13} aria-hidden /> From the picture on the paper</figcaption><PaperPicture src={src} words={q.picture} /></figure>

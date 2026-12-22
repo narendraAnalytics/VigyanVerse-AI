@@ -7,7 +7,7 @@ import type { KeyItem } from './school-key';
 const METALS: Record<string, number> = { Li: 3, Na: 11, Mg: 12, Al: 13, K: 19, Ca: 20 };
 const NON_METALS: Record<string, number> = { N: 7, O: 8, F: 9, S: 16, Cl: 17 };
 const FORMULA = /(?<![A-Za-z)])(Li|Na|Mg|Al|K|Ca)(\d?)(N|O|F|S|Cl)(\d?)(?![A-Za-z0-9(])/g;
-const ASKED = /electron[\s-]*dot|dot (?:structure|diagram)|lewis|electrons? (?:is |are )?transfer|transfer of (?:the )?electron/i;
+export const ASKED = /electron[\s-]*dot|dot (?:and |& )?cross|dot (?:structure|diagram)|lewis|electrons? (?:is |are )?transfer|transfer of (?:the )?electron/i;
 
 export interface Ionic { metal: string; nonMetal: string; m: number; n: number }
 
