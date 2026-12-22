@@ -1,6 +1,7 @@
 // Electron-dot drawing of an ionic compound (owner 2026-12-22: Q18 "Draw electron-dot structures" only had words). Drawn
 // by code from the formula in the marking points: dots = outer electrons, worked out from the atomic number, never by a
 // model. Only simple ionic compounds whose charges balance; anything else keeps the words. Checks: scripts/check-dot-diagram.ts.
+import { tidyFormulas } from './chem-text';
 import type { KeyItem } from './school-key';
 
 const METALS: Record<string, number> = { Li: 3, Na: 11, Mg: 12, Al: 13, K: 19, Ca: 20 };
@@ -22,7 +23,7 @@ const outer = (z: number) => shellsOf(z).at(-1)!;
 export function ionicOf(q: Pick<KeyItem, 'type' | 'question' | 'diagram' | 'bohr' | 'points'>): Ionic[] {
   if (q.type !== 'written' || q.bohr || !q.diagram || !ASKED.test(`${q.question} ${q.diagram}`)) return [];
   const found = new Map<string, Ionic>();
-  for (const [name, metal, a, nonMetal, b] of q.points.map((p) => p.text).join(' ; ').matchAll(FORMULA)) {
+  for (const [name, metal, a, nonMetal, b] of tidyFormulas(q.points.map((p) => p.text).join(' ; ')).matchAll(FORMULA)) {
     const m = Number(a || 1), n = Number(b || 1);
     // given = taken, or it is not this compound's formula; aluminium chloride is not a simple ionic compound
     if (m * outer(METALS[metal]) !== n * (8 - outer(NON_METALS[nonMetal])) || (metal === 'Al' && nonMetal === 'Cl')) continue;

@@ -15,6 +15,8 @@ const cases: [string, string][] = [
   ['chlorine gas: 2Cl- gives Cl2 + 2e-.', 'chlorine gas: <2Cl-||Cl2 + 2e->.'],
   ['Cu2+ + 2e- -> Cu', '<Cu2+ + 2e-||Cu>'],
   ['2Al2O3 -> 4Al + 3O2', '<2Al2O3||4Al + 3O2>'],
+  ['Cl2 + 2e− → 2Cl−', '<Cl2 + 2e-||2Cl->'],
+  ['2Mg + O₂ → 2MgO', '<2Mg + O2||2MgO>'],
   // sentences stay sentences
   ['K gives away one electron easily', 'K gives away one electron easily'],
   ['Zinc added to copper gives brass first', 'Zinc added to copper gives brass first'],

@@ -10,6 +10,7 @@ const ASK = 'Draw electron-dot structures to show how electrons are transferred.
 
 assert.deepEqual(names(ASK, '(b) Formula: MgCl2. Ionic bond.'), ['Formation of MgCl₂']);
 assert.deepEqual(names(ASK, 'the ionic compound Na2O.'), ['Formation of Na₂O']);
+assert.deepEqual(names(ASK, 'Formula: MgCl₂'), ['Formation of MgCl₂'], 'small numbers already there');
 assert.deepEqual(names(ASK, 'NaCl and MgO'), ['Formation of NaCl', 'Formation of MgO']);
 assert.deepEqual(names(ASK, 'MgCl'), [], 'charges that do not balance');
 assert.deepEqual(names(ASK, 'NaClO, Ca(OH)2, H2O, CH4, AlCl3'), [], 'not a simple ionic compound');
