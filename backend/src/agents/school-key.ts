@@ -100,8 +100,9 @@ Copy every question exactly, tables as text. Do not answer anything.
 A case question: its shared text once in "passages", then ONE question per part, ids "20(i)", "20(ii)", with passageId "20".
 Any other question with parts (a), (b), ... (no shared case text) stays ONE question: all its parts in "text", marks = the whole question.
 A question with an OR choice is ONE question: both in "text", separated by "OR:", hasOr true.
-marks: for that one question or case part. Marks printed next to it, like [2], come first; only when none are printed work them
-out from the section heading, like "16 x 1/2 = 8 marks".
+marks: for the WHOLE question (or the one case part). Marks printed next to it, like [2], come first. When its parts carry their
+own printed marks, "marks" is their SUM ("(a) ... [1] (b) ... [1] (c) ... [1]" = 3) and each part keeps its [n] in "text".
+Only when nothing is printed work the marks out from the section heading, like "16 x 1/2 = 8 marks".
 figure: true only when the question cannot be answered without a printed picture, graph or diagram; then describe it in "text" inside [ ].
 A reaction scheme, table or flow chart that you copy fully as text is not a picture: figure false.
 A question that asks the student to draw something, with no picture printed, is not a picture question: figure false.
@@ -135,10 +136,11 @@ Return JSON {"problems":[{"id":"","problem":"one line","fix":"one line"}]} ${PLA
 // owner 2026-12-21: right answers came with a "Please check" because one model raised a doubt that was itself wrong
 const SETTLE = `Draft answers from a school answer key, each with an objection someone raised. Many objections are mistaken, or only want
 extra detail. "drawing" (when given) is part of the key: what the student must draw. For each one work out the disputed point yourself first, then decide. Return JSON:
-{"results":[{"id":"","work":"the disputed point worked out, one or two lines","keyWrong":false,"problem":"","fix":""}]}
+{"results":[{"id":"","work":"the disputed point worked out, one or two lines","keyWrong":false,"problem":"","fix":"","option":""}]}
 keyWrong true: the key has a wrong fact, method, number, unit or conclusion, contradicts the question, or leaves out something the question asks for.
 keyWrong false: the objection is mistaken, or is only about wording, order, extra detail, or a limit that school books themselves give differently.
 When keyWrong is true: "problem" says what is wrong and "fix" what to write instead, one line each.
+"option": only for a multiple-choice question with keyWrong true: the letter of the correct option; else "".
 ${RULES} ${PLAIN} ${DATA}`;
 
 // ----------------------------------------------------------------------------------------------------------- code checks
@@ -407,16 +409,43 @@ export async function solveKey(head: KeyHead, questions: KeyQuestion[], deps: Ke
 
 const Compared = z.object({ results: z.array(z.object({ id: text(16), agree: z.boolean(), note: text(400) })) });
 const Reviewed = z.object({ problems: z.array(z.object({ id: text(16), problem: text(400), fix: text(400) })) });
-const Settled = z.object({ results: z.array(z.object({ id: text(16), keyWrong: z.boolean(), problem: text(400), fix: text(400) })) });
+const Settled = z.object({ results: z.array(z.object({ id: text(16), keyWrong: z.boolean(), problem: text(400), fix: text(400), option: text(4) })) });
 const oneLine = (p: { problem: string; fix: string }) => (p.fix ? `${p.problem} Suggested: ${p.fix}` : p.problem);
+
+/**
+ * One answer per question. An examiner sometimes sends each part as its own answer under the same id ("17" for (a), then
+ * "17" for (b)): a plain Map kept only the last part (owner test run 2026-12-22: keys missing part (a)). Same id = merged.
+ */
+export function byId(answers: KeySolution[]): Map<string, KeySolution> {
+  const m = new Map<string, KeySolution>();
+  for (const x of answers) {
+    const had = m.get(x.id);
+    m.set(x.id, had ? {
+      ...had, option: had.option || x.option, why: had.why || x.why, points: [...had.points, ...x.points],
+      diagram: [had.diagram, x.diagram].filter(Boolean).join(' '), atom: had.atom ?? x.atom,
+    } : x);
+  }
+  return m;
+}
 
 /** Compare, hunt for mistakes, check by code -> the draft key. */
 export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: KeySolution[], second: KeySolution[], deps: KeyDeps, calls: KeyCall[], timeoutMs: number): Promise<KeyItem[]> {
   const started = Date.now();
-  const A = new Map(first.map((x) => [x.id, x]));
-  const B = new Map(second.map((x) => [x.id, x]));
+  const A = byId(first);
+  const B = byId(second);
   // the key itself = the first examiner's answer, or the second's when the first has none
-  const answerOf = (id: string) => A.get(id) ?? B.get(id);
+  // the key = the first examiner's answer, unless its written points do not add up and the second's do (owner test run
+  // 2026-12-22: the first wrote only part (a) of a 5-mark question)
+  const marksOf = new Map(questions.map((q) => [q.id, q]));
+  const answerOf = (id: string) => {
+    const a = A.get(id);
+    const b = B.get(id);
+    const q = marksOf.get(id);
+    const short = (x: KeySolution) => !!marksNote(q!, fitPartMarks(partMarksOf(q!), tidyPoints(x.points)).points);
+    if (a && b && q?.type === 'written' && short(a) && !short(b)) return b;
+    return a ?? b;
+  };
+  const mcqSplit = (id: string) => !!(A.get(id) && B.get(id) && letterOf(A.get(id)!.option) && letterOf(A.get(id)!.option) !== letterOf(B.get(id)!.option));
   const both = questions.filter((q) => q.type === 'written' && A.has(q.id) && B.has(q.id));
   const brief = (s: KeySolution) => ({ points: s.points, ...(s.diagram ? { diagram: s.diagram } : {}) });
   const draft = JSON.stringify(questions.flatMap((q) => {
@@ -448,20 +477,30 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
       ...[...(r1?.problems ?? []), ...(r2?.problems ?? [])].filter((p) => p.id === q.id).map(oneLine),
     ]];
   }));
-  const doubted = questions.filter((q) => objections.get(q.id)!.length && answerOf(q.id));
+  // MCQ correction (owner 2026-12-22, test run: the main examiner said 3 shells for K, 2,8,8,1): the key takes the second
+  // examiner's letter only when BOTH second looks say the key is wrong AND both name that same letter. Three against one.
+  const corrected = new Map<string, { from: string; to: string; why: string }>();
+  // the second examiner's other MCQ letter goes to the second look as a doubt (its note is written by code below)
+  const otherPick = (q: KeyQuestion) => (q.type === 'mcq' && mcqSplit(q.id) ? [`Another examiner chose (${letterOf(B.get(q.id)!.option)}): ${B.get(q.id)!.why}`] : []);
+  const doubted = questions.filter((q) => (objections.get(q.id)!.length || otherPick(q).length) && answerOf(q.id));
   const timeLeft = Math.min(60_000, timeoutMs - (Date.now() - started));
   if (doubted.length && timeLeft > 0) {
     const doubts = JSON.stringify(doubted.map((q) => {
       const k = answerOf(q.id)!;
-      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}), objections: objections.get(q.id) };
+      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}), objections: [...objections.get(q.id)!, ...otherPick(q)] };
     }));
     const looks = await Promise.all([AIC_MODELS.keyMain, AIC_MODELS.keySecond].map((model) => ask(deps, calls, 'school_key_settle', model, [
       { role: 'system', content: SETTLE }, { role: 'user', content: headLine(head) + doubts },
     ], Settled, { maxTokens: 12_000, timeoutMs: timeLeft, effort: 'medium' })));
     for (const q of doubted) {
       const said = looks.map((l) => l?.results.find((r) => r.id === q.id));
+      const other = q.type === 'mcq' && mcqSplit(q.id) ? letterOf(B.get(q.id)!.option) : '';
+      if (other && q.options.some((o) => letterOf(o.letter) === other) && said.every((x) => x?.keyWrong && letterOf(x.option) === other)) {
+        corrected.set(q.id, { from: letterOf(A.get(q.id)!.option), to: other, why: said[0]!.problem || B.get(q.id)!.why });
+        objections.set(q.id, []);
+      }
       // gone only when BOTH say the key is right; a look that failed or skipped the question clears nothing
-      if (said.every((x) => x && !x.keyWrong)) objections.set(q.id, []);
+      else if (said.every((x) => x && !x.keyWrong)) objections.set(q.id, []);
       else {
         const sure = said.find((x) => x?.keyWrong && x.problem);
         if (sure) objections.set(q.id, [oneLine(sure)]);
@@ -495,10 +534,12 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
     const atom = k.atom ?? b?.atom ?? null;
     item.bohr = bohrOf(atom && { ...atom, a: atom.a ?? b?.atom?.a ?? null });
     if (q.type === 'mcq') {
-      item.option = letterOf(k.option);
-      item.why = k.why;
+      const fix = corrected.get(q.id);
+      item.option = fix ? fix.to : letterOf(k.option);
+      item.why = fix ? b!.why : k.why;
       if (!q.options.some((o) => letterOf(o.letter) === item.option)) notes.push('The chosen letter is not one of the options.');
-      if (a && b && letterOf(a.option) !== letterOf(b.option)) notes.push(`The second examiner chose (${letterOf(b.option) || '?'}): ${b.why}`);
+      if (fix) notes.push(`Corrected from (${fix.from}) to (${fix.to}) after a second look: ${fix.why}`);
+      else if (a && b && letterOf(a.option) !== letterOf(b.option)) notes.push(`The second examiner chose (${letterOf(b.option) || '?'}): ${b.why}`);
     } else {
       item.points = k.points.map((p) => ({ ...p, cite: null }));
       const m = fitted!.notes.length ? null : marksNote(q, k.points);

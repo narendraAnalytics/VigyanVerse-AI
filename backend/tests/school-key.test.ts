@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bohrOf, checkKey, distillationNote, fitPartMarks, fixPartTotals, partMarksOf, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
+import { bohrOf, byId, checkKey, distillationNote, fitPartMarks, fixPartTotals, partMarksOf, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
 import type { AicChatFn } from '../src/shared/aicredits.ts';
 import type { ChunkHit } from '../src/shared/retrieval.ts';
 
@@ -219,6 +219,34 @@ describe('school key: check', () => {
     const down: AicChatFn = async () => { m += 1; throw new Error('aicredits: HTTP 401'); };
     await solveKey(head, [q({})], { aic: down }, [], 20_000);
     expect(m).toBe(2); // not a service hiccup: no retry
+  });
+  it('MCQ correction: the second letter wins only when BOTH second looks name it (owner 2026-12-22)', async () => {
+    const k2 = s({ option: 'd', why: 'Potassium is 2,8,8,1: four shells.' });
+    const look = (o1: string, o2: string) => (m: string) => ({ results: [{ id: '1', keyWrong: true, problem: 'K is 2,8,8,1, so four shells.', fix: 'Answer d.', option: m === HAIKU ? o1 : o2 }] });
+    const [fixed] = await check([mcq], [s({ option: 'c', why: 'Three shells.' })], [k2], aic({ settle: look('d', '(D)') }));
+    expect(fixed).toMatchObject({ option: 'd', why: 'Potassium is 2,8,8,1: four shells.', status: 'check', notes: ['Corrected from (c) to (d) after a second look: K is 2,8,8,1, so four shells.'] });
+    // the looks name different letters, or only one says wrong: the key is not changed
+    expect((await check([mcq], [s({ option: 'c' })], [k2], aic({ settle: look('d', 'b') })))[0].option).toBe('c');
+    const half = (m: string) => ({ results: [{ id: '1', keyWrong: m === HAIKU, problem: 'x', fix: '', option: m === HAIKU ? 'd' : '' }] });
+    expect((await check([mcq], [s({ option: 'c' })], [k2], aic({ settle: half })))[0].option).toBe('c');
+    // both looks back the key: it stays, the code note about the other letter stays too
+    const keep = () => ({ results: [{ id: '1', keyWrong: false, problem: '', fix: '', option: '' }] });
+    expect((await check([mcq], [s({ option: 'c' })], [k2], aic({ settle: keep })))[0]).toMatchObject({ option: 'c', notes: ['The second examiner chose (d): Potassium is 2,8,8,1: four shells.'] });
+  });
+  it('parts sent as separate answers under one id are merged, never lost', async () => {
+    const pa = s({ id: '17', points: [{ text: '(a) Anode: impure silver.', marks: 1 }] });
+    const pb = s({ id: '17', points: [{ text: '(b) Anode mud: insoluble impurities.', marks: 1 }], diagram: 'x' });
+    expect(byId([pa, pb]).get('17')).toMatchObject({ points: [pa.points[0], pb.points[0]], diagram: 'x' });
+    const [i] = await check([q({ id: '17', marks: 2, text: '(a) Anode? [1] (b) Anode mud? [1]' })], [pa, pb], [pa, pb], aic({ compare: { results: [{ id: '17', agree: true, note: '' }] } }));
+    expect(i).toMatchObject({ status: 'ok', notes: [] });
+    expect(i.points.map((x) => x.text)).toEqual(['(a) Anode: impure silver.', '(b) Anode mud: insoluble impurities.']);
+  });
+  it('a first answer that leaves parts out gives way to a second answer that adds up', async () => {
+    const short = s({ points: [{ text: '(a) X is a carbonate ore.', marks: 1 }] });
+    const full = s({ points: [{ text: '(a) X is a carbonate ore.', marks: 1 }, { text: '(b) Calcination.', marks: 2 }, { text: '(c) Roasting.', marks: 2 }] });
+    const [i] = await check([q({ marks: 5 })], [short], [full], aic({ compare: agree }));
+    expect(i.points).toHaveLength(3);
+    expect(i.notes).toEqual([]);
   });
   it('a described picture is shown, not flagged (owner 2026-12-22)', async () => {
     const pic = q({ figure: true, text: 'The diagram shows refining of copper. [DC supply: + on the left, - on the right; electrodes P (left) and Q (right) in electrolyte R.] (c) What happens to the impurities? [1]' });
