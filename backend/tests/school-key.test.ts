@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bohrOf, byId, checkKey, drawingShown, distillationNote, fitPartMarks, fixPartTotals, partMarksOf, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
+import { bohrOf, byId, checkKey, drawingShown, fixShells, distillationNote, fitPartMarks, fixPartTotals, partMarksOf, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
 import type { AicChatFn } from '../src/shared/aicredits.ts';
 import type { ChunkHit } from '../src/shared/retrieval.ts';
 
@@ -43,6 +43,13 @@ describe('school key: code checks', () => {
     expect(bohrOf({ z: 11, a: 23, charge: 1 })).toEqual({ symbol: 'Na+', p: 11, n: 12, shells: [2, 8] });
     expect(bohrOf({ z: 20, a: null, charge: 0 })).toEqual({ symbol: 'Ca', p: 20, n: null, shells: [2, 8, 8, 2] });
     expect(bohrOf(null)).toBeNull();
+  });
+  it('fixShells puts a neutral atom right and leaves ions alone (Set 5 Q21)', () => {
+    expect(fixShells('(a) X (Z = 12): 2,8; Y (Z = 17): 2,8,7.')).toBe('(a) X (Z = 12): 2,8,2; Y (Z = 17): 2,8,7.');
+    expect(fixShells('X (magnesium, Z=12): 2, 8')).toBe('X (magnesium, Z=12): 2, 8, 2');
+    expect(fixShells('Atomic number 19: 2,8,9')).toBe('Atomic number 19: 2,8,8,1');
+    expect(fixShells('Sodium (2,8) and Cl (2,8,8) atoms')).toBe('Sodium (2,8,1) and Cl (2,8,7) atoms');
+    for (const same of ['Mg2+ (Z = 12): 2,8', 'Mg2+ (2,8) and Cl- (2,8,8)', 'the sodium ion (2,8)', 'Magnesium ion (Z = 12): 2,8', 'X (Z = 12): 2,8 after losing two electrons', 'Mg (Z = 12) loses two electrons and becomes 2,8', 'Na (2,8,1), O (2,6), K: 2,8,8,1', 'CO2: 2,3 points', 'Z = 26: 2,8,14,2']) expect(fixShells(same)).toBe(same);
   });
   it('marksNote adds up each side of an OR', () => {
     const p = (text: string, marks: number) => ({ text, marks });
@@ -216,6 +223,26 @@ describe('school key: check', () => {
     // nothing drawn by code: the note is what the teacher sees, so it is judged
     expect(drawingShown(q({ text: 'Draw the action of steam on a metal.' }), s({ diagram: 'A tube with wet glass wool.' }))).toBe('A tube with wet glass wool.');
     expect(drawingShown(q({}), s({ diagram: 'x', atom: { z: 12, a: 24, charge: 0 } }))).toBe('FINISHED PICTURE: Bohr diagram of Mg: 12 protons, 12 neutrons, electrons in shells 2, 8, 2.');
+  });
+  it('a caught mistake with no other answer is written again, and used only when BOTH models pass it (Set 5 Q21)', async () => {
+    const bad = s({ points: [{ text: 'Mg gives one electron in all.', marks: 1 }] });
+    const run = async (secondLook: (m: string) => boolean, marks = 1) => {
+      let looks = 0;
+      const wrong = (keyWrong: boolean) => ({ results: [{ id: '1', keyWrong, problem: keyWrong ? 'Mg gives two electrons.' : '', fix: '' }] });
+      const d = aic({
+        review: () => ({ problems: [{ id: '1', problem: 'Mg gives two.', fix: '' }] }),
+        settle: (m) => wrong((looks += 1) <= 2 ? true : secondLook(m)),
+        solve: () => ({ answers: [s({ points: [{ text: 'Mg gives two electrons.', marks }] })] }),
+      });
+      return (await checkKey(head, [q({})], [bad], [], { aic: d }, [], 60_000))[0];
+    };
+    const fixed = await run(() => false);
+    expect(fixed.points[0].text).toBe('Mg gives two electrons.');
+    expect(fixed.notes).toEqual(['Corrected after a second look. The first draft was wrong: Mg gives two electrons.', 'Only one examiner answered this question.']);
+    for (const kept of [await run((m) => m === HAIKU), await run(() => false, 3)]) { // one model still says wrong; marks do not add up
+      expect(kept.points[0].text).toBe('Mg gives one electron in all.');
+      expect(kept.notes[0]).toBe('Mg gives two electrons.'); // the mistake first
+    }
   });
   it('a failed service call is tried once more, only with time to spare', async () => {
     let n = 0;

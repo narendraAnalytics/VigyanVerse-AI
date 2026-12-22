@@ -163,17 +163,39 @@ export function pictureOf(q: Pick<KeyQuestion, 'figure' | 'passage' | 'text'>): 
 }
 
 const SYMBOLS = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar', 'K', 'Ca'];
-/** The Bohr diagram's numbers come from the atomic number by code, never from the model's own shell counts. */
-export function bohrOf(atom: KeySolution['atom']): Bohr | null {
-  if (!atom) return null;
-  let left = atom.z - atom.charge;
-  if (left < 0 || left > 20) return null;
+/** Electrons shell by shell, 2, 8, 8, 2 (right up to calcium, 20). */
+function shellsOf(electrons: number): number[] {
   const shells: number[] = [];
+  let left = electrons;
   for (const cap of [2, 8, 8, 2]) {
     if (left <= 0) break;
     shells.push(Math.min(cap, left));
     left -= cap;
   }
+  return shells;
+}
+const NAMES = ['hydrogen', 'helium', 'lithium', 'beryllium', 'boron', 'carbon', 'nitrogen', 'oxygen', 'fluorine', 'neon', 'sodium', 'magnesium', 'aluminium', 'silicon', 'phosphorus', 'sulphur', 'chlorine', 'argon', 'potassium', 'calcium'];
+const CONFIG = String.raw`(\d{1,2}(?:\s*,\s*\d{1,2}){1,3})(?![\d,]*\d)(?!\s*\)?\s*(?:after|when|ion|in the ion))`;
+const LINK = String.raw`\s*\)?\s*(?:[:=,–-]|is|has)?\s*(?:the\s+)?(?:electron(?:ic)?\s+)?(?:configuration|arrangement)?\s*(?:is|of|[:=])?\s*`;
+const BY_Z = new RegExp(String.raw`((?:\bZ\s*=\s*|atomic number\s*(?:is|of|=|:)?\s*)(\d{1,2})${LINK})${CONFIG}`, 'gi');
+const BY_NAME = new RegExp(String.raw`(?<![A-Za-z])((${[...SYMBOLS].sort((a, b) => b.length - a.length).join('|')}|${NAMES.map((n) => `[${n[0].toUpperCase()}${n[0]}]${n.slice(1)}`).join('|')})(?: atom)?\s*[:(=]\s*)${CONFIG}`, 'g');
+/**
+ * A neutral atom's configuration, put right from its atomic number (owner 2026-12-22, Set 5 Q21: "X (Z = 12): 2,8").
+ * Only when the atomic number or the element stands right before it; an ion (Mg2+, "sodium ion") is never touched.
+ */
+export function fixShells(s: string): string {
+  const right = (z: number, had: string) => (z >= 1 && z <= 20 && had.replace(/\s/g, '') !== shellsOf(z).join(',') ? shellsOf(z).join(/,\s/.test(had) ? ', ' : ',') : had);
+  return s
+    .replace(BY_Z, (all, lead: string, z: string, had: string, at: number) => (/(?:\d?[+\-−–⁺⁻]|\bions?)\s*[(,]?\s*$/i.test(s.slice(0, at)) ? all : lead + right(Number(z), had)))
+    .replace(BY_NAME, (_all, lead: string, el: string, had: string) => lead + right((SYMBOLS.indexOf(el) + 1) || NAMES.indexOf(el.toLowerCase()) + 1, had));
+}
+
+/** The Bohr diagram's numbers come from the atomic number by code, never from the model's own shell counts. */
+export function bohrOf(atom: KeySolution['atom']): Bohr | null {
+  if (!atom) return null;
+  const electrons = atom.z - atom.charge;
+  if (electrons < 0 || electrons > 20) return null;
+  const shells = shellsOf(electrons);
   const n = atom.a != null && atom.a >= atom.z && atom.a <= atom.z * 3 ? atom.a - atom.z : null;
   const c = atom.charge;
   const sign = c ? `${Math.abs(c) > 1 ? Math.abs(c) : ''}${c > 0 ? '+' : '-'}` : '';
@@ -452,11 +474,16 @@ export function drawingShown(q: Pick<KeyQuestion, 'type' | 'text'>, k: KeySoluti
   return drawn.length ? `FINISHED PICTURE: ${drawn.map((d) => d.words).join(' ')}` : k.diagram;
 }
 
+/** A repair is one more answer and one more look: not started with less time than this. */
+const MIN_REPAIR_MS = 30_000;
+
 /** Compare, hunt for mistakes, check by code -> the draft key. */
 export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: KeySolution[], second: KeySolution[], deps: KeyDeps, calls: KeyCall[], timeoutMs: number): Promise<KeyItem[]> {
   const started = Date.now();
-  const A = byId(first);
-  const B = byId(second);
+  // configurations are put right by code first, so everybody after this judges the right ones
+  const shellsRight = (answers: KeySolution[]) => byId(answers.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p, text: fixShells(p.text) })) })));
+  const A = shellsRight(first);
+  const B = shellsRight(second);
   // the key itself = the first examiner's answer, or the second's when the first has none
   // the key = the first examiner's answer, unless its written points do not add up and the second's do (owner test run
   // 2026-12-22: the first wrote only part (a) of a 5-mark question)
@@ -526,9 +553,11 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
       const other = otherAnswer(q);
       return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...drawing(q, k), objections: [...objections.get(q.id)!, ...otherPick(q)], ...(other ? { otherAnswer: brief(q, other) } : {}) };
     }));
-    const looks = await Promise.all([AIC_MODELS.keyMain, AIC_MODELS.keySecond].map((model) => ask(deps, calls, 'school_key_settle', model, [
+    const look = (doubts: string, ms: number) => Promise.all([AIC_MODELS.keyMain, AIC_MODELS.keySecond].map((model) => ask(deps, calls, 'school_key_settle', model, [
       { role: 'system', content: SETTLE }, { role: 'user', content: headLine(head) + doubts },
-    ], Settled, { maxTokens: 12_000, timeoutMs: timeLeft, effort: 'medium' })));
+    ], Settled, { maxTokens: 12_000, timeoutMs: ms, effort: 'medium' })));
+    const looks = await look(doubts, timeLeft);
+    const broken: { q: KeyQuestion; problems: string[] }[] = [];
     for (const q of doubted) {
       const said = looks.map((l) => l?.results.find((r) => r.id === q.id));
       const other = q.type === 'mcq' && mcqSplit(q.id) ? letterOf(B.get(q.id)!.option) : '';
@@ -545,6 +574,32 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
       else {
         const sure = said.find((x) => x?.keyWrong && x.problem);
         if (sure) objections.set(q.id, [oneLine(sure)]);
+        if (q.type === 'written' && said.every((x) => x?.keyWrong)) broken.push({ q, problems: said.map((x) => oneLine(x!)) });
+      }
+    }
+    // Repair (owner 2026-12-22, Set 5 Q21: the mistake was caught, but the second examiner had not answered): both looks say
+    // wrong and there is no right answer to take. The main model writes it again knowing the mistake; it replaces the key
+    // only when it adds up and BOTH models then say it is right. No time or a failed call: the note stays as it was.
+    const left = () => timeoutMs - (Date.now() - started);
+    if (broken.length && left() > MIN_REPAIR_MS) {
+      const again = await ask(deps, calls, 'school_key_repair', AIC_MODELS.keyMain, [
+        { role: 'system', content: SOLVE },
+        { role: 'user', content: `${headLine(head)}Each question has an earlier answer and the mistakes found in it. Write the whole answer again, correct.\n${JSON.stringify(broken.map(({ q, problems }) => ({ ...forModel(q), earlierAnswer: answerOf(q.id)!.points, mistakes: problems })))}` },
+      ], Solved, { maxTokens: 12_000, timeoutMs: Math.min(40_000, left() / 2) });
+      const fresh = shellsRight(again?.answers ?? []);
+      const ready = broken.filter(({ q }) => fresh.has(q.id) && !short(q, fresh.get(q.id)!));
+      if (ready.length && left() > MIN_REPAIR_MS / 3) {
+        const checked = await look(JSON.stringify(ready.map(({ q, problems }) => {
+          const k = fresh.get(q.id)!;
+          return { ...forModel(q), key: k.points.map((p) => p.text), ...drawing(q, k), objections: problems.map((p) => `An earlier draft had this mistake; is it gone, and is everything else right? ${p}`) };
+        })), Math.min(45_000, left()));
+        for (const { q } of ready) {
+          const said = checked.map((l) => l?.results.find((r) => r.id === q.id));
+          if (!said.every((x) => x && !x.keyWrong)) continue;
+          const why = looks.map((l) => l?.results.find((r) => r.id === q.id)?.problem).find(Boolean) ?? '';
+          rewritten.set(q.id, { by: fresh.get(q.id)!, why });
+          objections.set(q.id, []);
+        }
       }
     }
   }
@@ -598,7 +653,7 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
     if (rule) notes.push(rule);
     if (HEDGE.test(answer)) notes.push('The answer accepts two methods. Choose the one your school teaches.');
     if (!r1 && !r2) notes.push('The search for mistakes did not run for this question.');
-    notes.push(...objections.get(q.id)!);
+    notes.unshift(...objections.get(q.id)!); // a mistake in the answer first: the page folds the other notes away
 
     // the NCERT page: set by code from the found passage, never by a model (owner rule: this badge must not vanish)
     const passages: Passage[] = hits[i].map((hit, n) => ({ id: `P${n + 1}`, hit }));
