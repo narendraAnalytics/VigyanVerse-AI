@@ -17,7 +17,7 @@ import {
   schoolYear, selectClass, setSubjectView, teacher, waitingCount, type PaperAnswer, type PaperRow, type StudentChapter, type StudentPaper,
 } from '@/lib/teacher-store';
 import { useChapters } from '@/lib/chapters';
-import { chemText } from './MockExam';
+import { chemText } from '@/lib/chem-text';
 import { Card, ErrorText, Field } from './Account';
 import { TeacherGate, TeacherLeft, useTeacherStatus } from './Teacher';
 

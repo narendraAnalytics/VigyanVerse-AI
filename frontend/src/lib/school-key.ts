@@ -1,5 +1,8 @@
 // Answer key for another school's paper (owner 2026-12-21): the shapes the school-key Edge Function sends, how questions
 // are laid out on the book's pages, and the A4 printout. No state and no calls here (school-key-store.ts has those).
+import { chemText } from './chem-text';
+import { dotCaption, dotDiagramSvg, ionicOf } from './dot-diagram';
+import { equationPieces } from './equation';
 
 export interface KeyQuestion {
   id: string; type: 'mcq' | 'written'; marks: number; passage: string; text: string;
@@ -22,6 +25,9 @@ export interface KeyItem {
   /** the teacher looked at it: "Looks right", or changed it */
   teacher?: 'seen' | 'edited';
 }
+
+/** The question without the reader's [ words for the picture ]: used when the picture itself is shown. */
+export const withoutPicture = (t: string) => t.replace(/\s*\[[^[\]]{12,}\]/g, '').trim();
 
 type KeyPoint = KeyItem['points'][number];
 export interface KeyLine extends KeyPoint { sub: string | null }
@@ -106,14 +112,19 @@ function bohrSvg(b: Bohr): string {
  * The printout: a clean A4 page in a new tab, the print window opens by itself ("Save as PDF"). Heading = our name and
  * website, then the school, chapter and faculty. "DRAFT" until the teacher approves. `fmt` writes formulas (CO₂).
  */
-export function printKey(head: KeyHeading, items: KeyItem[], approved: string | null, fmt: (t: string) => string) {
-  const t = (s: string) => esc(fmt(s));
+export function printKey(head: KeyHeading, items: KeyItem[], approved: string | null, fmt: (t: string) => string, pictures: Record<string, string> = {}) {
+  const t = (s: string) => (fmt !== chemText ? esc(fmt(s)) : equationPieces(s).map((p) => (typeof p === 'string' ? esc(fmt(p))
+    : `<span class="eq">${esc(fmt(p.left))}<span class="arrow"><small>${p.over}</small></span>${esc(fmt(p.right))}</span>`)).join(''));
   const total = items.reduce((s, i) => s + i.marks, 0);
   const lines = [head.test, head.subject, classLabel(head.className), `${showMarks(head.maxMarks || total)} marks`].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
   const cite = (c: string | null) => (c ? ` <span class="ncert">${esc(c)}</span>` : '');
   let passage = '';
   const body = items.map((q) => {
-    const intro = q.passage && q.passage !== passage ? `<p class="passage">${t(q.passage)}</p>` : '';
+    const src = pictures[q.id];
+    const words = (s: string) => t(src ? withoutPicture(s) : s);
+    const picture = src ? `<figure class="pic"><img src="${src}" alt=""></figure>` : '';
+    const first = q.passage && q.passage !== passage;
+    const intro = first ? `<div class="passage">${words(q.passage)}${picture}</div>` : '';
     passage = q.passage;
     const options = q.options.length ? `<p class="options">${q.options.map((o) => `<span>(${esc(o.letter)}) ${t(o.text)}</span>`).join('')}</p>` : '';
     const right = q.options.find((o) => o.letter.toLowerCase().includes(q.option))?.text ?? '';
@@ -124,9 +135,10 @@ export function printKey(head: KeyHeading, items: KeyItem[], approved: string | 
         if (g.part && g.lines.length > 1) return `<li class="part"><b class="pno">(${esc(g.part)})</b><ol>${g.lines.map((l) => row(l, l.sub ? `<b class="sub">(${l.sub})</b>` : '')).join('')}</ol></li>`;
         return g.lines.map((l, i) => row(l, g.part && i === 0 ? `<b class="pno">(${esc(g.part)})</b>` : '')).join('');
       }).join('')}</ol>`;
-    const drawing = q.bohr ? bohrSvg(q.bohr) : q.diagram ? `<p class="why"><b>Diagram:</b> ${t(q.diagram)}</p>` : '';
+    const ionic = ionicOf(q);
+    const drawing = q.bohr ? bohrSvg(q.bohr) : ionic.length ? ionic.map((c) => `<figure class="dots">${dotDiagramSvg(c)}<figcaption>${esc(dotCaption(c))}</figcaption></figure>`).join('') : q.diagram ? `<p class="why"><b>Diagram:</b> ${t(q.diagram)}</p>` : '';
     const flag = !approved && waiting(q) ? `<p class="flag">Please check: ${t(q.notes[0] ?? '')}</p>` : '';
-    return `${intro}<section><p class="question"><b class="no">Q${esc(q.id)}</b><span>${t(q.question)}</span><em>[${showMarks(q.marks)}]</em></p>${options}<div class="answer">${answer}${drawing}${flag}</div></section>`;
+    return `${intro}<section><p class="question"><b class="no">Q${esc(q.id)}</b><span>${words(q.question)}</span><em>[${showMarks(q.marks)}]</em></p>${q.passage ? '' : picture}${options}<div class="answer">${answer}${drawing}${flag}</div></section>`;
   }).join('');
   const origin = window.location.origin;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Answer key${head.school ? ` - ${esc(head.school)}` : ''} - VigyanVerse AI</title>
@@ -153,6 +165,9 @@ export function printKey(head: KeyHeading, items: KeyItem[], approved: string | 
   .ncert { display: inline-block; padding: 0 7px; border-radius: 9px; background: #fbe6a2; color: #6b4a12 !important; font: bold 8.5pt Arial, sans-serif; white-space: nowrap; }
   .flag { margin-top: 5px; padding: 3px 8px; background: #fff1d6; color: #8a4b06; font-size: 10pt; }
   figure { margin: 6px 0 0; text-align: center; color: #221e17; } figcaption { font-size: 10pt; }
+  li span.eq, .eq { display: inline-block; flex: none; white-space: nowrap; font-size: 1.06em; } .arrow { display: inline-block; position: relative; min-width: 40px; margin: 0 7px; padding: 0 7px 0 3px; text-align: center; vertical-align: .28em; line-height: 1; border-bottom: 1.3px solid; }
+  .arrow small { display: block; min-height: 3px; padding-bottom: 2px; font-size: 8pt; font-style: italic; } .arrow::after { content: ""; position: absolute; right: 0; bottom: -3.7px; width: 5px; height: 5px; border: solid; border-width: 1.3px 1.3px 0 0; transform: rotate(45deg); }
+  .pic img { max-width: 78mm; max-height: 62mm; } .dots svg { width: 108mm; max-width: 100%; }
   .foot { margin-top: 14px; padding-top: 6px; border-top: 1px solid #b89c6e; font-size: 9.5pt; color: #6b5434; text-align: center; }
   @media screen { body { padding: 20px; } }
 </style></head><body>

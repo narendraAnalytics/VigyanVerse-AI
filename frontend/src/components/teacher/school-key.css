@@ -122,6 +122,16 @@
 .sk-note summary { cursor: pointer; font-weight: 600; }
 .sk-note details ul { list-style: disc; padding-left: 1.1rem; }
 .sk-note .sk-btn { margin-top: .45rem; background: #fffaf0; }
+/* an equation: the two sides with a drawn arrow, "Heat" over it; it never breaks in the middle unless the page is narrow */
+.sk-eq { display: inline-block; max-width: 100%; font-size: 1.06em; }
+.sk-eq-arrow { display: inline-block; position: relative; min-width: 2.6rem; margin: 0 .5rem; padding: 0 .45rem 0 .2rem; text-align: center; vertical-align: .28em; line-height: 1; border-bottom: 1.4px solid; }
+.sk-eq-arrow small { display: block; min-height: 3px; padding-bottom: 2px; font-size: .7em; font-style: italic; }
+.sk-eq-arrow::after { content: ""; position: absolute; right: 0; bottom: -3.7px; width: 6px; height: 6px; border: solid; border-width: 1.4px 1.4px 0 0; transform: rotate(45deg); }
+.sk-paper-pic { display: block; width: auto; max-width: min(100%, 17rem); max-height: 13rem; margin: .5rem auto; padding: .4rem; border: 1px solid rgb(34 30 23 / .18); border-radius: 8px; background: #fff; }
+.sk-from-paper { margin-top: .5rem; }
+.sk-from-paper figcaption { display: flex; gap: .35rem; align-items: center; font-size: .82rem; font-weight: 600; color: #6b6458; }
+.sk-dots-pic { margin: .6rem 0 .2rem; padding: .5rem .6rem; border-radius: 8px; background: #fffdf6; text-align: center; font-size: .8rem; color: var(--ink); }
+.sk-dots-pic svg { display: block; width: 100%; max-width: 27rem; height: auto; margin: 0 auto .3rem; }
 .sk-bohr { margin: .4rem auto; width: 10rem; text-align: center; font-size: .82rem; color: var(--ink); }
 
 .sk-edit { display: grid; gap: .5rem; color: var(--ink); }

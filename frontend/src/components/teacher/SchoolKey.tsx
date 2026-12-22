@@ -8,18 +8,28 @@ import { clsx } from 'clsx';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, FileUp, Image as PictureIcon, LoaderCircle, PenLine, Plus, Printer, ScanLine, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { usePreview } from '@/components/book/page-context';
-import { chemText } from '@/components/sections/MockExam';
+import { chemText } from '@/lib/chem-text';
 import { TeacherGate } from '@/components/sections/Teacher';
-import { bohrDots, classLabel, keyPages, keyParts, marksWord, printKey, showMarks, SITE, waiting, type Bohr, type KeyHeading, type KeyItem } from '@/lib/school-key';
+import { bohrDots, classLabel, keyPages, keyParts, marksWord, printKey, showMarks, SITE, waiting, withoutPicture, type Bohr, type KeyHeading, type KeyItem } from '@/lib/school-key';
 import {
   approveKey, clearSchoolKey, goToKeyPage, goToQuestion, markPrinted, pickPaper, readPaper, saveAnswer, schoolKey, setHead, setQuestionMarks, writeKey,
 } from '@/lib/school-key-store';
+import { dotCaption, dotDiagramSvg, ionicOf } from '@/lib/dot-diagram';
+import { equationPieces } from '@/lib/equation';
 import { useStore } from '@/lib/store';
 import './school-key.css';
 
 const plain = (t: string) => t;
 /** Formulas get their small numbers (CO₂) on chemistry papers only: in Physics V2 and R1 stay as they are. */
 const textFor = (head: KeyHeading | null) => (/chem/i.test(head?.subject ?? '') ? chemText : plain);
+
+/** A sentence of the key: formulas with small numbers, and equations with a real arrow (chemistry papers only). */
+function Txt({ t, fmt }: { t: string; fmt: (t: string) => string }) {
+  if (fmt !== chemText) return <>{t}</>;
+  return <>{equationPieces(t).map((p, i) => (typeof p === 'string' ? fmt(p) : (
+    <span key={i} className="sk-eq">{fmt(p.left)}<span className="sk-eq-arrow"><small>{p.over}</small><span className="sr-only"> gives </span></span>{fmt(p.right)}</span>
+  )))}</>;
+}
 
 export function SchoolKeyLeft() {
   return <TeacherGate title="Other schools"><LeftPage /></TeacherGate>;
@@ -208,7 +218,7 @@ function KeyHead({ head, total }: { head: KeyHeading; total: number }) {
 const colour = (i: KeyItem) => (waiting(i) ? 'sk-is-check' : i.teacher === 'edited' ? 'sk-is-edited' : 'sk-is-ok');
 
 function QuestionsPage() {
-  const { head, items, page } = useStore(schoolKey);
+  const { head, items, page, pictures } = useStore(schoolKey);
   const pages = keyPages(items);
   const shown = pages[page] ?? [];
   const fmt = textFor(head);
@@ -228,11 +238,15 @@ function QuestionsPage() {
       <Turn>
         {shown.map((n, k) => {
           const q = items[n];
+          const src = pictures[q.id];
+          const words = (t: string) => fmt(src ? withoutPicture(t) : t);
+          const picture = src && <PaperPicture src={src} words={q.picture} />;
           return (
             <section key={q.id} className="sk-q">
-              {q.passage && q.passage !== items[shown[k - 1]]?.passage && <p className="sk-passage">{fmt(q.passage)}</p>}
-              <div className="sk-q-line"><b>Q{q.id}</b><p>{fmt(q.question)}</p><em>{marksWord(q.marks)}</em></div>
-              {q.options.length > 0 && <ul>{q.options.map((o) => <li key={o.letter}>({o.letter}) {fmt(o.text)}</li>)}</ul>}
+              {q.passage && q.passage !== items[shown[k - 1]]?.passage && <><p className="sk-passage">{words(q.passage)}</p>{picture}</>}
+              <div className="sk-q-line"><b>Q{q.id}</b><p><Txt t={src ? withoutPicture(q.question) : q.question} fmt={fmt} /></p><em>{marksWord(q.marks)}</em></div>
+              {!q.passage && picture}
+              {q.options.length > 0 && <ul>{q.options.map((o) => <li key={o.letter}>({o.letter}) <Txt t={o.text} fmt={fmt} /></li>)}</ul>}
             </section>
           );
         })}
@@ -242,7 +256,7 @@ function QuestionsPage() {
 }
 
 function AnswersPage() {
-  const { head, items, page, approved, printed } = useStore(schoolKey);
+  const { head, items, page, approved, printed, pictures } = useStore(schoolKey);
   const pages = keyPages(items);
   const [leaving, setLeaving] = useState(false);
   const fmt = textFor(head);
@@ -250,7 +264,7 @@ function AnswersPage() {
   // like "Done checking" on a student's paper: approve on the LAST page only, after the whole key was read
   const atEnd = page >= pages.length - 1;
   if (!head) return null;
-  const print = () => { printKey(head, items, approved, fmt); markPrinted(); };
+  const print = () => { printKey(head, items, approved, fmt, pictures); markPrinted(); };
   return (
     <div>
       <div className="sk-top">
@@ -262,7 +276,7 @@ function AnswersPage() {
         </span>
       </div>
       <div aria-hidden className="deco-rule mt-3" />
-      <Turn>{(pages[page] ?? []).map((n, k) => <Answer key={items[n].id} q={items[n]} delay={k * 0.08} fmt={fmt} />)}</Turn>
+      <Turn>{(pages[page] ?? []).map((n, k) => <Answer key={items[n].id} q={items[n]} delay={k * 0.08} fmt={fmt} src={pictures[items[n].id]} />)}</Turn>
 
       <div className={clsx('sk-finish', approved && 'sk-finish-done')}>
         {approved ? <p><Check size={16} aria-hidden /> Approved on {approved}.</p>
@@ -287,9 +301,16 @@ function AnswersPage() {
 
 const Cite = ({ text }: { text: string | null }) => (text ? <span className="sk-ncert">{text}</span> : null);
 
-function Answer({ q, delay, fmt }: { q: KeyItem; delay: number; fmt: (t: string) => string }) {
+/** The picture printed on the school's paper, cut out of the PDF. */
+const PaperPicture = ({ src, words }: { src: string; words?: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element -- a data URL made in this tab
+  <img className="sk-paper-pic" src={src} alt={words || 'The picture printed on the paper'} />
+);
+
+function Answer({ q, delay, fmt, src }: { q: KeyItem; delay: number; fmt: (t: string) => string; src?: string }) {
   const [editing, setEditing] = useState(false);
   const right = q.options.find((o) => o.letter.toLowerCase().includes(q.option))?.text ?? '';
+  const ionic = ionicOf(q);
   return (
     <motion.section className={clsx('sk-a', colour(q))} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + delay }}>
       <div className="sk-a-head">
@@ -300,17 +321,24 @@ function Answer({ q, delay, fmt }: { q: KeyItem; delay: number; fmt: (t: string)
       {editing ? <EditAnswer q={q} close={() => setEditing(false)} /> : (
         <>
           {q.type === 'mcq'
-            ? <><p className="sk-right-answer"><b>({q.option || '?'})</b> {fmt(right)} <Cite text={q.cite} /></p>{q.why && <p className="sk-why"><b>Why:</b> {fmt(q.why)}</p>}</>
+            ? <><p className="sk-right-answer"><b>({q.option || '?'})</b> <Txt t={right} fmt={fmt} /> <Cite text={q.cite} /></p>{q.why && <p className="sk-why"><b>Why:</b> <Txt t={q.why} fmt={fmt} /></p>}</>
             : <ul>{keyParts(q.points).map((g, n) => (
               g.part && g.lines.length > 1
-                ? <li key={n} className="sk-part"><b className="sk-part-no">({g.part})</b><ul>{g.lines.map((l, i) => <li key={i}><span>{l.sub && <b className="sk-sub">({l.sub})</b>}{fmt(l.text)} <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)}</ul></li>
-                : g.lines.map((l, i) => <li key={`${n}-${i}`}><span>{g.part && i === 0 && <b className="sk-part-no">({g.part})</b>}{fmt(l.text)} <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)
+                ? <li key={n} className="sk-part"><b className="sk-part-no">({g.part})</b><ul>{g.lines.map((l, i) => <li key={i}><span>{l.sub && <b className="sk-sub">({l.sub})</b>}<Txt t={l.text} fmt={fmt} /> <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)}</ul></li>
+                : g.lines.map((l, i) => <li key={`${n}-${i}`}><span>{g.part && i === 0 && <b className="sk-part-no">({g.part})</b>}<Txt t={l.text} fmt={fmt} /> <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)
             ))}</ul>}
-          {q.bohr ? <BohrDrawing b={q.bohr} /> : q.diagram && <p className="sk-why"><b>Diagram:</b> {fmt(q.diagram)}</p>}
-          {q.picture && <p className="sk-picture"><PictureIcon size={13} aria-hidden /><span><b>From the picture:</b> {fmt(q.picture)}</span></p>}
+          {q.bohr ? <BohrDrawing b={q.bohr} /> : ionic.length > 0 ? ionic.map((c) => (
+            <figure key={dotCaption(c)} className="sk-dots-pic">
+              {/* our own SVG, built from numbers and element symbols only */}
+              <div dangerouslySetInnerHTML={{ __html: dotDiagramSvg(c) }} />
+              <figcaption>{dotCaption(c)}</figcaption>
+            </figure>
+          )) : q.diagram && <p className="sk-why"><b>Diagram:</b> {fmt(q.diagram)}</p>}
+          {src ? <figure className="sk-from-paper"><figcaption><PictureIcon size={13} aria-hidden /> From the picture on the paper</figcaption><PaperPicture src={src} words={q.picture} /></figure>
+            : q.picture && <p className="sk-picture"><PictureIcon size={13} aria-hidden /><span><b>From the picture:</b> {fmt(q.picture)}</span></p>}
           {waiting(q) && (
             <div className="sk-note">
-              <p>{fmt(q.notes[0] ?? '')}</p>
+              <p><Txt t={q.notes[0] ?? ''} fmt={fmt} /></p>
               {q.notes.length > 1 && <details><summary>{q.notes.length - 1} more {q.notes.length === 2 ? 'note' : 'notes'}</summary><ul>{q.notes.slice(1).map((n, i) => <li key={i}>{fmt(n)}</li>)}</ul></details>}
               <button type="button" className="sk-btn sk-small" onClick={() => saveAnswer(q.id, null)}><Check size={13} aria-hidden /> The answer is right</button>
             </div>

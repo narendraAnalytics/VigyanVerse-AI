@@ -5,6 +5,7 @@
 // Steps: read (Edge Function) -> the teacher confirms the list -> solve + check, a few questions per request -> the key.
 import { api, ApiError } from './api';
 import { shrink } from './homework-store';
+import { cutPictures } from './paper-pictures';
 import { createStore } from './store';
 import { onStudentChange, studentGen } from './student-switch';
 import { dayTime, keyPages, waiting, type KeyHeading, type KeyItem, type KeyQuestion } from './school-key';
@@ -25,6 +26,8 @@ export interface SchoolKeyState {
   questions: KeyQuestion[];
   batches: Batch[];
   items: KeyItem[];
+  /** question id -> its printed picture, cut out of the PDF in this tab (lib/paper-pictures.ts) */
+  pictures: Record<string, string>;
   page: number;
   dir: 'fwd' | 'back';
   /** day and time it was approved, as printed */
@@ -34,7 +37,7 @@ export interface SchoolKeyState {
 }
 
 export const schoolKey = createStore<SchoolKeyState>({
-  phase: 'idle', files: [], head: null, questions: [], batches: [], items: [], page: 0, dir: 'fwd', approved: null, printed: false, error: null,
+  phase: 'idle', files: [], head: null, questions: [], batches: [], items: [], pictures: {}, page: 0, dir: 'fwd', approved: null, printed: false, error: null,
 });
 const { get, set } = schoolKey;
 
@@ -87,6 +90,8 @@ export async function readPaper() {
     if (mine !== token()) return;
     const { questions, ...head } = paper;
     set({ phase: 'confirm', head, questions });
+    // a picture that cannot be cut out is no error: its description stays
+    if (files[0].pdf) cutPictures(files[0].data, questions).then((pictures) => { if (mine === token()) set({ pictures }); }, (e) => console.warn('paper pictures', e));
   } catch (e) {
     if (mine === token()) set({ phase: 'idle', error: message(e) });
   }

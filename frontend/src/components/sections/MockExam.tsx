@@ -15,6 +15,7 @@ import { ScanSent, ScanUpload } from '@/components/scan/ScanUpload';
 import { failNote, ScanStatus } from '@/components/scan/ScanStatus';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { TeacherAnswerNote, TeacherReview } from '@/components/teacher/TeacherReview';
+import { chemText } from '@/lib/chem-text';
 import { paperReviews } from '@/lib/teacher-review';
 import { ShownScore, TeacherTag, useShownScore } from '@/components/teacher/TeacherTag';
 import { teacherForSubject } from '@/lib/class-teachers';
@@ -779,26 +780,6 @@ body { padding: 12mm; } .mock-sheet { box-shadow: none !important; margin: 0 !im
   if (w.document.readyState === 'complete') setTimeout(go, 400); else w.addEventListener('load', () => setTimeout(go, 400));
 }
 
-/**
- * Chemical formulae as the NCERT book prints them (owner 2026-12-09: "h2c4, but 2 and 4 must be low"): the number after
- * an element symbol or a closing bracket is written low (C4H8 -> C₄H₈, Ca(OH)2 -> Ca(OH)₂), a charge is written high
- * (Ca2+ -> Ca²⁺, OH- -> OH⁻). Only real element symbols, so "Ch 4", roll numbers or R1 / R2 are never touched; only
- * Chemistry questions use it (Physics keeps V2 / R1 as they are). Display only: the student types normally.
- */
-const ELEMENTS = "H|He|Li|Be|B|C|N|O|F|Ne|Na|Mg|Al|Si|P|S|Cl|Ar|K|Ca|Mn|Fe|Co|Ni|Cu|Zn|Br|Ag|Sn|I|Ba|Pt|Au|Hg|Pb|Cr";
-const SUB = "₀₁₂₃₄₅₆₇₈₉", SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-const toSub = (d: string) => [...d].map((x) => SUB[Number(x)]).join("");
-const toSup = (d: string) => [...d].map((x) => SUP[Number(x)]).join("");
-// Charges first (Ca2+ -> Ca²⁺, Na+ -> Na⁺, OH- -> OH⁻, NH4+ -> NH₄⁺), then the counts (C4H8 -> C₄H₈); a charge is only read
-// when a space / punctuation / the end follows, so "C-C bond" or "H-bond" stay as they are.
-// String.raw: a plain template string eats the backslashes (`d` would become "d").
-const CHARGE = new RegExp(String.raw`(?<![A-Za-z])(OH|NH4|${ELEMENTS})(\d?)([+-])(?=[\s,.;:)]|$)`, "g");
-const COUNT = new RegExp(String.raw`(?<![a-wyz])(${ELEMENTS}|\))(\d{1,2})(?!\d)`, "g");
-export function chemText(text: string): string {
-  let out = text.replace(CHARGE, (_m, el: string, n: string, sign: string) => el + toSup(n) + (sign === "+" ? "⁺" : "⁻"));
-  for (let i = 0; i < 3; i++) out = out.replace(COUNT, (_m, el: string, n: string) => el + toSub(n));
-  return out;
-}
 const plain = (s: string) => s;
 /**
  * After "Re-check this answer" (owner 2026-12-16: "Re-checked: 1 → 1" looked like nothing happened): a friendly note,
