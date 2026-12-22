@@ -161,7 +161,7 @@ describe('school key: check', () => {
   it('unreadable, picture, missing marks and wrong sums are flagged', async () => {
     const k = s({ points: [{ text: 'n = 35 − 17 = 16', marks: 1 }] });
     const [i] = await check([q({ text: 'Find [unreadable]', figure: true, marks: 0 })], [k], [k], aic({ compare: agree }));
-    expect(i.notes).toHaveLength(5); // unreadable, picture, no marks, the points do not add up, calculator
+    expect(i.notes).toHaveLength(4); // unreadable, no marks, the points do not add up, calculator
   });
   it('part marks come from the paper (owner 2026-12-22)', async () => {
     const text = 'The diagram shows refining. [DC supply: + on the left (a) and - on the right.] (a) Identify P and Q. [1] (b) Name R. [1] (c) What happens to impurities? [1]';
@@ -203,6 +203,23 @@ describe('school key: check', () => {
     await check([q({ text: 'Draw the electron-dot structures. [1]' })], [k], [k], aic({ compare: agree, review: () => objection, settle: () => ({ results: [{ id: '1', keyWrong: false, problem: '', fix: '' }] }) }, seen));
     expect(seen.filter((x) => x.includes('eight dots in brackets')).length).toBeGreaterThanOrEqual(4); // 2 reviews + 2 second looks
   });
+  it('a failed service call is tried once more, only with time to spare', async () => {
+    let n = 0;
+    const flaky: AicChatFn = async (model, messages, o) => {
+      n += 1;
+      if (n === 1) throw new Error('aicredits deepseek: HTTP 500');
+      return aic({ solve: () => ({ answers: [written] }) })(model, messages, o);
+    };
+    const calls: KeyCall[] = [];
+    const out = await solveKey(head, [q({})], { aic: flaky }, calls, 20_000);
+    expect(n).toBe(3); // 1 failed + 1 retry + the other examiner
+    expect([out.first.length, out.second.length]).toEqual([1, 1]);
+    expect(calls.filter((c) => c.error?.includes('tried again'))).toHaveLength(1);
+    let m = 0;
+    const down: AicChatFn = async () => { m += 1; throw new Error('aicredits: HTTP 401'); };
+    await solveKey(head, [q({})], { aic: down }, [], 20_000);
+    expect(m).toBe(2); // not a service hiccup: no retry
+  });
   it('a described picture is shown, not flagged (owner 2026-12-22)', async () => {
     const pic = q({ figure: true, text: 'The diagram shows refining of copper. [DC supply: + on the left, - on the right; electrodes P (left) and Q (right) in electrolyte R.] (c) What happens to the impurities? [1]' });
     const [i] = await check([pic], [written], [written], aic({ compare: agree }));
@@ -210,7 +227,9 @@ describe('school key: check', () => {
     expect((await check([q({ text: 'Name the part X. [1]' })], [written], [written], aic({ compare: agree })))[0].picture).toBe('');
     const scheme = q({ figure: true, text: 'Copper is extracted as shown: Cu2S --Heat in air--> Oxide X --Heat with Cu2S--> Copper. Write the formula of X.' });
     expect((await check([scheme], [written], [written], aic({ compare: agree })))[0]).toMatchObject({ status: 'ok', notes: [] });
-    expect((await check([q({ figure: true, text: 'Name the part X.' })], [written], [written], aic({ compare: agree })))[0].status).toBe('check');
+    expect((await check([q({ figure: true, text: 'Name the part X.' })], [written], [written], aic({ compare: agree })))[0].status).toBe('ok'); // copied into the question
+    // the student draws, nothing is printed (Set 4 Q19 (a))
+    expect((await check([q({ figure: true, text: 'Draw a labelled diagram of the apparatus used to refine copper.' })], [written], [written], aic({ compare: agree })))[0]).toMatchObject({ status: 'ok', notes: [] });
   });
   it('NCERT badge: set by code for a Class 10 paper, never for another class', async () => {
     const hit = { content: 'The villi increase the surface area for absorption of digested food.', chapter_number: 5, page_start: 86, page_end: 86 } as unknown as ChunkHit;

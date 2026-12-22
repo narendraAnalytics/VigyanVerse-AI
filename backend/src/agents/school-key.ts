@@ -87,6 +87,8 @@ const RULES = `School rules (the class 9 and 10 books; do not object to an answe
 - Valency is the combining capacity of an atom: the electrons it loses, gains or shares to complete its outermost shell. Never define or explain it as "the number of electrons in the outermost shell".
 - Concentration is the amount of solute in a given amount of SOLUTION (never "or solvent"); solubility is per 100 g of SOLVENT at a given temperature.
 - An ion has a complete outermost shell: Mg2+ is 2,8 (eight electrons in its outermost shell, the L shell), Na+ is 2,8, Cl- is 2,8,8, O2- is 2,8. Never say a positive ion has no outer electrons. In an electron-dot structure a positive ion like Mg2+ is drawn with no dots, and each negative ion like Cl- with eight dots inside square brackets with its charge.
+- Metals in nature (the class 10 book): gold, silver, platinum and copper are found in the free state; copper and silver are also found combined, as sulphide or oxide ores.
+- Alloys (the class 10 book): the electrical conductivity and melting point of an alloy are lower than those of the pure metals. Do not object to an answer that says so.
 - Rusting test (three tubes with iron nails): boiled distilled water with a layer of oil = water but NO air (boiling removes dissolved air, oil keeps air out); water open to air = both; dry air with anhydrous calcium chloride = air but NO water. Only the nail with both air and water rusts.`;
 
 const READ = `You read a school science question paper. Return JSON:
@@ -96,10 +98,13 @@ const READ = `You read a school science question paper. Return JSON:
 school, faculty (the teacher's name), test (like "Revision Test 2"), class, subject, chapter and maxMarks: exactly as printed, "" or 0 if not printed.
 Copy every question exactly, tables as text. Do not answer anything.
 A case question: its shared text once in "passages", then ONE question per part, ids "20(i)", "20(ii)", with passageId "20".
+Any other question with parts (a), (b), ... (no shared case text) stays ONE question: all its parts in "text", marks = the whole question.
 A question with an OR choice is ONE question: both in "text", separated by "OR:", hasOr true.
-marks: for that one question (work it out from the section heading, like "16 x 1/2 = 8 marks").
+marks: for that one question or case part. Marks printed next to it, like [2], come first; only when none are printed work them
+out from the section heading, like "16 x 1/2 = 8 marks".
 figure: true only when the question cannot be answered without a printed picture, graph or diagram; then describe it in "text" inside [ ].
 A reaction scheme, table or flow chart that you copy fully as text is not a picture: figure false.
+A question that asks the student to draw something, with no picture printed, is not a picture question: figure false.
 If something cannot be read write [unreadable]. Never guess. ${PLAIN} ${DATA}`;
 
 const SOLVE = `You are an experienced CBSE science teacher writing the marking key for your own class. Solve each question.
@@ -329,9 +334,20 @@ const letterOf = (s: string) => s.toLowerCase().match(/[a-z]/)?.[0] ?? '';
 
 // ---------------------------------------------------------------------------------------------------------------- calls
 interface AskOptions { maxTokens: number; timeoutMs: number; effort?: 'low' | 'medium' }
+/** A failed service call (HTTP 5xx / 429; AICredits does not bill those) is tried once more, owner 2026-12-22 test run. */
+export const RETRY_AFTER_MS = 1500;
+const retryable = (e: unknown) => /HTTP (5\d\d|429)\b/.test((e as Error)?.message ?? '');
 async function ask<S extends z.ZodType>(deps: KeyDeps, calls: KeyCall[], agent: string, model: string, messages: AicMessage[], schema: S, opts: AskOptions): Promise<z.output<S> | null> {
+  const started = Date.now();
+  const once = (timeoutMs: number) => deps.aic(model, messages, { maxTokens: opts.maxTokens, temperature: 0, json: true, reasoningEffort: opts.effort ?? 'low', timeoutMs });
   try {
-    const r = await deps.aic(model, messages, { maxTokens: opts.maxTokens, temperature: 0, json: true, reasoningEffort: opts.effort ?? 'low', timeoutMs: opts.timeoutMs });
+    const r = await once(opts.timeoutMs).catch(async (e) => {
+      const left = opts.timeoutMs - (Date.now() - started) - RETRY_AFTER_MS;
+      if (!retryable(e) || left < opts.timeoutMs / 2) throw e;
+      calls.push({ agent, model, inputTokens: 0, outputTokens: 0, costInr: 0, latencyMs: 0, error: `${(e as Error).message.slice(0, 120)} (tried again)` });
+      await new Promise((ok) => setTimeout(ok, RETRY_AFTER_MS));
+      return once(left);
+    });
     const p = schema.safeParse(extractJson(r.content));
     calls.push({ agent, model, inputTokens: r.inputTokens, outputTokens: r.outputTokens, costInr: r.costInr, latencyMs: r.latencyMs, error: p.success ? undefined : 'unusable reply' });
     return p.success ? p.data : null;
@@ -465,10 +481,9 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
       option: '', why: '', cite: null, points: [], diagram: '', bohr: null, picture: pictureOf(q), status: 'check', notes,
     };
     if (/\[unreadable\]/i.test([q.text, ...q.options.map((o) => o.text)].join(' '))) notes.push('Part of this question could not be read on the paper.');
-    // a described picture is shown on the answer ("From the picture: ..."), so the teacher sees it without a "Please check"
-    // a drawn arrow scheme copied into the question as text ("Cu2S --Heat in air--> Oxide X") is not missing (Set 2 Q19)
-    const schemeInText = /(?:-{1,2}>|→)/.test(q.text);
-    if (q.figure && !item.picture && !schemeInText) notes.push('This question has a picture that could not be described. Check the answer against the paper.');
+    // A described picture is shown on the answer ("From the picture: ..."), never a "Please check" by itself. A picture with
+    // nothing in [ ] was copied into the question (a scheme, "Draw a labelled diagram", owner test run 2026-12-22): no note.
+    // A picture the reader could not read says [unreadable], which keeps its own note above.
     if (!q.marks) notes.push('The marks for this question were not found on the paper.');
     if (!k) {
       notes.push('No answer was written for this question.');
