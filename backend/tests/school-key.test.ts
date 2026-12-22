@@ -233,6 +233,27 @@ describe('school key: check', () => {
     const keep = () => ({ results: [{ id: '1', keyWrong: false, problem: '', fix: '', option: '' }] });
     expect((await check([mcq], [s({ option: 'c' })], [k2], aic({ settle: keep })))[0]).toMatchObject({ option: 'c', notes: ['The second examiner chose (d): Potassium is 2,8,8,1: four shells.'] });
   });
+  it('written correction: the other answer wins only when BOTH second looks say the key is wrong and it is right (Set 3 Q17)', async () => {
+    const lead = q({ text: 'Carbon can reduce lead oxide but not magnesium oxide. Explain.' });
+    const bad = s({ points: [{ text: 'Carbon is less reactive than lead.', marks: 1 }] });
+    const good = s({ points: [{ text: 'Carbon is more reactive than lead but less reactive than magnesium.', marks: 1 }] });
+    const compare = { results: [{ id: '1', agree: false, note: 'They differ on lead.' }] };
+    const look = (keyWrong: boolean, otherRight: boolean) => ({ results: [{ id: '1', keyWrong, problem: keyWrong ? 'Carbon is more reactive than lead.' : '', fix: '', otherRight }] });
+    const run = async (settle: (m: string) => unknown, b = good, seen: string[] = []) => (await check([lead], [bad], [b], aic({ compare, settle }, seen)))[0];
+    const seen: string[] = [];
+    const fixed = await run(() => look(true, true), good, seen);
+    expect(fixed.points[0].text).toBe(good.points[0].text);
+    expect(fixed).toMatchObject({ status: 'check', notes: ['Corrected after a second look. The first draft was wrong: Carbon is more reactive than lead.'] });
+    expect(seen.at(-1)).toContain('otherAnswer');
+    // one look not sure of the other answer, one look backs the key, or a failed look: the key stays, flagged
+    for (const settle of [(m: string) => look(true, m === HAIKU), (m: string) => look(m === HAIKU, true), (m: string) => (m === HAIKU ? look(true, true) : undefined)]) {
+      const kept = await run(settle);
+      expect(kept.points[0].text).toBe(bad.points[0].text);
+      expect(kept).toMatchObject({ status: 'check', notes: ['Carbon is more reactive than lead.'] });
+    }
+    // an other answer whose marks do not add up is never offered
+    expect((await run(() => look(true, true), s({ points: [{ text: 'More reactive.', marks: 3 }] }))).points[0].text).toBe(bad.points[0].text);
+  });
   it('parts sent as separate answers under one id are merged, never lost', async () => {
     const pa = s({ id: '17', points: [{ text: '(a) Anode: impure silver.', marks: 1 }] });
     const pb = s({ id: '17', points: [{ text: '(b) Anode mud: insoluble impurities.', marks: 1 }], diagram: 'x' });

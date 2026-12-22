@@ -89,7 +89,8 @@ const RULES = `School rules (the class 9 and 10 books; do not object to an answe
 - An ion has a complete outermost shell: Mg2+ is 2,8 (eight electrons in its outermost shell, the L shell), Na+ is 2,8, Cl- is 2,8,8, O2- is 2,8. Never say a positive ion has no outer electrons. In an electron-dot structure a positive ion like Mg2+ is drawn with no dots, and each negative ion like Cl- with eight dots inside square brackets with its charge.
 - Metals in nature (the class 10 book): gold, silver, platinum and copper are found in the free state; copper and silver are also found combined, as sulphide or oxide ores.
 - Alloys (the class 10 book): the electrical conductivity and melting point of an alloy are lower than those of the pure metals. Do not object to an answer that says so.
-- Rusting test (three tubes with iron nails): boiled distilled water with a layer of oil = water but NO air (boiling removes dissolved air, oil keeps air out); water open to air = both; dry air with anhydrous calcium chloride = air but NO water. Only the nail with both air and water rusts.`;
+- Rusting test (three tubes with iron nails): boiled distilled water with a layer of oil = water but NO air (boiling removes dissolved air, oil keeps air out); water open to air = both; dry air with anhydrous calcium chloride = air but NO water. Only the nail with both air and water rusts.
+- Reactivity, most to least: K, Na, Ca, Mg, Al, CARBON, Zn, Fe, Pb, HYDROGEN, Cu, Hg, Ag, Au. Carbon is MORE reactive than zinc, iron, lead and copper, so it reduces their oxides; it is LESS reactive than K, Na, Ca, Mg and Al, so it cannot reduce theirs (they are extracted by electrolysis of the molten chloride, aluminium of its molten oxide).`;
 
 const READ = `You read a school science question paper. Return JSON:
 {"isQuestionPaper":true,"school":"","faculty":"","test":"","class":"","subject":"","chapter":"","maxMarks":0,
@@ -136,11 +137,13 @@ Return JSON {"problems":[{"id":"","problem":"one line","fix":"one line"}]} ${PLA
 // owner 2026-12-21: right answers came with a "Please check" because one model raised a doubt that was itself wrong
 const SETTLE = `Draft answers from a school answer key, each with an objection someone raised. Many objections are mistaken, or only want
 extra detail. "drawing" (when given) is part of the key: what the student must draw. For each one work out the disputed point yourself first, then decide. Return JSON:
-{"results":[{"id":"","work":"the disputed point worked out, one or two lines","keyWrong":false,"problem":"","fix":"","option":""}]}
+{"results":[{"id":"","work":"the disputed point worked out, one or two lines","keyWrong":false,"problem":"","fix":"","option":"","otherRight":false}]}
 keyWrong true: the key has a wrong fact, method, number, unit or conclusion, contradicts the question, or leaves out something the question asks for.
 keyWrong false: the objection is mistaken, or is only about wording, order, extra detail, or a limit that school books themselves give differently.
 When keyWrong is true: "problem" says what is wrong and "fix" what to write instead, one line each.
 "option": only for a multiple-choice question with keyWrong true: the letter of the correct option; else "".
+"otherAnswer" (when given) is another teacher's answer to the same question. "otherRight" true: only when keyWrong is true and EVERY line of
+otherAnswer is correct and it answers all the question asks; else false.
 ${RULES} ${PLAIN} ${DATA}`;
 
 // ----------------------------------------------------------------------------------------------------------- code checks
@@ -409,7 +412,7 @@ export async function solveKey(head: KeyHead, questions: KeyQuestion[], deps: Ke
 
 const Compared = z.object({ results: z.array(z.object({ id: text(16), agree: z.boolean(), note: text(400) })) });
 const Reviewed = z.object({ problems: z.array(z.object({ id: text(16), problem: text(400), fix: text(400) })) });
-const Settled = z.object({ results: z.array(z.object({ id: text(16), keyWrong: z.boolean(), problem: text(400), fix: text(400), option: text(4) })) });
+const Settled = z.object({ results: z.array(z.object({ id: text(16), keyWrong: z.boolean(), problem: text(400), fix: text(400), option: text(4), otherRight: z.boolean().catch(false) })) });
 const oneLine = (p: { problem: string; fix: string }) => (p.fix ? `${p.problem} Suggested: ${p.fix}` : p.problem);
 
 /**
@@ -437,12 +440,15 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
   // the key = the first examiner's answer, unless its written points do not add up and the second's do (owner test run
   // 2026-12-22: the first wrote only part (a) of a 5-mark question)
   const marksOf = new Map(questions.map((q) => [q.id, q]));
+  const short = (q: KeyQuestion, x: KeySolution) => {
+    const f = fitPartMarks(partMarksOf(q), tidyPoints(x.points));
+    return !!marksNote(q, f.points);
+  };
   const answerOf = (id: string) => {
     const a = A.get(id);
     const b = B.get(id);
     const q = marksOf.get(id);
-    const short = (x: KeySolution) => !!marksNote(q!, fitPartMarks(partMarksOf(q!), tidyPoints(x.points)).points);
-    if (a && b && q?.type === 'written' && short(a) && !short(b)) return b;
+    if (a && b && q?.type === 'written' && short(q, a) && !short(q, b)) return b;
     return a ?? b;
   };
   const mcqSplit = (id: string) => !!(A.get(id) && B.get(id) && letterOf(A.get(id)!.option) && letterOf(A.get(id)!.option) !== letterOf(B.get(id)!.option));
@@ -482,12 +488,21 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
   const corrected = new Map<string, { from: string; to: string; why: string }>();
   // the second examiner's other MCQ letter goes to the second look as a doubt (its note is written by code below)
   const otherPick = (q: KeyQuestion) => (q.type === 'mcq' && mcqSplit(q.id) ? [`Another examiner chose (${letterOf(B.get(q.id)!.option)}): ${B.get(q.id)!.why}`] : []);
+  // Written correction (owner 2026-12-22, Set 3 Q17: "carbon is less reactive than lead" was caught but stayed in the key):
+  // the other examiner's whole answer replaces the key's only when BOTH second looks say the key is wrong AND that one is right.
+  const rewritten = new Map<string, { by: KeySolution; why: string }>();
+  const otherAnswer = (q: KeyQuestion): KeySolution | null => {
+    if (q.type !== 'written') return null;
+    const other = answerOf(q.id) === A.get(q.id) ? B.get(q.id) : A.get(q.id);
+    return other && !short(q, other) ? other : null;
+  };
   const doubted = questions.filter((q) => (objections.get(q.id)!.length || otherPick(q).length) && answerOf(q.id));
   const timeLeft = Math.min(60_000, timeoutMs - (Date.now() - started));
   if (doubted.length && timeLeft > 0) {
     const doubts = JSON.stringify(doubted.map((q) => {
       const k = answerOf(q.id)!;
-      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}), objections: [...objections.get(q.id)!, ...otherPick(q)] };
+      const other = otherAnswer(q);
+      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}), objections: [...objections.get(q.id)!, ...otherPick(q)], ...(other ? { otherAnswer: brief(other) } : {}) };
     }));
     const looks = await Promise.all([AIC_MODELS.keyMain, AIC_MODELS.keySecond].map((model) => ask(deps, calls, 'school_key_settle', model, [
       { role: 'system', content: SETTLE }, { role: 'user', content: headLine(head) + doubts },
@@ -497,6 +512,10 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
       const other = q.type === 'mcq' && mcqSplit(q.id) ? letterOf(B.get(q.id)!.option) : '';
       if (other && q.options.some((o) => letterOf(o.letter) === other) && said.every((x) => x?.keyWrong && letterOf(x.option) === other)) {
         corrected.set(q.id, { from: letterOf(A.get(q.id)!.option), to: other, why: said[0]!.problem || B.get(q.id)!.why });
+        objections.set(q.id, []);
+      }
+      else if (otherAnswer(q) && said.every((x) => x?.keyWrong && x.otherRight)) {
+        rewritten.set(q.id, { by: otherAnswer(q)!, why: said.find((x) => x!.problem)?.problem ?? '' });
         objections.set(q.id, []);
       }
       // gone only when BOTH say the key is right; a look that failed or skipped the question clears nothing
@@ -511,7 +530,8 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
   return questions.map((q, i) => {
     const a = A.get(q.id);
     const b = B.get(q.id);
-    const written = answerOf(q.id);
+    const redo = rewritten.get(q.id);
+    const written = redo?.by ?? answerOf(q.id);
     const fitted = written ? fitPartMarks(partMarksOf(q), tidyPoints(written.points)) : null;
     const k = written && { ...written, points: fitted!.points };
     const notes: string[] = [];
@@ -545,6 +565,7 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
       const m = fitted!.notes.length ? null : marksNote(q, k.points);
       notes.push(...fitted!.notes);
       if (m) notes.push(m);
+      if (redo) notes.push(`Corrected after a second look. The first draft was wrong${redo.why ? `: ${redo.why}` : '.'}`);
       if (a && b && !agreed.has(q.id)) notes.push('The two answers could not be compared.');
     }
     if (!a || !b) notes.push('Only one examiner answered this question.');
