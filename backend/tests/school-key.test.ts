@@ -163,6 +163,12 @@ describe('school key: check', () => {
     const [i] = await check([q({ text: 'Find [unreadable]', figure: true, marks: 0 })], [k], [k], aic({ compare: agree }));
     expect(i.notes).toHaveLength(5); // unreadable, picture, no marks, the points do not add up, calculator
   });
+  it('a described picture is shown, not flagged (owner 2026-12-22)', async () => {
+    const pic = q({ figure: true, text: 'The diagram shows refining of copper. [DC supply: + on the left, - on the right; electrodes P (left) and Q (right) in electrolyte R.] (c) What happens to the impurities? [1]' });
+    const [i] = await check([pic], [written], [written], aic({ compare: agree }));
+    expect(i).toMatchObject({ status: 'ok', notes: [], picture: 'DC supply: + on the left, - on the right; electrodes P (left) and Q (right) in electrolyte R.' });
+    expect((await check([q({ text: 'Name the part X. [1]' })], [written], [written], aic({ compare: agree })))[0].picture).toBe('');
+  });
   it('NCERT badge: set by code for a Class 10 paper, never for another class', async () => {
     const hit = { content: 'The villi increase the surface area for absorption of digested food.', chapter_number: 5, page_start: 86, page_end: 86 } as unknown as ChunkHit;
     const get = async () => [hit];

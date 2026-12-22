@@ -106,6 +106,17 @@
 .sk-a > ul > li > span { flex: 1; min-width: 0; }
 .sk-a > ul em { font-style: normal; font-weight: 700; color: #9c4a12; }
 .sk-ncert { display: inline-block; padding: 0 .5rem; border-radius: 999px; background: #fbe6a2; color: #6b4a12; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.sk-a > ul > li.sk-part { display: block; }
+.sk-part > ul { margin: .1rem 0 0 1.6rem; }
+.sk-part > ul > li { display: flex; gap: .8rem; padding: .12rem 0; }
+.sk-part > ul > li + li { border-top: 1px dotted rgb(31 122 77 / .3); }
+.sk-part > ul > li > span { flex: 1; min-width: 0; }
+.sk-part > ul em { font-style: normal; font-weight: 700; color: #9c4a12; }
+.sk-part-no { display: inline-block; min-width: 1.6rem; font-weight: 700; color: #1f5f5b; }
+.sk-sub { display: inline-block; min-width: 2.1rem; font-weight: 600; color: #4b6b5a; }
+.sk-picture { display: flex; gap: .35rem; align-items: flex-start; margin-top: .35rem; font-size: .82rem; color: #6b6458; }
+.sk-picture svg { flex: none; margin-top: .2rem; opacity: .75; }
+.sk-picture b { font-weight: 600; }
 .sk-note { margin-top: .5rem; padding: .45rem .6rem; border-radius: 8px; background: #fde9c0; color: #6b3d05; font-size: .86rem; }
 .sk-note details { margin-top: .2rem; }
 .sk-note summary { cursor: pointer; font-weight: 600; }

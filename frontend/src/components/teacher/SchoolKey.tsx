@@ -6,11 +6,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Check, ChevronLeft, ChevronRight, FileUp, LoaderCircle, PenLine, Plus, Printer, ScanLine, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, FileUp, Image as PictureIcon, LoaderCircle, PenLine, Plus, Printer, ScanLine, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { usePreview } from '@/components/book/page-context';
 import { chemText } from '@/components/sections/MockExam';
 import { TeacherGate } from '@/components/sections/Teacher';
-import { bohrDots, classLabel, keyPages, marksWord, printKey, showMarks, SITE, waiting, type Bohr, type KeyHeading, type KeyItem } from '@/lib/school-key';
+import { bohrDots, classLabel, keyPages, keyParts, marksWord, printKey, showMarks, SITE, waiting, type Bohr, type KeyHeading, type KeyItem } from '@/lib/school-key';
 import {
   approveKey, clearSchoolKey, goToKeyPage, goToQuestion, markPrinted, pickPaper, readPaper, saveAnswer, schoolKey, setHead, setQuestionMarks, writeKey,
 } from '@/lib/school-key-store';
@@ -301,8 +301,13 @@ function Answer({ q, delay, fmt }: { q: KeyItem; delay: number; fmt: (t: string)
         <>
           {q.type === 'mcq'
             ? <><p className="sk-right-answer"><b>({q.option || '?'})</b> {fmt(right)} <Cite text={q.cite} /></p>{q.why && <p className="sk-why"><b>Why:</b> {fmt(q.why)}</p>}</>
-            : <ul>{q.points.map((p, i) => <li key={i}><span>{fmt(p.text)} <Cite text={p.cite} /></span><em>{showMarks(p.marks)}</em></li>)}</ul>}
+            : <ul>{keyParts(q.points).map((g, n) => (
+              g.part && g.lines.length > 1
+                ? <li key={n} className="sk-part"><b className="sk-part-no">({g.part})</b><ul>{g.lines.map((l, i) => <li key={i}><span>{l.sub && <b className="sk-sub">({l.sub})</b>}{fmt(l.text)} <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)}</ul></li>
+                : g.lines.map((l, i) => <li key={`${n}-${i}`}><span>{g.part && i === 0 && <b className="sk-part-no">({g.part})</b>}{fmt(l.text)} <Cite text={l.cite} /></span><em>{showMarks(l.marks)}</em></li>)
+            ))}</ul>}
           {q.bohr ? <BohrDrawing b={q.bohr} /> : q.diagram && <p className="sk-why"><b>Diagram:</b> {fmt(q.diagram)}</p>}
+          {q.picture && <p className="sk-picture"><PictureIcon size={13} aria-hidden /><span><b>From the picture:</b> {fmt(q.picture)}</span></p>}
           {waiting(q) && (
             <div className="sk-note">
               <p>{fmt(q.notes[0] ?? '')}</p>

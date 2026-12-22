@@ -61,6 +61,8 @@ export interface KeyItem {
   option: string; why: string; cite: string | null;
   points: { text: string; marks: number; cite: string | null }[];
   diagram: string; bohr: Bohr | null;
+  /** the reader's words for the printed picture, shown to the teacher (owner 2026-12-22: not a "Please check" by itself) */
+  picture: string;
   status: 'ok' | 'check';
   /** why the teacher should look (empty when ok) */
   notes: string[];
@@ -129,6 +131,13 @@ When keyWrong is true: "problem" says what is wrong and "fix" what to write inst
 ${RULES} ${PLAIN} ${DATA}`;
 
 // ----------------------------------------------------------------------------------------------------------- code checks
+/** What the reader wrote for the printed picture: the [ ... ] parts of the question (marks like [1] and [unreadable] left out). */
+export function pictureOf(q: Pick<KeyQuestion, 'figure' | 'passage' | 'text'>): string {
+  if (!q.figure) return '';
+  const said = [...`${q.passage}\n${q.text}`.matchAll(/\[([^[\]]{12,})\]/g)].map((m) => m[1].trim()).filter((t) => !/unreadable/i.test(t));
+  return [...new Set(said)].join(' ').slice(0, 600);
+}
+
 const SYMBOLS = ['H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne', 'Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar', 'K', 'Ca'];
 /** The Bohr diagram's numbers come from the atomic number by code, never from the model's own shell counts. */
 export function bohrOf(atom: KeySolution['atom']): Bohr | null {
@@ -375,10 +384,11 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
     const notes: string[] = [];
     const item: KeyItem = {
       id: q.id, type: q.type, marks: q.marks, passage: q.passage, question: q.text, options: q.options,
-      option: '', why: '', cite: null, points: [], diagram: '', bohr: null, status: 'check', notes,
+      option: '', why: '', cite: null, points: [], diagram: '', bohr: null, picture: pictureOf(q), status: 'check', notes,
     };
     if (/\[unreadable\]/i.test([q.text, ...q.options.map((o) => o.text)].join(' '))) notes.push('Part of this question could not be read on the paper.');
-    if (q.figure) notes.push('This question has a picture. The examiners only had a description of it.');
+    // a described picture is shown on the answer ("From the picture: ..."), so the teacher sees it without a "Please check"
+    if (q.figure && !item.picture) notes.push('This question has a picture that could not be described. Check the answer against the paper.');
     if (!q.marks) notes.push('The marks for this question were not found on the paper.');
     if (!k) {
       notes.push('No answer was written for this question.');

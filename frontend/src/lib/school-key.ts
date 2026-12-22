@@ -16,9 +16,38 @@ export interface KeyItem {
   option: string; why: string; cite: string | null;
   points: { text: string; marks: number; cite: string | null }[];
   diagram: string; bohr: Bohr | null;
+  /** the reader's words for the printed picture (older keys: missing) */
+  picture?: string;
   status: 'ok' | 'check'; notes: string[];
   /** the teacher looked at it: "Looks right", or changed it */
   teacher?: 'seen' | 'edited';
+}
+
+type KeyPoint = KeyItem['points'][number];
+export interface KeyLine extends KeyPoint { sub: string | null }
+export interface KeyPart { part: string | null; lines: KeyLine[] }
+const PART = /^\s*\(([a-h])\)\s*[:.\-–]?\s*/i;
+const OWN_SUB = /^\s*\((?:i|ii|iii|iv|v|vi|vii|viii)\)/i;
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+/**
+ * Points shown under their part (owner 2026-12-22: "(a), (a), (b), (b)" read badly). Code only, marks untouched: a line
+ * that starts "(a)" opens part (a), lines without a letter carry on in the part above, and a part with more than one
+ * line numbers them (i), (ii), (iii) unless they carry their own. No letters at all = one group, shown as before.
+ */
+export function keyParts(points: KeyPoint[]): KeyPart[] {
+  const parts: KeyPart[] = [];
+  for (const p of points) {
+    const m = PART.exec(p.text);
+    const letter = m ? m[1].toLowerCase() : null;
+    const last = parts.at(-1);
+    const line = { ...p, text: m ? p.text.slice(m[0].length) : p.text, sub: null };
+    if (last && (letter === null || letter === last.part)) last.lines.push(line);
+    else parts.push({ part: letter, lines: [line] });
+  }
+  for (const g of parts) {
+    if (g.part && g.lines.length > 1 && !g.lines.some((l) => OWN_SUB.test(l.text))) g.lines.forEach((l, i) => { l.sub = ROMAN[i] ?? String(i + 1); });
+  }
+  return parts;
 }
 
 export const SITE = 'vigyanverseai.live';
@@ -90,7 +119,11 @@ export function printKey(head: KeyHeading, items: KeyItem[], approved: string | 
     const right = q.options.find((o) => o.letter.toLowerCase().includes(q.option))?.text ?? '';
     const answer = q.type === 'mcq'
       ? `<p class="right"><b>(${esc(q.option || '?')})</b> ${t(right)}${cite(q.cite)}</p>${q.why ? `<p class="why"><b>Why:</b> ${t(q.why)}</p>` : ''}`
-      : `<ol>${q.points.map((p) => `<li><span>${t(p.text)}${cite(p.cite)}</span><em>${showMarks(p.marks)}</em></li>`).join('')}</ol>`;
+      : `<ol>${keyParts(q.points).map((g) => {
+        const row = (l: KeyLine, label: string) => `<li><span>${label}${t(l.text)}${cite(l.cite)}</span><em>${showMarks(l.marks)}</em></li>`;
+        if (g.part && g.lines.length > 1) return `<li class="part"><b class="pno">(${esc(g.part)})</b><ol>${g.lines.map((l) => row(l, l.sub ? `<b class="sub">(${l.sub})</b>` : '')).join('')}</ol></li>`;
+        return g.lines.map((l, i) => row(l, g.part && i === 0 ? `<b class="pno">(${esc(g.part)})</b>` : '')).join('');
+      }).join('')}</ol>`;
     const drawing = q.bohr ? bohrSvg(q.bohr) : q.diagram ? `<p class="why"><b>Diagram:</b> ${t(q.diagram)}</p>` : '';
     const flag = !approved && waiting(q) ? `<p class="flag">Please check: ${t(q.notes[0] ?? '')}</p>` : '';
     return `${intro}<section><p class="question"><b class="no">Q${esc(q.id)}</b><span>${t(q.question)}</span><em>[${showMarks(q.marks)}]</em></p>${options}<div class="answer">${answer}${drawing}${flag}</div></section>`;
@@ -116,6 +149,7 @@ export function printKey(head: KeyHeading, items: KeyItem[], approved: string | 
   .answer { margin: 5px 0 0 38px; padding: 6px 11px; border-left: 4px solid #1f7a4d; border-radius: 0 6px 6px 0; background: #e9f6ee; color: #14532f; }
   .right { font-size: 11.5pt; } .why { margin-top: 2px; color: #7a4a12; font-size: 10.5pt; }
   ol { list-style: none; margin: 0; padding: 0; } li { display: flex; gap: 12px; padding: 2px 0; } li + li { border-top: 1px dotted #a9cdb7; } li span { flex: 1; } li em { color: #9c4a12; }
+  li.part { display: block; } li.part > ol { margin-left: 22px; } .pno { display: inline-block; min-width: 24px; color: #1f5f5b; } .sub { display: inline-block; min-width: 30px; color: #4b6b5a; font-weight: 600; }
   .ncert { display: inline-block; padding: 0 7px; border-radius: 9px; background: #fbe6a2; color: #6b4a12 !important; font: bold 8.5pt Arial, sans-serif; white-space: nowrap; }
   .flag { margin-top: 5px; padding: 3px 8px; background: #fff1d6; color: #8a4b06; font-size: 10pt; }
   figure { margin: 6px 0 0; text-align: center; color: #221e17; } figcaption { font-size: 10pt; }
