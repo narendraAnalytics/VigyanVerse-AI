@@ -51,6 +51,11 @@ describe('school key: code checks', () => {
     expect(fixShells('Sodium (2,8) and Cl (2,8,8) atoms')).toBe('Sodium (2,8,1) and Cl (2,8,7) atoms');
     for (const same of ['Mg2+ (Z = 12): 2,8', 'Mg2+ (2,8) and Cl- (2,8,8)', 'the sodium ion (2,8)', 'Magnesium ion (Z = 12): 2,8', 'X (Z = 12): 2,8 after losing two electrons', 'Mg (Z = 12) loses two electrons and becomes 2,8', 'Na (2,8,1), O (2,6), K: 2,8,8,1', 'CO2: 2,3 points', 'Z = 26: 2,8,14,2']) expect(fixShells(same)).toBe(same);
   });
+  it('fixShells stays fast on long runs of spaces', () => {
+    const t = performance.now();
+    for (const lead of ['Z=1', 'atomic number', 'Na', 'Z=12: 2', 'Z=12: 2,8,2']) expect(fixShells(`${lead}${' '.repeat(790)}x`)).toBe(`${lead}${' '.repeat(790)}x`);
+    expect(performance.now() - t).toBeLessThan(500);
+  });
   it('marksNote adds up each side of an OR', () => {
     const p = (text: string, marks: number) => ({ text, marks });
     expect(marksNote({ marks: 2 }, [p('a', 1), p('b', 1), p('OR: c', 1), p('d', 1)])).toBeNull();

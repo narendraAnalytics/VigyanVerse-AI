@@ -175,9 +175,10 @@ function shellsOf(electrons: number): number[] {
   return shells;
 }
 const NAMES = ['hydrogen', 'helium', 'lithium', 'beryllium', 'boron', 'carbon', 'nitrogen', 'oxygen', 'fluorine', 'neon', 'sodium', 'magnesium', 'aluminium', 'silicon', 'phosphorus', 'sulphur', 'chlorine', 'argon', 'potassium', 'calcium'];
-const CONFIG = String.raw`(\d{1,2}(?:\s*,\s*\d{1,2}){1,3})(?![\d,]*\d)(?!\s*\)?\s*(?:after|when|ion|in the ion))`;
-const LINK = String.raw`\s*\)?\s*(?:[:=,–-]|is|has)?\s*(?:the\s+)?(?:electron(?:ic)?\s+)?(?:configuration|arrangement)?\s*(?:is|of|[:=])?\s*`;
-const BY_Z = new RegExp(String.raw`((?:\bZ\s*=\s*|atomic number\s*(?:is|of|=|:)?\s*)(\d{1,2})${LINK})${CONFIG}`, 'gi');
+const CONFIG = String.raw`(\d{1,2}(?:\s*,\s*\d{1,2}){1,3})(?![\d,]*\d)(?!\s*(?:\)\s*)?(?:after|when|ion|in the ion))`;
+// each optional word owns the space after it: neighbouring \s* made a long run of spaces take minutes (security review)
+const LINK = String.raw`\s*(?:\)\s*)?(?:(?:[:=,–-]|is|has)\s*)?(?:the\s+)?(?:electron(?:ic)?\s+)?(?:(?:configuration|arrangement)\s*)?(?:(?:is|of|[:=])\s*)?`;
+const BY_Z = new RegExp(String.raw`((?:\bZ\s*=\s*|atomic number\s*(?:(?:is|of|=|:)\s*)?)(\d{1,2})${LINK})${CONFIG}`, 'gi');
 const BY_NAME = new RegExp(String.raw`(?<![A-Za-z])((${[...SYMBOLS].sort((a, b) => b.length - a.length).join('|')}|${NAMES.map((n) => `[${n[0].toUpperCase()}${n[0]}]${n.slice(1)}`).join('|')})(?: atom)?\s*[:(=]\s*)${CONFIG}`, 'g');
 /**
  * A neutral atom's configuration, put right from its atomic number (owner 2026-12-22, Set 5 Q21: "X (Z = 12): 2,8").
