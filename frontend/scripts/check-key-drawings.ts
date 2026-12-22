@@ -18,6 +18,7 @@ assert.deepEqual(shown('Draw a labelled diagram of the electrolysis of water.'),
 assert.deepEqual(shown('Draw the electron dot structure of methane and CO2.').sort(), ['Electron-dot structure of carbon dioxide', 'Electron-dot structure of methane']);
 assert.deepEqual(shown('Draw the electron-dot structure of an oxygen molecule.'), ['Electron-dot structure of oxygen']);
 assert.deepEqual(shown('Draw electron-dot structures of sodium and oxygen atoms.', 'dots', 'Na2O forms'), ['Formation of Na₂O']);
+assert.deepEqual(shown('Draw the electron-dot structures of the ions.', 'Na+ with no dots; O2- with eight dots'), [], 'O2- is an ion, not O2');
 assert.deepEqual(shown('How is copper refined by electrolysis?', ''), [], 'no drawing asked');
 assert.deepEqual(shown('Draw the apparatus to show the action of steam on a metal.'), [], 'not known: the words stay');
 console.log('key-drawings: checks passed');

@@ -55,11 +55,11 @@ export function dotDiagramSvg({ metal, nonMetal, m, n }: Ionic): string {
     s += word(MX, y + 7, metal, 20, 'font-weight="bold"') + word(MX, y + 38, shellsOf(mz).join(', '), 10);
     for (let e = 0; e < gives; e++) s += dot(MX + METAL_PLACES[e][0], y + METAL_PLACES[e][1], GIVEN);
     const kept = shellsOf(mz).slice(0, -1).join(', ');
-    s += word(MI, y + 7, metal, 20, 'font-weight="bold"') + word(MI + 21, y - 6, sign(gives, '+'), 12, 'font-weight="bold"') + word(MI, y + 38, kept, 10);
+    s += word(MI, y + 7, metal, 20, 'font-weight="bold"') + word(MI + 21, y - 6, sign(gives, '+'), 12, 'font-weight="bold"') + word(MI, y + 38, `${kept} · cation`, 10);
   }
   for (const y of otherYs) {
     s += word(NX, y + 7, nonMetal, 20, 'font-weight="bold"') + word(NX, y + 38, shellsOf(nz).join(', '), 10);
-    s += word(NI, y + 7, nonMetal, 20, 'font-weight="bold"') + word(NI, y + 42, [...shellsOf(nz).slice(0, -1), 8].join(', '), 10);
+    s += word(NI, y + 7, nonMetal, 20, 'font-weight="bold"') + word(NI, y + 42, `${[...shellsOf(nz).slice(0, -1), 8].join(', ')} · anion`, 10);
     PLACES.forEach(([dx, dy], k) => {
       if (k >= needs) s += dot(NX + dx, y + dy, OWN);
       s += dot(NI + dx, y + dy, k < needs ? GIVEN : OWN);
@@ -81,4 +81,11 @@ export function dotDiagramSvg({ metal, nonMetal, m, n }: Ionic): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 446 ${height}" font-family="Arial, sans-serif" role="img" aria-label="Electron-dot structures of ${metal} and ${nonMetal}: ${m} ${metal} and ${n} ${nonMetal}">${s}</svg>`;
 }
 const low = (n: number) => (n > 1 ? '₀₁₂₃₄₅₆₇₈₉'[n] : '');
+/** What the picture shows, in words: the answer-key checker judges THIS, not the model's own drawing note (Set 4 Q18). */
+export function dotWords({ metal, nonMetal, m, n }: Ionic): string {
+  const gives = outer(METALS[metal]), has = outer(NON_METALS[nonMetal]), needs = 8 - has;
+  return `Atoms: ${m} ${metal} (${shellsOf(METALS[metal]).join(',')}) with ${gives} outer dot(s) each and ${n} ${nonMetal} (${shellsOf(NON_METALS[nonMetal]).join(',')}) with ${has} outer dots each. `
+    + `One arrow for each electron that moves: ${gives} from each ${metal}, ${m * gives} in all, to ${nonMetal}. `
+    + `Ions: ${m} ${metal}${sign(gives, '+')} with no dots, labelled cation, and ${n} ${nonMetal}${sign(needs, '-')} in square brackets with 8 dots, labelled anion.`;
+}
 export const dotCaption = (c: Ionic) => `Formation of ${c.metal}${low(c.m)}${c.nonMetal}${low(c.n)}. Dots = outer electrons; orange = the electrons that move.`;

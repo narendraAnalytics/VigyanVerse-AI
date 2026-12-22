@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bohrOf, byId, checkKey, distillationNote, fitPartMarks, fixPartTotals, partMarksOf, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
+import { bohrOf, byId, checkKey, drawingShown, distillationNote, fitPartMarks, fixPartTotals, partMarksOf, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
 import type { AicChatFn } from '../src/shared/aicredits.ts';
 import type { ChunkHit } from '../src/shared/retrieval.ts';
 
@@ -202,6 +202,20 @@ describe('school key: check', () => {
     const objection = { problems: [{ id: '1', problem: 'No dot structures', fix: 'Draw them' }] };
     await check([q({ text: 'Draw the electron-dot structures. [1]' })], [k], [k], aic({ compare: agree, review: () => objection, settle: () => ({ results: [{ id: '1', keyWrong: false, problem: '', fix: '' }] }) }, seen));
     expect(seen.filter((x) => x.includes('eight dots in brackets')).length).toBeGreaterThanOrEqual(4); // 2 reviews + 2 second looks
+  });
+  it('the checker judges the picture on the page, not the hidden drawing note (Set 4 Q18)', async () => {
+    const na2o = q({ text: 'Draw the electron-dot structures of sodium and oxygen. Show how sodium oxide forms.' });
+    const k = s({ points: [{ text: 'Two Na give one electron each to O, forming Na2O.', marks: 1 }], diagram: 'Draw two arrows from each Na atom.' });
+    const words = drawingShown(na2o, k);
+    expect(words).toContain('1 from each Na, 2 in all, to O');
+    expect(words).toContain('2 Na+ with no dots, labelled cation, and 1 O2- in square brackets with 8 dots, labelled anion');
+    const seen: string[] = [];
+    await check([na2o], [k], [k], aic({ compare: agree, review: () => ({ problems: [{ id: '1', problem: 'x', fix: '' }] }), settle: () => ({ results: [] }) }, seen));
+    expect(seen).toHaveLength(5); // compare, 2 reviews, 2 second looks
+    for (const x of seen) { expect(x).toContain('FINISHED PICTURE'); expect(x).not.toContain('two arrows from each'); }
+    // nothing drawn by code: the note is what the teacher sees, so it is judged
+    expect(drawingShown(q({ text: 'Draw the action of steam on a metal.' }), s({ diagram: 'A tube with wet glass wool.' }))).toBe('A tube with wet glass wool.');
+    expect(drawingShown(q({}), s({ diagram: 'x', atom: { z: 12, a: 24, charge: 0 } }))).toBe('FINISHED PICTURE: Bohr diagram of Mg: 12 protons, 12 neutrons, electrons in shells 2, 8, 2.');
   });
   it('a failed service call is tried once more, only with time to spare', async () => {
     let n = 0;

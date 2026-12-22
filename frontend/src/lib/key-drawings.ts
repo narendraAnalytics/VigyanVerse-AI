@@ -2,10 +2,11 @@
 // the same every time, never a model's picture: ionic dot structures (dot-diagram.ts), molecules, and the standard apparatus
 // of the Class 10 chemistry book. Anything not here keeps the key's words. Checks: scripts/check-key-drawings.ts.
 import { tidyFormulas } from './chem-text';
-import { ASKED, dotCaption, dotDiagramSvg, ionicOf } from './dot-diagram';
+import { ASKED, dotCaption, dotDiagramSvg, dotWords, ionicOf } from './dot-diagram';
 import type { KeyItem } from './school-key';
 
-export interface Drawing { svg: string; caption: string }
+/** words = what the picture shows, for the answer-key checker (backend agents/school-key.ts imports drawingsOf) */
+export interface Drawing { svg: string; caption: string; words: string }
 type Asked = Pick<KeyItem, 'type' | 'question' | 'diagram' | 'bohr' | 'points'>;
 
 const INK = '#221e17', ONE = '#1f5f5b', TWO = '#c4511f';
@@ -75,13 +76,15 @@ export function moleculeDrawing(formula: string): Drawing & { counts: number[] }
   const body = atoms.map((a) => `<circle cx="${a.x}" cy="${a.y}" r="${radius(a.s)}" fill="none" stroke="#8a96ad" stroke-width="1.4"/><text x="${a.x}" y="${a.y + 6}" ${mid} ${bold} font-size="17" fill="${INK}">${a.s}</text>`).join('')
     + dots.map(([x, y, c]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${c}"/>`).join('');
   const low = formula.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]);
-  return { counts, svg: svgOf(width, h, `Electron-dot structure of ${m.name}`, `<g transform="${move}">${body}</g>`), caption: `Electron-dot structure of ${m.name}, ${low}. Dots where two circles overlap = shared electrons.` };
+  return { counts, svg: svgOf(width, h, `Electron-dot structure of ${m.name}`, `<g transform="${move}">${body}</g>`), caption: `Electron-dot structure of ${m.name}, ${low}. Dots where two circles overlap = shared electrons.`,
+    words: `Electron-dot structure of ${m.name} (${formula}): atoms ${atoms.map((a) => a.s).join(', ')}; shared pairs: ${m.rest.map(([s, on, , pairs]) => `${atoms[on].s}-${s} ${pairs}`).join(', ')}; electrons round each atom, shared ones counted: ${counts.join(', ')}.` };
 }
 
 function moleculesOf(q: Asked): string[] {
   const words = tidyFormulas(`${q.question} ${q.diagram}`);
   if (!ASKED.test(words)) return [];
-  const found = new Set([...words.matchAll(/(?<![A-Za-z0-9)])(?:[A-Z][a-z]?\d?){1,3}(?![A-Za-z0-9(])/g)].map((m) => m[0]).filter((f) => Object.hasOwn(MOLECULES, f)));
+  // "O2-" is the oxide ion, not an oxygen molecule
+  const found = new Set([...words.matchAll(/(?<![A-Za-z0-9)])(?:[A-Z][a-z]?\d?){1,3}(?![A-Za-z0-9(⁺⁻]|[+\-−–](?![A-Za-z]))/g)].map((m) => m[0]).filter((f) => Object.hasOwn(MOLECULES, f)));
   for (const [f, { name }] of Object.entries(MOLECULES)) {
     // "oxygen" alone may be an atom; "oxygen molecule" and "methane" are not
     const element = /^[A-Z][a-z]?2$/.test(f);
@@ -108,7 +111,8 @@ function refining(): Drawing {
     + text(352, 96, 'Cathode (−)', bold) + text(352, 111, 'pure copper strip') + point(348, 104, 275, 104)
     + text(352, 172, 'Electrolyte', bold) + text(352, 187, 'acidified copper') + text(352, 202, 'sulphate solution') + point(348, 182, 306, 182)
     + text(4, 236, 'Anode mud', bold) + text(4, 251, '(impurities)') + point(80, 243, 166, 246);
-  return { svg: svgOf(460, 262, 'Labelled diagram of the electrolytic refining of copper', s), caption: 'Electrolytic refining of copper.' };
+  return { svg: svgOf(460, 262, 'Labelled diagram of the electrolytic refining of copper', s), caption: 'Electrolytic refining of copper.',
+    words: 'Labelled apparatus: battery; anode (+) of impure copper; cathode (-) a pure copper strip; electrolyte acidified copper sulphate solution; Cu2+ moving from anode to cathode; anode mud (impurities) below the anode.' };
 }
 
 function waterElectrolysis(): Drawing {
@@ -123,18 +127,19 @@ function waterElectrolysis(): Drawing {
     + text(4, 170, 'Cathode (−)', bold) + text(4, 185, 'carbon rod') + point(82, 172, 182, 172)
     + text(352, 170, 'Anode (+)', bold) + text(352, 185, 'carbon rod') + point(348, 172, 278, 172)
     + text(352, 212, 'Acidified water', bold) + point(348, 208, 318, 208);
-  return { svg: svgOf(460, 300, 'Labelled diagram of the electrolysis of water', s), caption: 'Electrolysis of water: twice as much hydrogen as oxygen.' };
+  return { svg: svgOf(460, 300, 'Labelled diagram of the electrolysis of water', s), caption: 'Electrolysis of water: twice as much hydrogen as oxygen.',
+    words: 'Labelled apparatus: 6 V battery; carbon rod cathode (-) with a tube of hydrogen gas (2 volumes); carbon rod anode (+) with a tube of oxygen gas (1 volume); acidified water.' };
 }
 
 /** What to draw for an answer; [] = the key's words stay. */
 export function drawingsOf(q: Asked): Drawing[] {
   if (q.type !== 'written' || q.bohr || !q.diagram) return [];
   const ionic = ionicOf(q);
-  if (ionic.length) return ionic.map((c) => ({ svg: dotDiagramSvg(c), caption: dotCaption(c) }));
+  if (ionic.length) return ionic.map((c) => ({ svg: dotDiagramSvg(c), caption: dotCaption(c), words: dotWords(c) }));
   const all = `${q.question} ${q.diagram}`;
   if (/\b(?:draw|sketch|diagram)/i.test(q.question)) {
     if (/copper/i.test(all) && /refin|purif/i.test(all) && /anode|electroly/i.test(all)) return [refining()];
     if (/electrolysis of (?:acidified )?water|electrolytic decomposition of water/i.test(all)) return [waterElectrolysis()];
   }
-  return moleculesOf(q).map((f) => { const { svg, caption } = moleculeDrawing(f); return { svg, caption }; });
+  return moleculesOf(q).map((f) => { const { svg, caption, words } = moleculeDrawing(f); return { svg, caption, words }; });
 }

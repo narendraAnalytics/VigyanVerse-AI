@@ -12,6 +12,8 @@ import { AIC_MODELS, type AicChatFn, type AicMessage, type AicPart } from '../sh
 import type { ChunkHit } from '../shared/retrieval.ts';
 import { linkPassages, pagesOf, type Passage } from './homework.ts';
 import { extractJson } from './kit.ts';
+// the page's own drawings: the same code decides here what the checker is told is drawn (pure functions, no browser)
+import { drawingsOf } from '../../../frontend/src/lib/key-drawings.ts';
 
 export const MAX_KEY_QUESTIONS = 60;
 export const MAX_KEY_BATCH = 16;
@@ -122,15 +124,20 @@ Give ONE definite answer, the one the school textbook expects: never "also accep
 "atom": only when the asked drawing is the Bohr / electron-shell diagram of one atom or ion: {"z":12,"a":24,"charge":0} (a = null if not known).
 ${RULES} ${PLAIN} ${DATA}`;
 
+const PICTURE = `A "drawing" that starts with "FINISHED PICTURE:" tells what the picture already printed on the key shows. Judge what it
+shows; never object that the picture is missing or only in words.`;
+
 const COMPARE = `Two teachers wrote marking keys for the same written questions, A and B. For each question say whether the
 SCIENCE agrees (same facts, method, numbers and conclusions; wording and mark split may differ). Return JSON:
 {"results":[{"id":"","agree":true,"note":"only if not agree, or if either one is wrong: what differs, in one line, without the names A and B"}]}
+${PICTURE}
 ${PLAIN} ${DATA}`;
 
 const reviewPrompt = (h: KeyHead) => `You are a strict examiner checking a draft answer key for class ${h.className} ${h.subject}, "${h.chapter}". Assume it has
 mistakes. "drawing" (when given) is the part of the key that says what to draw; it counts as part of the answer.
 For every answer test the method, the facts, the numbers and the units against school textbook rules and against
 facts stated elsewhere in the same paper. Report only answers a teacher should change; nothing about style or wording.
+${PICTURE}
 ${RULES}
 Return JSON {"problems":[{"id":"","problem":"one line","fix":"one line"}]} ${PLAIN} ${DATA}`;
 
@@ -142,6 +149,7 @@ keyWrong true: the key has a wrong fact, method, number, unit or conclusion, con
 keyWrong false: the objection is mistaken, or is only about wording, order, extra detail, or a limit that school books themselves give differently.
 When keyWrong is true: "problem" says what is wrong and "fix" what to write instead, one line each.
 "option": only for a multiple-choice question with keyWrong true: the letter of the correct option; else "".
+${PICTURE}
 "otherAnswer" (when given) is another teacher's answer to the same question. "otherRight" true: only when keyWrong is true and EVERY line of
 otherAnswer is correct and it answers all the question asks; else false.
 ${RULES} ${PLAIN} ${DATA}`;
@@ -431,6 +439,19 @@ export function byId(answers: KeySolution[]): Map<string, KeySolution> {
   return m;
 }
 
+/**
+ * What the teacher SEES for "draw": the picture our code draws, in words, else the model's own drawing note. The note is
+ * hidden when code draws, yet the checker judged it (owner 2026-12-22, Set 4 Q18: "two arrows from each Na" flagged under
+ * a correct picture).
+ */
+export function drawingShown(q: Pick<KeyQuestion, 'type' | 'text'>, k: KeySolution): string {
+  if (q.type !== 'written') return k.diagram;
+  const b = bohrOf(k.atom);
+  if (b) return `FINISHED PICTURE: Bohr diagram of ${b.symbol}: ${b.p} protons${b.n == null ? '' : `, ${b.n} neutrons`}, electrons in shells ${b.shells.join(', ')}.`;
+  const drawn = drawingsOf({ type: q.type, question: q.text, diagram: k.diagram, bohr: null, points: k.points.map((p) => ({ ...p, cite: null })) });
+  return drawn.length ? `FINISHED PICTURE: ${drawn.map((d) => d.words).join(' ')}` : k.diagram;
+}
+
 /** Compare, hunt for mistakes, check by code -> the draft key. */
 export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: KeySolution[], second: KeySolution[], deps: KeyDeps, calls: KeyCall[], timeoutMs: number): Promise<KeyItem[]> {
   const started = Date.now();
@@ -453,10 +474,11 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
   };
   const mcqSplit = (id: string) => !!(A.get(id) && B.get(id) && letterOf(A.get(id)!.option) && letterOf(A.get(id)!.option) !== letterOf(B.get(id)!.option));
   const both = questions.filter((q) => q.type === 'written' && A.has(q.id) && B.has(q.id));
-  const brief = (s: KeySolution) => ({ points: s.points, ...(s.diagram ? { diagram: s.diagram } : {}) });
+  const drawing = (q: KeyQuestion, k: KeySolution) => { const d = drawingShown(q, k); return d ? { drawing: d } : {}; };
+  const brief = (q: KeyQuestion, s: KeySolution) => ({ points: s.points, ...drawing(q, s) });
   const draft = JSON.stringify(questions.flatMap((q) => {
     const k = answerOf(q.id);
-    return k ? [{ ...forModel(q), key: q.type === 'mcq' ? k.option : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}) }] : [];
+    return k ? [{ ...forModel(q), key: q.type === 'mcq' ? k.option : k.points.map((p) => p.text), ...drawing(q, k) }] : [];
   }));
   const review = (model: string) => ask(deps, calls, 'school_key_review', model, [
     { role: 'system', content: reviewPrompt(head) }, { role: 'user', content: draft },
@@ -467,7 +489,7 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
     both.length
       ? ask(deps, calls, 'school_key_compare', AIC_MODELS.keySecond, [
         { role: 'system', content: COMPARE },
-        { role: 'user', content: JSON.stringify(both.map((q) => ({ ...forModel(q), A: brief(A.get(q.id)!), B: brief(B.get(q.id)!) }))) },
+        { role: 'user', content: JSON.stringify(both.map((q) => ({ ...forModel(q), A: brief(q, A.get(q.id)!), B: brief(q, B.get(q.id)!) }))) },
       ], Compared, { maxTokens: 12_000, timeoutMs })
       : Promise.resolve(null),
     review(AIC_MODELS.keyMain),
@@ -502,7 +524,7 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
     const doubts = JSON.stringify(doubted.map((q) => {
       const k = answerOf(q.id)!;
       const other = otherAnswer(q);
-      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}), objections: [...objections.get(q.id)!, ...otherPick(q)], ...(other ? { otherAnswer: brief(other) } : {}) };
+      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...drawing(q, k), objections: [...objections.get(q.id)!, ...otherPick(q)], ...(other ? { otherAnswer: brief(q, other) } : {}) };
     }));
     const looks = await Promise.all([AIC_MODELS.keyMain, AIC_MODELS.keySecond].map((model) => ask(deps, calls, 'school_key_settle', model, [
       { role: 'system', content: SETTLE }, { role: 'user', content: headLine(head) + doubts },
