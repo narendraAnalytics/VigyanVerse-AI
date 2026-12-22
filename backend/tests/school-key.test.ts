@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bohrOf, checkKey, distillationNote, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
+import { bohrOf, checkKey, distillationNote, fitPartMarks, fixPartTotals, partMarksOf, isClass10, marksNote, readKeyPaper, solveKey, tidyPoints, wrongSums, type KeyCall, type KeyQuestion, type KeySolution } from '../src/agents/school-key.ts';
 import type { AicChatFn } from '../src/shared/aicredits.ts';
 import type { ChunkHit } from '../src/shared/retrieval.ts';
 
@@ -163,11 +163,54 @@ describe('school key: check', () => {
     const [i] = await check([q({ text: 'Find [unreadable]', figure: true, marks: 0 })], [k], [k], aic({ compare: agree }));
     expect(i.notes).toHaveLength(5); // unreadable, picture, no marks, the points do not add up, calculator
   });
+  it('part marks come from the paper (owner 2026-12-22)', async () => {
+    const text = 'The diagram shows refining. [DC supply: + on the left (a) and - on the right.] (a) Identify P and Q. [1] (b) Name R. [1] (c) What happens to impurities? [1]';
+    const q19 = q({ marks: 3, text, figure: true });
+    expect(partMarksOf(q19)).toEqual([{ part: 'a', marks: 1 }, { part: 'b', marks: 1 }, { part: 'c', marks: 1 }]);
+    expect(partMarksOf({ ...q19, marks: 4 })).toBeNull(); // printed marks must add up
+    expect(partMarksOf({ ...q19, text: '(a) Identify P. [1] (b) Name R.' })).toBeNull(); // every part needs its marks
+    expect(partMarksOf({ ...q19, hasOr: true })).toBeNull();
+    expect(partMarksOf(q({ marks: 2, text: 'Why do villi help absorption? [2]' }))).toBeNull();
+    const P = (t: string, m: number) => ({ text: t, marks: m });
+    // the live slip: no labels, one point per part, (a) got ½
+    const plain = fitPartMarks(partMarksOf(q19), [P('P is impure copper, Q pure copper.', 0.5), P('R is acidified CuSO4.', 1), P('Anode mud.', 1)]);
+    expect(plain).toEqual({ notes: [], points: [P('(a) P is impure copper, Q pure copper.', 1), P('(b) R is acidified CuSO4.', 1), P('(c) Anode mud.', 1)] });
+    // labelled: a one-point part is fixed, a many-point part that does not add up is named
+    const parts = [{ part: 'a', marks: 2 }, { part: 'b', marks: 1 }];
+    expect(fitPartMarks(parts, [P('(a) Roasting', 0.5), P('(a) Excess air', 0.5), P('(b) ZnCO3 -> ZnO + CO2', 2)])).toEqual({
+      points: [P('(a) Roasting', 0.5), P('(a) Excess air', 0.5), P('(b) ZnCO3 -> ZnO + CO2', 1)],
+      notes: ['Part (a): the points add up to 1, but the paper gives 2.'],
+    });
+    expect(fitPartMarks(parts, [P('(a) Roasting', 1), P('Excess air', 1), P('(b) Calcination', 1)]).notes).toEqual([]); // unlabelled line carries on in (a)
+    expect(fitPartMarks(parts, [P('one', 1), P('two', 1), P('three', 1)]).points[0].text).toBe('one'); // counts differ: left alone
+    expect(fitPartMarks(parts, [P('(a) x', 2), P('OR: y', 2)]).points[1].text).toBe('OR: y');
+    const [item] = await check([q19], [s({ points: [P('P is impure copper.', 0.5), P('R is CuSO4.', 1), P('Anode mud.', 1)] })], [s({ points: [P('x', 3)] })], aic({ compare: agree }));
+    expect(item).toMatchObject({ status: 'ok', notes: [] });
+    expect(item.points.map((x) => x.marks)).toEqual([1, 1, 1]);
+  });
+  it('a total read wrong is fixed from the printed part marks only when the paper then adds up', () => {
+    const q18 = q({ id: '18', marks: 2, text: '(a) Term? [1] (b) Property? [1] (c) Explain. [1]' });
+    const rest = q({ id: '17', marks: 22, text: 'Other questions' });
+    expect(fixPartTotals([rest, q18], 25).map((x) => x.marks)).toEqual([22, 3]);
+    expect(fixPartTotals([rest, q18], 24).map((x) => x.marks)).toEqual([22, 2]); // the paper would not add up: unchanged
+    expect(fixPartTotals([rest, q18], 0).map((x) => x.marks)).toEqual([22, 3]); // no printed total
+    expect(fixPartTotals([rest, q({ marks: 3, text: '(a) x [2] (b) y [1]' })], 25).map((x) => x.marks)).toEqual([22, 3]);
+  });
+  it('the mistake hunt and the second look see the drawing line (owner 2026-12-22)', async () => {
+    const seen: string[] = [];
+    const k = s({ points: [{ text: 'Na loses one electron', marks: 1 }], diagram: 'Na+ with no dots; O2- with eight dots in brackets' });
+    const objection = { problems: [{ id: '1', problem: 'No dot structures', fix: 'Draw them' }] };
+    await check([q({ text: 'Draw the electron-dot structures. [1]' })], [k], [k], aic({ compare: agree, review: () => objection, settle: () => ({ results: [{ id: '1', keyWrong: false, problem: '', fix: '' }] }) }, seen));
+    expect(seen.filter((x) => x.includes('eight dots in brackets')).length).toBeGreaterThanOrEqual(4); // 2 reviews + 2 second looks
+  });
   it('a described picture is shown, not flagged (owner 2026-12-22)', async () => {
     const pic = q({ figure: true, text: 'The diagram shows refining of copper. [DC supply: + on the left, - on the right; electrodes P (left) and Q (right) in electrolyte R.] (c) What happens to the impurities? [1]' });
     const [i] = await check([pic], [written], [written], aic({ compare: agree }));
     expect(i).toMatchObject({ status: 'ok', notes: [], picture: 'DC supply: + on the left, - on the right; electrodes P (left) and Q (right) in electrolyte R.' });
     expect((await check([q({ text: 'Name the part X. [1]' })], [written], [written], aic({ compare: agree })))[0].picture).toBe('');
+    const scheme = q({ figure: true, text: 'Copper is extracted as shown: Cu2S --Heat in air--> Oxide X --Heat with Cu2S--> Copper. Write the formula of X.' });
+    expect((await check([scheme], [written], [written], aic({ compare: agree })))[0]).toMatchObject({ status: 'ok', notes: [] });
+    expect((await check([q({ figure: true, text: 'Name the part X.' })], [written], [written], aic({ compare: agree })))[0].status).toBe('check');
   });
   it('NCERT badge: set by code for a Class 10 paper, never for another class', async () => {
     const hit = { content: 'The villi increase the surface area for absorption of digested food.', chapter_number: 5, page_start: 86, page_end: 86 } as unknown as ChunkHit;

@@ -85,7 +85,9 @@ const RULES = `School rules (the class 9 and 10 books; do not object to an answe
 - Particle size: true solution below 1 nm, colloid 1 nm to 1000 nm, suspension above 1000 nm. Colloids and suspensions both show the Tyndall effect; true solutions do not.
 - Gold foil experiment: about 1 in 12000 alpha particles bounced back.
 - Valency is the combining capacity of an atom: the electrons it loses, gains or shares to complete its outermost shell. Never define or explain it as "the number of electrons in the outermost shell".
-- Concentration is the amount of solute in a given amount of SOLUTION (never "or solvent"); solubility is per 100 g of SOLVENT at a given temperature.`;
+- Concentration is the amount of solute in a given amount of SOLUTION (never "or solvent"); solubility is per 100 g of SOLVENT at a given temperature.
+- An ion has a complete outermost shell: Mg2+ is 2,8 (eight electrons in its outermost shell, the L shell), Na+ is 2,8, Cl- is 2,8,8, O2- is 2,8. Never say a positive ion has no outer electrons. In an electron-dot structure a positive ion like Mg2+ is drawn with no dots, and each negative ion like Cl- with eight dots inside square brackets with its charge.
+- Rusting test (three tubes with iron nails): boiled distilled water with a layer of oil = water but NO air (boiling removes dissolved air, oil keeps air out); water open to air = both; dry air with anhydrous calcium chloride = air but NO water. Only the nail with both air and water rusts.`;
 
 const READ = `You read a school science question paper. Return JSON:
 {"isQuestionPaper":true,"school":"","faculty":"","test":"","class":"","subject":"","chapter":"","maxMarks":0,
@@ -97,6 +99,7 @@ A case question: its shared text once in "passages", then ONE question per part,
 A question with an OR choice is ONE question: both in "text", separated by "OR:", hasOr true.
 marks: for that one question (work it out from the section heading, like "16 x 1/2 = 8 marks").
 figure: true only when the question cannot be answered without a printed picture, graph or diagram; then describe it in "text" inside [ ].
+A reaction scheme, table or flow chart that you copy fully as text is not a picture: figure false.
 If something cannot be read write [unreadable]. Never guess. ${PLAIN} ${DATA}`;
 
 const SOLVE = `You are an experienced CBSE science teacher writing the marking key for your own class. Solve each question.
@@ -104,6 +107,8 @@ Use simple school-level English. Return JSON:
 {"answers":[{"id":"","option":"a","why":"","points":[{"text":"","marks":0.5}],"diagram":"","atom":null}]}
 MCQ: "option" is the correct letter, "why" is one or two short lines. Leave points empty.
 Written: "option" empty; "points" is the marking scheme, marks adding up exactly to the question's marks (halves allowed);
+when the paper prints marks for each part, like "(a) ... [1] (b) ... [2]", start every point with its part letter "(a) " and make the
+points of each part add up exactly to that part's printed marks;
 show the working of numericals with units; if there is an OR, give points for both, starting the FIRST point of the second with "OR:" (each side adds up to the marks). Do not repeat the marks inside "text".
 Give ONE definite answer, the one the school textbook expects: never "also acceptable".
 "diagram": only when a drawing is asked: say what must be drawn and labelled.
@@ -116,14 +121,15 @@ SCIENCE agrees (same facts, method, numbers and conclusions; wording and mark sp
 ${PLAIN} ${DATA}`;
 
 const reviewPrompt = (h: KeyHead) => `You are a strict examiner checking a draft answer key for class ${h.className} ${h.subject}, "${h.chapter}". Assume it has
-mistakes. For every answer test the method, the facts, the numbers and the units against school textbook rules and against
+mistakes. "drawing" (when given) is the part of the key that says what to draw; it counts as part of the answer.
+For every answer test the method, the facts, the numbers and the units against school textbook rules and against
 facts stated elsewhere in the same paper. Report only answers a teacher should change; nothing about style or wording.
 ${RULES}
 Return JSON {"problems":[{"id":"","problem":"one line","fix":"one line"}]} ${PLAIN} ${DATA}`;
 
 // owner 2026-12-21: right answers came with a "Please check" because one model raised a doubt that was itself wrong
 const SETTLE = `Draft answers from a school answer key, each with an objection someone raised. Many objections are mistaken, or only want
-extra detail. For each one work out the disputed point yourself first, then decide. Return JSON:
+extra detail. "drawing" (when given) is part of the key: what the student must draw. For each one work out the disputed point yourself first, then decide. Return JSON:
 {"results":[{"id":"","work":"the disputed point worked out, one or two lines","keyWrong":false,"problem":"","fix":""}]}
 keyWrong true: the key has a wrong fact, method, number, unit or conclusion, contradicts the question, or leaves out something the question asks for.
 keyWrong false: the objection is mistaken, or is only about wording, order, extra detail, or a limit that school books themselves give differently.
@@ -246,6 +252,77 @@ export function marksNote(q: { marks: number }, points: { text: string; marks: n
   return bad == null ? null : `The points add up to ${+bad.toFixed(2)}, but the question has ${q.marks}.`;
 }
 
+const PART_AT = /^\s*\(([a-h])\)\s*[:.\-–]?\s*/i;
+const PRINTED = /\[\s*(\d+(?:\.5)?|½)\s*(?:marks?)?\s*\]/gi;
+/**
+ * The marks the paper prints for each part (owner 2026-12-22: a part printed [1] got ½ from the examiner). Only when every
+ * part (a), (b), ... in order has its own printed marks and they add up to the question's marks; else null.
+ */
+export function partMarksOf(q: Pick<KeyQuestion, 'type' | 'hasOr' | 'text' | 'marks'>): { part: string; marks: number }[] | null {
+  const parts = printedParts(q);
+  return parts && Math.abs(sumOf(parts) - q.marks) < 0.001 ? parts : null;
+}
+const sumOf = (parts: { marks: number }[]) => parts.reduce((t, x) => t + x.marks, 0);
+/** Every part (a), (b), ... in order with its own printed marks, else null (no check against the question's total). */
+function printedParts(q: Pick<KeyQuestion, 'type' | 'hasOr' | 'text'>): { part: string; marks: number }[] | null {
+  if (q.type !== 'written' || q.hasOr) return null;
+  const text = q.text.replace(/\[[^[\]]{12,}\]/g, ' '); // the picture's description is not a part
+  const starts = [...text.matchAll(/(?:^|\s)\(([a-h])\)(?=\s)/gi)];
+  if (starts.length < 2) return null;
+  const parts = starts.map((m, i) => {
+    const marks = [...text.slice(m.index, starts[i + 1]?.index ?? text.length).matchAll(PRINTED)].at(-1)?.[1];
+    return { part: m[1].toLowerCase(), marks: marks == null ? NaN : marks === '½' ? 0.5 : Number(marks) };
+  });
+  const inOrder = parts.every((x, i) => x.part === String.fromCharCode(97 + i));
+  return inOrder && parts.every((x) => x.marks > 0) ? parts : null;
+}
+
+/**
+ * A question's total read wrong (owner 2026-12-22, Set 3: "2 x 3 = 6 marks" read as 2 for Q18 and Q19 printed [1][1][1] and
+ * [2][1]): its total becomes the sum of its printed part marks, but only when the paper's total then equals the printed
+ * maximum (or none is printed). Otherwise nothing changes and the marks note stays.
+ */
+export function fixPartTotals<Q extends Pick<KeyQuestion, 'type' | 'hasOr' | 'text' | 'marks'>>(questions: Q[], maxMarks: number): Q[] {
+  const fixed = questions.map((q) => {
+    const parts = printedParts(q);
+    return parts && Math.abs(sumOf(parts) - q.marks) > 0.001 ? { ...q, marks: sumOf(parts) } : q;
+  });
+  if (fixed.every((q, i) => q === questions[i])) return questions;
+  return !maxMarks || Math.abs(sumOf(fixed) - maxMarks) < 0.001 ? fixed : questions;
+}
+
+/**
+ * Points fitted to the printed part marks, by code. Labelled points: a part written as ONE point gets the part's marks;
+ * a part with several points that do not add up is named in a note. No labels at all and one point per part: the points
+ * are labelled (a), (b), ... in order and take the part's marks. Anything else (an OR, missing parts) is left alone.
+ */
+export function fitPartMarks<P extends { text: string; marks: number }>(parts: { part: string; marks: number }[] | null, points: P[]): { points: P[]; notes: string[] } {
+  if (!parts || !points.length || points.some((x) => x.text.startsWith('OR: '))) return { points, notes: [] };
+  const letters = points.map((x) => PART_AT.exec(x.text)?.[1].toLowerCase() ?? null);
+  if (letters.every((l) => l === null)) {
+    if (points.length !== parts.length) return { points, notes: [] };
+    return { points: points.map((x, i) => ({ ...x, text: `(${parts[i].part}) ${x.text}`, marks: parts[i].marks })), notes: [] };
+  }
+  if (letters[0] === null) return { points, notes: [] };
+  const groups = new Map<string, number[]>();
+  let current = '';
+  letters.forEach((l, i) => {
+    current = l ?? current;
+    groups.set(current, [...(groups.get(current) ?? []), i]);
+  });
+  if (parts.some((x) => !groups.has(x.part)) || groups.size !== parts.length) return { points, notes: [] };
+  const out = points.map((x) => ({ ...x }));
+  const notes: string[] = [];
+  for (const { part, marks } of parts) {
+    const at = groups.get(part)!;
+    const sum = at.reduce((t, i) => t + out[i].marks, 0);
+    if (Math.abs(sum - marks) < 0.001) continue;
+    if (at.length === 1) out[at[0]].marks = marks;
+    else notes.push(`Part (${part}): the points add up to ${+sum.toFixed(2)}, but the paper gives ${marks}.`);
+  }
+  return { points: out, notes };
+}
+
 export const isClass10 = (className: string) => /^(class\s*)?(x|10(th)?)\b/i.test(className.trim());
 /** "(B)" / "b) Brass" -> "b" */
 const letterOf = (s: string) => s.toLowerCase().match(/[a-z]/)?.[0] ?? '';
@@ -286,12 +363,12 @@ export async function readKeyPaper(files: string[], deps: KeyDeps, calls: KeyCal
   if (!r.isQuestionPaper || !r.questions.length) return { kind: 'not_a_paper' };
   if (r.questions.length > MAX_KEY_QUESTIONS) return { kind: 'too_long' };
   const seen = new Map<string, number>();
-  const questions = r.questions.map(({ passageId, ...q }, i): KeyQuestion => {
+  const questions = fixPartTotals(r.questions.map(({ passageId, ...q }, i): KeyQuestion => {
     const id = q.id || String(i + 1);
     const n = (seen.get(id) ?? 0) + 1;
     seen.set(id, n);
     return { ...q, id: n > 1 ? `${id}-${n}` : id, passage: r.passages.find((p) => passageId && p.id === passageId)?.text ?? '' };
-  });
+  }), r.maxMarks);
   return {
     kind: 'ok',
     paper: { school: r.school, faculty: r.faculty, test: r.test, className: r.class.replace(/^class\s*/i, ''), subject: r.subject, chapter: r.chapter, maxMarks: r.maxMarks, questions },
@@ -328,7 +405,7 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
   const brief = (s: KeySolution) => ({ points: s.points, ...(s.diagram ? { diagram: s.diagram } : {}) });
   const draft = JSON.stringify(questions.flatMap((q) => {
     const k = answerOf(q.id);
-    return k ? [{ ...forModel(q), key: q.type === 'mcq' ? k.option : k.points.map((p) => p.text) }] : [];
+    return k ? [{ ...forModel(q), key: q.type === 'mcq' ? k.option : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}) }] : [];
   }));
   const review = (model: string) => ask(deps, calls, 'school_key_review', model, [
     { role: 'system', content: reviewPrompt(head) }, { role: 'user', content: draft },
@@ -360,7 +437,7 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
   if (doubted.length && timeLeft > 0) {
     const doubts = JSON.stringify(doubted.map((q) => {
       const k = answerOf(q.id)!;
-      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), objections: objections.get(q.id) };
+      return { ...forModel(q), key: q.type === 'mcq' ? `${k.option}: ${k.why}` : k.points.map((p) => p.text), ...(k.diagram ? { drawing: k.diagram } : {}), objections: objections.get(q.id) };
     }));
     const looks = await Promise.all([AIC_MODELS.keyMain, AIC_MODELS.keySecond].map((model) => ask(deps, calls, 'school_key_settle', model, [
       { role: 'system', content: SETTLE }, { role: 'user', content: headLine(head) + doubts },
@@ -380,7 +457,8 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
     const a = A.get(q.id);
     const b = B.get(q.id);
     const written = answerOf(q.id);
-    const k = written && { ...written, points: tidyPoints(written.points) };
+    const fitted = written ? fitPartMarks(partMarksOf(q), tidyPoints(written.points)) : null;
+    const k = written && { ...written, points: fitted!.points };
     const notes: string[] = [];
     const item: KeyItem = {
       id: q.id, type: q.type, marks: q.marks, passage: q.passage, question: q.text, options: q.options,
@@ -388,7 +466,9 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
     };
     if (/\[unreadable\]/i.test([q.text, ...q.options.map((o) => o.text)].join(' '))) notes.push('Part of this question could not be read on the paper.');
     // a described picture is shown on the answer ("From the picture: ..."), so the teacher sees it without a "Please check"
-    if (q.figure && !item.picture) notes.push('This question has a picture that could not be described. Check the answer against the paper.');
+    // a drawn arrow scheme copied into the question as text ("Cu2S --Heat in air--> Oxide X") is not missing (Set 2 Q19)
+    const schemeInText = /(?:-{1,2}>|→)/.test(q.text);
+    if (q.figure && !item.picture && !schemeInText) notes.push('This question has a picture that could not be described. Check the answer against the paper.');
     if (!q.marks) notes.push('The marks for this question were not found on the paper.');
     if (!k) {
       notes.push('No answer was written for this question.');
@@ -406,7 +486,8 @@ export async function checkKey(head: KeyHead, questions: KeyQuestion[], first: K
       if (a && b && letterOf(a.option) !== letterOf(b.option)) notes.push(`The second examiner chose (${letterOf(b.option) || '?'}): ${b.why}`);
     } else {
       item.points = k.points.map((p) => ({ ...p, cite: null }));
-      const m = marksNote(q, k.points);
+      const m = fitted!.notes.length ? null : marksNote(q, k.points);
+      notes.push(...fitted!.notes);
       if (m) notes.push(m);
       if (a && b && !agreed.has(q.id)) notes.push('The two answers could not be compared.');
     }
