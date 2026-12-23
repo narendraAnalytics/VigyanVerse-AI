@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Atom, BookOpen, FileCheck, FileKey, FileText, FlaskConical, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation, School, TrendingDown, Users } from 'lucide-react';
+import { Atom, BookOpen, FileCheck, FileKey, FileText, FlaskConical, Gamepad2, Leaf, Library, Lightbulb, MessageCircleQuestion, NotebookPen, Presentation, School, TrendingDown, Users } from 'lucide-react';
 import { visibleSections, type SectionId } from '@/lib/sections';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
@@ -28,6 +28,7 @@ const ICONS: Partial<Record<SectionId, { Icon: typeof Atom; anim: string }>> = {
   class: { Icon: Presentation, anim: 'nav-anim-chalk' },
   exams: { Icon: FileText, anim: 'nav-anim-write' },
   library: { Icon: Library, anim: 'nav-anim-hop' },
+  game: { Icon: Gamepad2, anim: 'nav-anim-sway' },
   learning: { Icon: NotebookPen, anim: 'nav-anim-write' },
   // the teachers' own navbar (owner 2026-12-17): four teacher items, then the three subjects
   teacher: { Icon: School, anim: 'nav-anim-hop' },
@@ -47,6 +48,7 @@ const NOTES: Partial<Record<SectionId, { paper: string; ink: string; edge: strin
   tutor: { paper: '#f6c8d5', ink: '#7a2347', edge: '#d97c9c' },
   class: { paper: '#cfe6d6', ink: '#1f4a35', edge: '#7fb08f' },
   exams: { paper: '#fbe0d4', ink: '#7a2e1f', edge: '#d99a86' },
+  game: { paper: '#ffd9a8', ink: '#5e2a70', edge: '#e39a52' },
   library: { paper: '#ede5cd', ink: '#7e2229', edge: '#c4332b' },
   learning: { paper: '#e6d1ef', ink: '#5b2a70', edge: '#b48ac8' },
   teacher: { paper: '#cfe6d6', ink: '#1f4a35', edge: '#7fb08f' },

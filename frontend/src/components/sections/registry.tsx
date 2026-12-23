@@ -12,6 +12,7 @@ import { LearningLeft, LearningRight } from './Learning';
 import { ClassLeft, ClassRight } from './Class';
 import { ExamsLeft, ExamsRight } from './ExamHall';
 import { LibraryLeft, LibraryRight } from './Library';
+import { CellRescueLeft, CellRescueRight } from '@/components/cell-rescue/CellRescue';
 import { AccountArt, SignInForm, SignUpForm, ResetForm } from './Account';
 import { BookplateLeft, BookplateRight } from './Onboarding';
 import { ChaptersLeft, ChaptersRight, PapersLeft, PapersRight, StaffRoomLeft, StaffRoomRight, StudentsLeft, StudentsRight } from './TeacherRoom';
@@ -88,6 +89,11 @@ const SPREADS: Record<SectionId, Spread> = {
     left: () => <ExamsLeft />, right: () => <ExamsRight />,
     leftFrame: { runningHead: head('Part V¾', 'The Exam Hall') },
     rightFrame: { runningHead: head('Admit card', 'My results') },
+  },
+  game: {
+    left: () => <CellRescueLeft />, right: () => <CellRescueRight />,
+    leftFrame: { runningHead: head('Part V⅞', 'Learn & Play') },
+    rightFrame: { runningHead: head('Cell Rescue', 'Keys and missions'), ruled: false },
   },
   library: {
     left: () => <LibraryLeft />, right: () => <LibraryRight />,

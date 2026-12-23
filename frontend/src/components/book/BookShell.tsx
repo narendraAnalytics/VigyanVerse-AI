@@ -50,8 +50,9 @@ function useStageSize(ref: React.RefObject<HTMLDivElement | null>) {
 }
 
 function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
+  // a key event can also come from the window itself, which has no attributes
+  if (!(target instanceof HTMLElement)) return false;
+  const el = target;
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.getAttribute('role') === 'slider';
 }
 

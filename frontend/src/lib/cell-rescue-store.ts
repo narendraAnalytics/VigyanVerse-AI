@@ -1,0 +1,81 @@
+// Game "Cell Rescue" (owner 2026-12-23): free for signed-in students, no AI calls, no effect on My Learning mastery.
+// `cellRescue` = is the game open + this student's best results; `cellHud` = what the 3D engine shows on the screen
+// (the engine writes it, components/cell-rescue/GameScreen.tsx draws it). Best results stay on this device, per student.
+import { createStore } from './store';
+import { onStudentChange } from './student-switch';
+import pages from '@/components/cell-rescue/ncert-pages.json';
+
+export type FactId = keyof typeof pages;
+
+/** "NCERT Ch 5 · p. 83-84": from the textbook index (backend/scripts/make-cell-facts.ts), never typed by hand. */
+export function ncertBadge(id: FactId): string {
+  const p = pages[id];
+  return `NCERT Ch ${p.chapter} · p. ${p.from === p.to ? p.from : `${p.from}-${p.to}`}`;
+}
+
+export interface Mission { id: number; title: string; where: string; goal: string; open: boolean }
+export const MISSIONS: Mission[] = [
+  { id: 1, title: 'First light', where: 'Leaf cell, end of the night', goal: 'Open the pore, bring in the raw materials and light, make glucose.', open: true },
+  { id: 2, title: 'The race', where: 'Muscle cell, the race starts', goal: 'Carry glucose to the mitochondria and release energy.', open: false },
+  { id: 3, title: 'Out of breath', where: 'Muscle cell, oxygen runs out', goal: 'Stop the cramp: bring the oxygen back.', open: false },
+  { id: 4, title: 'Final alarm', where: 'Everything fails at once', goal: 'Choose what to save first.', open: false },
+];
+
+export interface Best { stars: number; seconds: number }
+
+export const cellRescue = createStore<{ uid: string | null; playing: boolean; best: Record<number, Best> }>({ uid: null, playing: false, best: {} });
+
+const key = (uid: string) => `vv-cell:${uid}`;
+
+export function loadCellRescue(uid: string): void {
+  if (cellRescue.get().uid === uid) return;
+  let best: Record<number, Best> = {};
+  try { best = (JSON.parse(localStorage.getItem(key(uid)) ?? '{}') as { best?: Record<number, Best> }).best ?? {}; } catch { /* storage blocked or old data */ }
+  cellRescue.set({ uid, best });
+}
+
+/** Keeps the better stars; with equal stars, the faster time. */
+export function saveResult(mission: number, r: Best): void {
+  const { uid, best } = cellRescue.get();
+  const old = best[mission];
+  if (old && (old.stars > r.stars || (old.stars === r.stars && old.seconds <= r.seconds))) return;
+  const next = { ...best, [mission]: r };
+  cellRescue.set({ best: next });
+  if (!uid) return;
+  try { localStorage.setItem(key(uid), JSON.stringify({ best: next })); } catch { /* storage blocked: kept for this visit */ }
+}
+
+export const openGame = () => cellRescue.set({ playing: true });
+export const closeGame = () => cellRescue.set({ playing: false });
+
+export type Step = 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'done';
+export interface Note { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: FactId }
+export interface Hud {
+  phase: 'loading' | 'leaf' | 'intro' | 'play' | 'paused' | 'won' | 'broken';
+  /** the opening on the leaf: 0 its title, 1 on the way down, 2 slipping into the cell */
+  shot: 0 | 1 | 2;
+  step: Step;
+  /** Tulsi Ma'am's line for this step */
+  line: string;
+  poreLeft: number; poreRight: number;
+  co2: number; water: number;
+  starch: number;
+  cargo: ('co2' | 'water' | 'o2')[];
+  /** the words beside the Space key, floating over the thing it acts on */
+  prompt: string | null;
+  near: string | null;
+  note: Note | null;
+  /** 1-3 while the three events of photosynthesis play */
+  event: 0 | 1 | 2 | 3;
+  seconds: number; wrong: number; stars: number;
+  muted: boolean;
+}
+
+export const cellHud = createStore<Hud>({
+  phase: 'loading', shot: 0, step: 'swim', line: '', poreLeft: 0, poreRight: 0, co2: 0, water: 0, starch: 100, cargo: [], prompt: null, near: null,
+  note: null, event: 0, seconds: 0, wrong: 0, stars: 0, muted: false,
+});
+
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+onStudentChange(() => { cellRescue.reset(); cellHud.reset(); });

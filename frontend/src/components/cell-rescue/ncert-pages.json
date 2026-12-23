@@ -1,0 +1,74 @@
+{
+  "guardSwell": {
+    "chapter": 5,
+    "from": 83,
+    "to": 84,
+    "chunk": "c15b8d02-ab00-43fc-86ef-50b2b9c37d02"
+  },
+  "guardShrink": {
+    "chapter": 5,
+    "from": 83,
+    "to": 84,
+    "chunk": "c15b8d02-ab00-43fc-86ef-50b2b9c37d02"
+  },
+  "poreGas": {
+    "chapter": 5,
+    "from": 82,
+    "to": 83,
+    "chunk": "9e42a7a2-f15b-47d9-babe-f93c75518586"
+  },
+  "waterLoss": {
+    "chapter": 5,
+    "from": 82,
+    "to": 83,
+    "chunk": "9e42a7a2-f15b-47d9-babe-f93c75518586"
+  },
+  "rawMaterials": {
+    "chapter": 5,
+    "from": 81,
+    "to": 82,
+    "chunk": "c23faa8a-34d7-4e29-a227-de4528fd28b3"
+  },
+  "xylemWater": {
+    "chapter": 5,
+    "from": 94,
+    "to": 94,
+    "chunk": "f4831761-29dd-4ce8-bbd7-8ac7d003c57b"
+  },
+  "chloroplast": {
+    "chapter": 5,
+    "from": 82,
+    "to": 83,
+    "chunk": "9e42a7a2-f15b-47d9-babe-f93c75518586"
+  },
+  "absorbLight": {
+    "chapter": 5,
+    "from": 82,
+    "to": 83,
+    "chunk": "9e42a7a2-f15b-47d9-babe-f93c75518586"
+  },
+  "splitWater": {
+    "chapter": 5,
+    "from": 82,
+    "to": 83,
+    "chunk": "9e42a7a2-f15b-47d9-babe-f93c75518586"
+  },
+  "reduceCo2": {
+    "chapter": 5,
+    "from": 82,
+    "to": 83,
+    "chunk": "9e42a7a2-f15b-47d9-babe-f93c75518586"
+  },
+  "starch": {
+    "chapter": 5,
+    "from": 81,
+    "to": 82,
+    "chunk": "c23faa8a-34d7-4e29-a227-de4528fd28b3"
+  },
+  "oxygenOut": {
+    "chapter": 5,
+    "from": 88,
+    "to": 89,
+    "chunk": "09cb4872-e442-461e-9b61-9dd3beaee36d"
+  }
+}

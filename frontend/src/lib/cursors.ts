@@ -53,6 +53,7 @@ const PENCIL: Partial<Record<SectionId, string>> = {
   story: '#8a5a1c',
   tutor: '#1f5f5b',
   learning: '#9b3a2a',
+  game: '#7a3b8f',
 };
 const DEFAULT_PENCIL = '#9c7a2c';
 const PEN_SECTIONS: SectionId[] = ['sign-in', 'sign-up', 'reset-password'];

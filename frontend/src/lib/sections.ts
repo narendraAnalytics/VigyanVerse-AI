@@ -3,7 +3,7 @@
 // (account, bookplate, parent permission slip) reached by links.
 
 export type SectionId =
-  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library' | 'exams'
+  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library' | 'exams' | 'game'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
   | 'teacher' | 'teacher-students' | 'teacher-papers' | 'teacher-chapters' | 'teacher-schools'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
@@ -49,6 +49,8 @@ export const SECTIONS: Section[] = [
   // Exam Hall (owner 2026-12-09): the mock board exams on their own page, right after Online Class, signed in only;
   // only while the mock exams are open (NEXT_PUBLIC_MOCK_OPEN, baked in at build time).
   { id: 'exams', path: '/exams', label: 'Exam Hall', order: 6.6, color: 'var(--exams)', main: process.env.NEXT_PUBLIC_MOCK_OPEN === '1' },
+  // Learn & Play (owner 2026-12-23): the games page, free, signed-in students only. First game: Cell Rescue (Life Processes).
+  { id: 'game', path: '/learn-and-play', label: 'Learn & Play', order: 6.7, color: 'var(--game)', main: true },
   // Back matter: reached from the balance pill and the account menu (signed in).
   { id: 'wallet', path: '/wallet', label: 'Credits', order: 7, color: 'var(--emerald)', main: false },
   // The fine print (policy pages), linked from the footer under the book on every page.
@@ -64,7 +66,7 @@ export const SECTIONS: Section[] = [
 export const MAIN_SECTIONS = SECTIONS.filter((s) => s.main);
 
 /** Sections that only appear in the navbar (and arrow-key / swipe order) once signed in. */
-export const SIGNED_IN_ONLY: SectionId[] = ['tutor', 'learning', 'exams'];
+export const SIGNED_IN_ONLY: SectionId[] = ['tutor', 'learning', 'exams', 'game'];
 
 /** The teacher's navbar, in order. */
 export const TEACHER_SECTIONS: SectionId[] = ['teacher', 'teacher-students', 'teacher-papers', 'teacher-chapters', 'teacher-schools'];
