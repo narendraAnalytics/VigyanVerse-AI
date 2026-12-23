@@ -1,8 +1,91 @@
 // Cell Rescue: every sound is made in the browser (Web Audio), no files. Starts only after the student's own click.
+
+/** The background (owner 2026-12-23: the first one, four held sawtooth tones, buzzed like a mosquito). Never a held buzzing
+ *  tone: slow warm chords that breathe in and out, a few soft kalimba notes with an echo, and very quiet water. */
+export class Music {
+  private readonly ctx: BaseAudioContext;
+  private readonly dry: GainNode;
+  private readonly echo: GainNode;
+  private readonly water: AudioBufferSourceNode;
+  private bar = 0;
+  private next: number;
+  /** 0 = night, 1 = day */
+  day = 0;
+
+  private static readonly BAR = 7;
+  /** Bass, two middle notes; then the notes the kalimba may choose from. All of them from one scale, so nothing clashes. */
+  private static readonly CHORDS: { pad: number[]; pluck: number[] }[] = [
+    { pad: [130.81, 196, 329.63], pluck: [392, 523.25, 659.25, 587.33] },
+    { pad: [110, 164.81, 261.63], pluck: [440, 523.25, 659.25, 392] },
+    { pad: [87.31, 174.61, 220], pluck: [440, 523.25, 349.23, 659.25] },
+    { pad: [98, 146.83, 246.94], pluck: [392, 493.88, 587.33, 440] },
+  ];
+
+  constructor(ctx: BaseAudioContext, out: AudioNode) {
+    this.ctx = ctx;
+    this.next = ctx.currentTime + 0.15;
+    this.dry = ctx.createGain(); this.dry.gain.value = 0.62;
+    this.dry.connect(out);
+    // a soft, long room
+    const len = Math.floor(ctx.sampleRate * 2.6), room = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = room.getChannelData(c); let low = 0; for (let i = 0; i < len; i++) { low += ((Math.random() * 2 - 1) - low) * 0.22; d[i] = low * (1 - i / len) ** 2.8; } }
+    const reverb = ctx.createConvolver();
+    reverb.buffer = room;
+    this.echo = ctx.createGain(); this.echo.gain.value = 0.4;
+    this.echo.connect(reverb).connect(out);
+    // water far away: deep noise that swells slowly
+    const n = ctx.sampleRate * 6, noise = ctx.createBuffer(1, n, ctx.sampleRate), w = noise.getChannelData(0);
+    for (let i = 0, v = 0; i < n; i++) { v = (v + 0.02 * (Math.random() * 2 - 1)) / 1.02; w[i] = v * 3; }
+    for (let i = 0; i < 4000; i++) w[i] = w[i] * (i / 4000) + w[n - 4000 + i] * (1 - i / 4000); // no click where the loop joins
+    this.water = ctx.createBufferSource();
+    this.water.buffer = noise; this.water.loop = true; this.water.loopEnd = (n - 4000) / ctx.sampleRate;
+    const deep = ctx.createBiquadFilter(); deep.type = 'lowpass'; deep.frequency.value = 280;
+    const vol = ctx.createGain(); vol.gain.value = 0.1;
+    const swell = ctx.createOscillator(), depth = ctx.createGain(); swell.frequency.value = 0.09; depth.gain.value = 0.045;
+    swell.connect(depth).connect(vol.gain); swell.start();
+    this.water.connect(deep).connect(vol).connect(this.dry); this.water.start();
+  }
+
+  private note(f: number, at: number, rise: number, len: number, vol: number, room: number): void {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.frequency.value = f; // a pure tone: no buzz
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + rise);
+    if (rise < 0.1) g.gain.exponentialRampToValueAtTime(0.0004, at + len); else g.gain.setTargetAtTime(0, at + len * 0.55, len * 0.16);
+    o.connect(g); g.connect(this.dry);
+    if (room) { const send = this.ctx.createGain(); send.gain.value = room; g.connect(send).connect(this.echo); }
+    o.start(at); o.stop(at + len + 0.6);
+  }
+
+  /** Writes the music up to the time `until`. */
+  play(until: number): void {
+    while (this.next < until) {
+      const { pad, pluck } = Music.CHORDS[this.bar % Music.CHORDS.length], at = this.next;
+      pad.forEach((f, i) => {
+        // each chord fades in while the last one fades out
+        const vol = [0.085, 0.05, 0.03 + this.day * 0.012][i];
+        this.note(f, at, 2.6, Music.BAR + 4, vol, 0.3);
+        this.note(f * 1.003, at + 0.2, 3, Music.BAR + 4, vol * 0.45, 0.3); // a slow shimmer
+      });
+      // a few notes at night, more by day, never two bars the same
+      const beats = 7, chance = 0.32 + this.day * 0.3;
+      for (let b = 0; b < beats; b++) {
+        if (b !== 0 && Math.random() > chance) continue;
+        const f = pluck[Math.floor(Math.random() * pluck.length)] * (this.day > 0.5 && Math.random() < 0.25 ? 2 : 1), t = at + 0.6 + b * (Music.BAR / beats) + Math.random() * 0.04;
+        this.note(f, t, 0.008, 1.9, 0.055, 0.8);
+        this.note(f * 3, t, 0.004, 0.22, 0.009, 0.4); // the soft tick of the key
+      }
+      this.bar += 1; this.next += Music.BAR;
+    }
+  }
+
+  stop(): void { try { this.water.stop(); } catch { /* already stopped */ } }
+}
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
-  private pad: { osc: OscillatorNode[]; filter: BiquadFilterNode } | null = null;
+  private music: Music | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
   muted = false;
 
   start(): void {
@@ -13,20 +96,11 @@ export class Sound {
       this.out = ctx.createGain();
       this.out.gain.value = this.muted ? 0 : 0.5;
       this.out.connect(ctx.destination);
-      // a low, slow chord under everything; it opens up as the day comes
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass'; filter.frequency.value = 260; filter.Q.value = 0.6;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(0.11, ctx.currentTime + 4);
-      const osc = [110, 164.81, 220.6, 277.18].map((f, i) => {
-        const o = ctx.createOscillator();
-        o.type = i % 2 ? 'triangle' : 'sawtooth'; o.frequency.value = f; o.detune.value = i * 3 - 4;
-        const v = ctx.createGain(); v.gain.value = i === 3 ? 0.18 : 0.32;
-        o.connect(v).connect(filter); o.start();
-        return o;
-      });
-      filter.connect(g).connect(this.out);
-      this.pad = { osc, filter };
+      const music = new Music(ctx, this.out);
+      this.music = music;
+      // a little ahead of time; while the game is paused the sound's own clock stands still, so nothing piles up
+      const write = () => { if (ctx.state === 'running') music.play(ctx.currentTime + 1.5); };
+      this.timer = setInterval(write, 400);
     } catch { this.ctx = null; /* no sound on this device: the game still plays */ }
   }
 
@@ -37,7 +111,7 @@ export class Sound {
 
   /** 0 = night, 1 = day */
   dawn(v: number): void {
-    if (this.ctx && this.pad) this.pad.filter.frequency.setTargetAtTime(260 + v * 1100, this.ctx.currentTime, 0.8);
+    if (this.music) this.music.day = v;
   }
 
   private tone(freq: number, at: number, len: number, vol: number, type: OscillatorType = 'sine', to?: number): void {
@@ -54,12 +128,15 @@ export class Sound {
   give(n: number): void { const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12][n % 6] / 12); this.tone(f, 0, 0.4, 0.2, 'triangle'); this.tone(f * 1.5, 0.07, 0.45, 0.13, 'triangle'); }
   wrong(): void { this.tone(190, 0, 0.3, 0.22, 'triangle', 120); this.tone(142, 0.1, 0.34, 0.18, 'triangle', 92); }
   dash(): void { this.tone(240, 0, 0.32, 0.12, 'sine', 760); }
-  dive(): void { this.tone(320, 0, 3.1, 0.09, 'sine', 62); this.tone(163, 0.1, 3, 0.07, 'triangle', 41); }
+  dive(): void { this.tone(320, 0, 3.1, 0.09, 'sine', 62); this.tone(196, 0.1, 3, 0.06, 'sine', 49); }
   bump(): void { this.tone(130, 0, 0.16, 0.16, 'sine', 78); }
   step(): void { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, i * 0.09, 0.5, 0.15, 'triangle')); }
   win(): void { [392, 494, 587, 784, 988, 1175].forEach((f, i) => { this.tone(f, i * 0.12, 1.5, 0.14, 'triangle'); this.tone(f * 2, i * 0.12 + 0.03, 1, 0.045); }); }
 
+  timeUp(): void { [392, 329.63, 261.63, 196].forEach((f, i) => this.tone(f, i * 0.28, 1.3, 0.13)); }
+  tick(): void { this.tone(784, 0, 0.09, 0.07); }
+
   suspend(): void { this.ctx?.suspend().catch(() => { /* already closed */ }); }
   resume(): void { this.ctx?.resume().catch(() => { /* already closed */ }); }
-  close(): void { this.pad?.osc.forEach((o) => { try { o.stop(); } catch { /* already stopped */ } }); this.ctx?.close().catch(() => { /* already closed */ }); this.ctx = null; this.pad = null; }
+  close(): void { if (this.timer) clearInterval(this.timer); this.timer = null; this.music?.stop(); this.ctx?.close().catch(() => { /* already closed */ }); this.ctx = null; this.music = null; }
 }

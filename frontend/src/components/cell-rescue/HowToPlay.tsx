@@ -36,7 +36,7 @@ export function HowSteps({ now, small }: { now?: Step; small?: boolean }) {
   return (
     <ol className={clsx('cr-how', small && 'is-small')}>
       {HOW.map((h, i) => (
-        <li key={h.id} className={clsx(now === h.id && 'is-now')}>
+        <li key={h.id} className={clsx(`is-${h.id}`, now === h.id && 'is-now')}>
           <svg viewBox="0 0 82 64" aria-hidden>{ART[h.id]}</svg>
           <p><b>{i + 1}. {h.title}</b>{h.todo}</p>
         </li>
@@ -45,11 +45,34 @@ export function HowSteps({ now, small }: { now?: Step; small?: boolean }) {
   );
 }
 
+/** Every key in one panel: the key on the left, what it does on the right, all in line. */
+const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
+  { id: 'swim', keys: ['W', 'A', 'S', 'D'], name: 'Swim', what: 'The arrow keys work too, or hold the mouse button where you want to go.' },
+  { id: 'grab', keys: ['Space'], name: 'Grab and give', what: 'Pick up a molecule, then give it to a cell part.' },
+  { id: 'dash', keys: ['Shift'], name: 'Dash', what: 'A quick burst of speed.' },
+  { id: 'drop', keys: ['X'], name: 'Drop', what: 'Let go of the last molecule.' },
+  { id: 'pause', keys: ['Esc'], name: 'Pause', what: 'Stop the clock and read the steps.' },
+];
+export function KeyPanel({ small }: { small?: boolean }) {
+  return (
+    <ul className={clsx('cr-panel', small && 'is-small')}>
+      {KEYS.map((k) => (
+        <li key={k.id} className={`is-${k.id}`}>
+          <span className={clsx(k.keys.length > 1 && 'cr-wasd')}>
+            {k.keys.map((c) => <kbd key={c} className={clsx('cr-cap', k.keys.length > 1 && `cr-${c.toLowerCase()}`, c === 'Space' && 'cr-cap-wide', c === 'Shift' && 'cr-cap-mid')}>{c}</kbd>)}
+          </span>
+          <p><b>{k.name}</b>{k.what}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Tips() {
   return (
     <ul className="cr-tips">
       <li><b>Lost?</b> Follow the golden arrow. It always points to the next thing to do.</li>
-      <li><b>Hurry a little.</b> The cell lives on stored starch, and it slowly runs down.</li>
+      <li><b>You have 4 minutes.</b> The clock starts when you go to open the pore. The cell lives on stored starch: when it is finished, the game stops.</li>
       <li><b>Wrong move?</b> No problem. The cell shows what happens and why, with the NCERT page.</li>
       <li><b>3 stars:</b> make glucose, at most 1 wrong move, and at least 40% starch left.</li>
     </ul>

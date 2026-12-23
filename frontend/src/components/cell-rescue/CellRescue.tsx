@@ -12,7 +12,7 @@ import { usePreview } from '@/components/book/page-context';
 import { nextSetupStep, useAuth } from '@/lib/auth';
 import { cellRescue, clock, loadCellRescue, MISSIONS, openGame } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
-import { HowSteps, Tips } from './HowToPlay';
+import { HowSteps, KeyPanel, Tips } from './HowToPlay';
 import './cell-rescue.css';
 
 const GameScreen = dynamic(() => import('./GameScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going down to cell size…</div> });
@@ -42,22 +42,18 @@ export function CellRescueLeft() {
         <Image src="/games/cell-rescue.webp" alt="The probe swimming inside a leaf cell, near a green chloroplast in the sunlight" fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
         <p className="cr-cover-title"><small>Mission 1</small>First light</p>
         {(ready || preview) && (
-          <button type="button" className="cr-play" onClick={openGame}><Play aria-hidden /> {b ? 'Play again' : 'Play mission 1'}</button>
+          <button type="button" className="cr-play" onClick={openGame}><Play aria-hidden /> Play mission</button>
         )}
       </div>
       {ready || preview ? (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
-          <span>Free. About 3 minutes. Best on a laptop with a keyboard.</span>
+          <span>Free. Time limit: 4 minutes. Best on a laptop with a keyboard.</span>
           {b && <span className="font-semibold text-[var(--game)]">Your best: {b.stars} of 3 stars in {clock(b.seconds)}</span>}
         </p>
       ) : <StudentGate what="the game Cell Rescue">{null}</StudentGate>}
       {!preview && ready && playing && <GameScreen />}
     </div>
   );
-}
-
-function Cap({ children, wide }: { children: string; wide?: boolean }) {
-  return <kbd className={clsx('cr-cap', wide && 'cr-cap-wide')}>{children}</kbd>;
 }
 
 export function CellRescueRight() {
@@ -71,17 +67,11 @@ export function CellRescueRight() {
         <Tips />
       </section>
       <section>
-        <h2 className="font-display text-2xl text-[var(--game)]">The keys</h2>
-        <div className="cr-board" role="group" aria-label="Keys">
-          <div><span className="cr-wasd" aria-hidden><kbd className="cr-cap cr-w">W</kbd><kbd className="cr-cap cr-a">A</kbd><kbd className="cr-cap cr-s">S</kbd><kbd className="cr-cap cr-d">D</kbd></span><p><b>Swim</b>W A S D or the arrow keys</p></div>
-          <div><Cap wide>Space</Cap><p><b>Grab and give</b>Pick up a molecule, then give it to a cell part</p></div>
-          <div><Cap>Shift</Cap><p><b>Dash</b>A quick burst of speed</p></div>
-          <div><Cap>X</Cap><p><b>Drop</b>Let go of the last molecule</p></div>
-          <div><Cap>Esc</Cap><p><b>Pause</b>See the keys again</p></div>
-        </div>
+        <h2 className="font-display text-2xl text-[#0f6b66]">The keys</h2>
+        <KeyPanel />
       </section>
       <section>
-        <h2 className="font-display text-2xl text-[var(--game)]">The missions</h2>
+        <h2 className="font-display text-2xl text-[#a8431a]">The missions</h2>
         <ol className="cr-missions">
           {MISSIONS.map((m) => (
             <li key={m.id} className={clsx(!m.open && 'is-locked')}>

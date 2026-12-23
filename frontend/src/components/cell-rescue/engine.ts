@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { cellHud, saveResult, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
+import { TIME_LIMIT, cellHud, saveResult, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
 import { LEAF_SECONDS, LeafOpening } from './leaf';
 import { Sound } from './sound';
 import {
@@ -125,6 +125,8 @@ export class CellRescueEngine {
   private time = 0;
   private wrong = 0;
   private clockOn = false;
+  /** time is up: nothing counts any more */
+  private over = false;
   private intro = 0;
   /** Seconds the camera needs to come down to the probe; shorter after the leaf, which already showed the title. */
   private introLen = 5;
@@ -316,7 +318,7 @@ export class CellRescueEngine {
     const mine = /^(Key[WASDXPM]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Escape)$/.test(code);
     if (!mine || e.ctrlKey || e.metaKey || e.altKey) return;
     // in the pause box and on the result page Space must still press the focused button
-    if (code === 'Space' && (phase === 'paused' || phase === 'won') && e.target instanceof HTMLButtonElement) return;
+    if (code === 'Space' && (phase === 'paused' || phase === 'won' || phase === 'lost') && e.target instanceof HTMLButtonElement) return;
     // the book behind must not turn its pages with the arrow keys
     e.preventDefault(); e.stopPropagation();
     if (e.repeat) return;
@@ -361,6 +363,7 @@ export class CellRescueEngine {
   /* ---------------------------------------------------------------- telling the student */
 
   private say(tone: 'good' | 'wrong' | 'info', text: string, fact?: FactId): void {
+    if (this.over) return;
     // holding the key down must not count one mistake many times
     if (text === this.lastSaid && this.time - this.lastSaidAt < 3) return;
     this.lastSaid = text; this.lastSaidAt = this.time;
@@ -370,6 +373,7 @@ export class CellRescueEngine {
   }
 
   private go(step: Step): void {
+    if (this.over) return;
     this.step = step;
     if (step === 'pore') this.clockOn = true;
     if (step === 'materials') this.dawnTo = 0.3;
@@ -638,13 +642,14 @@ export class CellRescueEngine {
 
   private rules(dt: number): void {
     if (this.clockOn) {
-      this.clock += dt;
+      const before = TIME_LIMIT - this.clock;
+      this.clock = Math.min(TIME_LIMIT, this.clock + dt);
+      const left = TIME_LIMIT - this.clock, passed = (s: number) => before > s && left <= s;
       // the cell lives on its stored starch until it can make food again
-      this.starch = Math.max(0, this.starch - dt * 0.42);
-      if (this.starch === 0) {
-        this.starch = 45;
-        this.say('wrong', 'The stored starch ran out, so the cell began to fail. Here is a last reserve: hurry!', 'starch');
-      }
+      this.starch = (left / TIME_LIMIT) * 100;
+      if (passed(60)) this.say('info', 'One minute left! The stored starch is running out.', 'starch');
+      if (left < 10 && left > 0 && Math.ceil(before) !== Math.ceil(left)) this.sound.tick();
+      if (left <= 0) { this.timeUp(); return; }
     }
     if (this.step === 'swim' && this.pos.distanceTo(this.swimTo) < 2) {
       this.burst(this.swimTo, '#ffd76a', 30);
@@ -922,7 +927,16 @@ export class CellRescueEngine {
     saveResult(1, { stars, seconds });
     cellHud.set({ phase: 'won', step: 'done', line: LINES.done, stars, seconds, note: null, event: 0 });
   }
-  private get starchAtEnd(): number { return Math.max(0, 100 - this.clock * 0.42); }
+  private get starchAtEnd(): number { return (1 - this.clock / TIME_LIMIT) * 100; }
+
+  /** The starch is finished: the game stops and shows how far the student came. Nothing is saved. */
+  private timeUp(): void {
+    this.over = true;
+    this.keys.clear(); this.pointer = null; this.hooked = false; this.noteOff = 0;
+    this.dawnTo = 0; this.sunTo = 0;
+    this.sound.timeUp();
+    cellHud.set({ phase: 'lost', seconds: TIME_LIMIT, starch: 0, note: null, prompt: null });
+  }
 
   /* ---------------------------------------------------------------- where to go next */
 

@@ -21,6 +21,10 @@ export const MISSIONS: Mission[] = [
   { id: 4, title: 'Final alarm', where: 'Everything fails at once', goal: 'Choose what to save first.', open: false },
 ];
 
+/** Seconds for mission 1 (owner 2026-12-23: a time limit). The clock runs from "Open the pore" until the reaction starts; the
+ *  stored starch runs down with it, so time up = the starch is finished. */
+export const TIME_LIMIT = 240;
+
 export interface Best { stars: number; seconds: number }
 
 export const cellRescue = createStore<{ uid: string | null; playing: boolean; best: Record<number, Best> }>({ uid: null, playing: false, best: {} });
@@ -51,7 +55,7 @@ export const closeGame = () => cellRescue.set({ playing: false });
 export type Step = 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'done';
 export interface Note { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: FactId }
 export interface Hud {
-  phase: 'loading' | 'leaf' | 'intro' | 'play' | 'paused' | 'won' | 'broken';
+  phase: 'loading' | 'leaf' | 'intro' | 'play' | 'paused' | 'won' | 'lost' | 'broken';
   /** the opening on the leaf: 0 its title, 1 on the way down, 2 slipping into the cell */
   shot: 0 | 1 | 2;
   step: Step;

@@ -6,12 +6,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
-import { cellHud, clock, closeGame, MISSIONS, ncertBadge, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
+import { TIME_LIMIT, cellHud, clock, closeGame, MISSIONS, ncertBadge, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { CellRescueEngine } from './engine';
-import { HowSteps } from './HowToPlay';
+import { HowSteps, KeyPanel } from './HowToPlay';
 import './cell-rescue.css';
 
 const STEPS: { id: Step; text: string }[] = [
@@ -110,9 +110,9 @@ function Round({ opening, again }: { opening: boolean; again: () => void }) {
       {inPlay && hud.step !== 'reaction' && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
       {inPlay && hud.event > 0 && <EventStrip event={hud.event} />}
 
-      {hud.phase !== 'won' && hud.phase !== 'broken' && (
+      {hud.phase !== 'won' && hud.phase !== 'lost' && hud.phase !== 'broken' && (
         <div className="cr-tools">
-          {inPlay && <span className="cr-clock" aria-label="Time">{clock(hud.seconds)}</span>}
+          {inPlay && <TimeLeft hud={hud} />}
           <Tool label={hud.muted ? 'Sound on (M)' : 'Sound off (M)'} onClick={() => engine.current?.setMuted(!hud.muted)}>{hud.muted ? <VolumeX /> : <Volume2 />}</Tool>
           <Tool label="Full screen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.().catch(() => {}); }}><Maximize /></Tool>
           <Tool label="Pause (Esc)" onClick={() => engine.current?.pause(true)}><Pause /></Tool>
@@ -122,7 +122,7 @@ function Round({ opening, again }: { opening: boolean; again: () => void }) {
 
       {hud.phase === 'paused' && (
         <Sheet title="Paused: how to play" wide>
-          <div className="cr-two"><HowSteps small now={hud.step} /><KeyHelp /></div>
+          <div className="cr-two"><HowSteps small now={hud.step} /><KeyPanel small /></div>
           <div className="cr-row">
             <button type="button" className="cr-btn cr-btn-main" onClick={() => engine.current?.pause(false)}><Play aria-hidden /> Keep playing</button>
             <button type="button" className="cr-btn" onClick={again}><RotateCcw aria-hidden /> Start again</button>
@@ -131,6 +131,7 @@ function Round({ opening, again }: { opening: boolean; again: () => void }) {
         </Sheet>
       )}
       {hud.phase === 'won' && <Result hud={hud} again={again} />}
+      {hud.phase === 'lost' && <TimeUp hud={hud} again={again} />}
       {hud.phase === 'broken' && (
         <Sheet title="The 3D view could not start">
           <p>This browser or computer cannot show the 3D cell right now. Close other tabs and try again, or open the game in Chrome on a laptop.</p>
@@ -290,18 +291,6 @@ function Keys({ hud, down, press }: { hud: Hud; down: ReadonlySet<string>; press
   );
 }
 
-/** The key guide in the pause box. */
-function KeyHelp() {
-  const rows: [ReactNode, string][] = [
-    [<span key="m" className="cr-help-keys"><kbd className="cr-cap">W</kbd><kbd className="cr-cap">A</kbd><kbd className="cr-cap">S</kbd><kbd className="cr-cap">D</kbd></span>, 'Swim. The arrow keys work too, or hold the mouse button where you want to go.'],
-    [<kbd key="s" className="cr-cap cr-cap-wide">Space</kbd>, 'Grab a molecule. Press it again beside a cell part to give it.'],
-    [<kbd key="d" className="cr-cap cr-cap-mid">Shift</kbd>, 'A quick dash.'],
-    [<kbd key="x" className="cr-cap">X</kbd>, 'Drop the last molecule.'],
-    [<kbd key="e" className="cr-cap">Esc</kbd>, 'Pause.'],
-  ];
-  return <dl className="cr-help">{rows.map(([k, t]) => <div key={t}><dt>{k}</dt><dd>{t}</dd></div>)}</dl>;
-}
-
 /* ------------------------------------------------------------------ sheets */
 
 function Sheet({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
@@ -317,6 +306,51 @@ function Sheet({ title, children, wide }: { title: string; children: ReactNode; 
   );
 }
 
+/** Counts down; it stands still until the first job starts and once the reaction runs. */
+function TimeLeft({ hud }: { hud: Hud }) {
+  const left = TIME_LIMIT - hud.seconds, runs = hud.step !== 'swim' && hud.step !== 'reaction';
+  return (
+    <span className={clsx('cr-clock', runs && left <= 60 && 'is-soon', runs && left <= 20 && 'is-last')}>
+      <small>Time left</small>{clock(left)}
+    </span>
+  );
+}
+
+const TIPS: Partial<Record<Step, string>> = {
+  pore: 'Go left to the blue xylem tube first, take 3 loads of water at once, and give 2 loads to each guard cell.',
+  materials: 'Always carry 3 loads at a time, and use Shift to dash. Bring all the CO₂ first, while the pore is wide open.',
+  light: 'You were almost there! Press Space beside the big chloroplast and pull it left into the sunlight.',
+};
+
+/** Time is up: what is done, what was still missing, and one tip for the next try. */
+function TimeUp({ hud, again }: { hud: Hud; again: () => void }) {
+  const at = STEPS.findIndex((s) => s.id === hud.step);
+  const jobs = STEPS.slice(1);
+  return (
+    <Sheet title="Time is up">
+      <p>The stored starch is finished, so the cell has no food left. You completed <b>{at - 1} of {jobs.length}</b> jobs.</p>
+      <ol className="cr-status">
+        {jobs.map((s, i) => {
+          const done = i + 1 < at, now = i + 1 === at;
+          return (
+            <li key={s.id} className={clsx(done && 'is-done', now && 'is-now')}>
+              <span className="cr-tick" aria-hidden>{done ? <Check /> : i + 1}</span>
+              <span>{s.text}{now && s.id === 'materials' && <small>CO₂ {hud.co2} of 6, water {hud.water} of 6</small>}{now && s.id === 'pore' && <small>guard cells {hud.poreLeft}% and {hud.poreRight}% full</small>}</span>
+              <b>{done ? 'Done' : now ? 'Stopped here' : 'Not reached'}</b>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="cr-lost-line">Wrong moves: {hud.wrong}</p>
+      {TIPS[hud.step] && <p className="cr-lost-tip"><b>Next time:</b> {TIPS[hud.step]}</p>}
+      <div className="cr-row">
+        <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
+        <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
+      </div>
+    </Sheet>
+  );
+}
+
 function Result({ hud, again }: { hud: Hud; again: () => void }) {
   const next = MISSIONS[1];
   const why = [
@@ -329,7 +363,7 @@ function Result({ hud, again }: { hud: Hud; again: () => void }) {
       <div className="cr-stars" role="img" aria-label={`${hud.stars} of 3 stars`}>
         {[0, 1, 2].map((i) => <Star key={i} className={clsx(why[i].ok && 'is-on')} style={{ animationDelay: `${0.25 + i * 0.22}s` }} />)}
       </div>
-      <ul className="cr-why">{why.map((w) => <li key={w.text} className={w.ok ? 'is-ok' : undefined}>{w.text}</li>)}<li className="is-ok">Time {clock(hud.seconds)}</li></ul>
+      <ul className="cr-why">{why.map((w) => <li key={w.text} className={w.ok ? 'is-ok' : undefined}>{w.text}</li>)}<li className="is-ok">Time used {clock(hud.seconds)}</li></ul>
       <p className="cr-equation" aria-label="6 carbon dioxide plus 12 water, with chlorophyll and sunlight, gives glucose plus 6 oxygen plus 6 water">
         <span>6CO₂ + 12H₂O</span>
         <span className="cr-equation-arrow"><small>chlorophyll</small><i aria-hidden /><small>sunlight</small></span>
