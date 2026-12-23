@@ -93,7 +93,7 @@ const SPREADS: Record<SectionId, Spread> = {
   game: {
     left: () => <CellRescueLeft />, right: () => <CellRescueRight />,
     leftFrame: { runningHead: head('Part V⅞', 'Learn & Play') },
-    rightFrame: { runningHead: head('Cell Rescue', 'Keys and missions'), ruled: false },
+    rightFrame: { runningHead: head('Learn & Play', 'Missions and keys'), ruled: false },
   },
   library: {
     left: () => <LibraryLeft />, right: () => <LibraryRight />,

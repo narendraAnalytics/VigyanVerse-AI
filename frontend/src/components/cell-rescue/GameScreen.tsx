@@ -2,16 +2,17 @@
 
 // Cell Rescue: the full-window game. The 3D world is engine.ts (loaded only when the student presses Play); this file draws
 // everything flat on top of it: Tulsi Ma'am's line, the mission card, the keys, notes with their NCERT page, pause, result.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
-import { TIME_LIMIT, cellHud, clock, closeGame, MISSIONS, ncertBadge, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
+import { TIME_LIMIT, cellHud, clock, MISSIONS, ncertBadge, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { CellRescueEngine } from './engine';
 import { HowSteps, KeyPanel } from './HowToPlay';
+import { leave, Sheet, Tool } from './parts';
 import './cell-rescue.css';
 
 const STEPS: { id: Step; text: string }[] = [
@@ -146,20 +147,6 @@ function Round({ opening, again }: { opening: boolean; again: () => void }) {
   );
 }
 
-function leave() {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  closeGame();
-}
-
-function Tool({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  // blur: Space belongs to the game, not to the button pressed last
-  return (
-    <button type="button" className="cr-tool" aria-label={label} onClick={(e) => { e.currentTarget.blur(); onClick(); }}>
-      {children}<span aria-hidden className="cr-tool-name">{label}</span>
-    </button>
-  );
-}
-
 /* ------------------------------------------------------------------ mission card */
 
 function MissionCard({ hud }: { hud: Hud }) {
@@ -269,10 +256,10 @@ function Keys({ hud, down, press }: { hud: Hud; down: ReadonlySet<string>; press
   return (
     <div className="cr-bottom">
       <div className={clsx('cr-keys', hud.step === 'swim' && 'is-teaching')}>
-        <div className="cr-wasd" aria-label="W A S D or the arrow keys: swim">
+        <div className="cr-wasd" aria-label="W A S D or the arrow keys: move">
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
-        <span className="cr-key-name">Swim</span>
+        <span className="cr-key-name">Move</span>
         <button type="button" tabIndex={-1} className="cr-key" onPointerDown={(e) => { e.preventDefault(); press('act'); }}>
           <kbd className={clsx('cr-cap cr-cap-wide', on('Space') && 'is-down', hud.prompt && 'is-ready')}>Space</kbd><span>Grab / give</span>
         </button>
@@ -292,19 +279,6 @@ function Keys({ hud, down, press }: { hud: Hud; down: ReadonlySet<string>; press
 }
 
 /* ------------------------------------------------------------------ sheets */
-
-function Sheet({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <div className="cr-shade">
-      <section className={clsx('cr-sheet', wide && 'is-wide')}>
-        <h2 ref={ref} tabIndex={-1}>{title}</h2>
-        {children}
-      </section>
-    </div>
-  );
-}
 
 /** Counts down; it stands still until the first job starts and once the reaction runs. */
 function TimeLeft({ hud }: { hud: Hud }) {
@@ -352,7 +326,7 @@ function TimeUp({ hud, again }: { hud: Hud; again: () => void }) {
 }
 
 function Result({ hud, again }: { hud: Hud; again: () => void }) {
-  const next = MISSIONS[1];
+  const next = MISSIONS.find((m) => m.id > 1 && m.game === 'Cell Rescue')!;
   const why = [
     { ok: true, text: 'Glucose made' },
     { ok: hud.wrong <= 1, text: hud.wrong === 0 ? 'No wrong moves' : `${hud.wrong} wrong move${hud.wrong > 1 ? 's' : ''} (1 or none for the star)` },
@@ -374,7 +348,7 @@ function Result({ hud, again }: { hud: Hud; again: () => void }) {
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Play again</button>
         <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
-        <span className="cr-next">Next, coming soon: Mission {next.id}, {next.title}</span>
+        <span className="cr-next">Next in Cell Rescue, coming soon: {next.title}</span>
       </div>
     </Sheet>
   );

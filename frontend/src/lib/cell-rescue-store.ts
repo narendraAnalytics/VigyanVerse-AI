@@ -1,4 +1,4 @@
-// Game "Cell Rescue" (owner 2026-12-23): free for signed-in students, no AI calls, no effect on My Learning mastery.
+// Learn & Play: the missions + game "Cell Rescue" (owner 2026-12-23): free for signed-in students, no AI calls, no effect on My Learning mastery.
 // `cellRescue` = is the game open + this student's best results; `cellHud` = what the 3D engine shows on the screen
 // (the engine writes it, components/cell-rescue/GameScreen.tsx draws it). Best results stay on this device, per student.
 import { createStore } from './store';
@@ -13,12 +13,16 @@ export function ncertBadge(id: FactId): string {
   return `NCERT Ch ${p.chapter} · p. ${p.from === p.to ? p.from : `${p.from}-${p.to}`}`;
 }
 
-export interface Mission { id: number; title: string; where: string; goal: string; open: boolean }
+/** `id` is also the key of the saved best result: never renumber an open mission. */
+export interface Mission { id: number; game: 'Cell Rescue' | 'Oxygen Zero'; subject: string; title: string; where: string; goal: string; open: boolean }
+/** "Oxygen Zero" is still being built: it can be played in development only. */
+const BUILDING = process.env.NODE_ENV !== 'production';
 export const MISSIONS: Mission[] = [
-  { id: 1, title: 'First light', where: 'Leaf cell, end of the night', goal: 'Open the pore, bring in the raw materials and light, make glucose.', open: true },
-  { id: 2, title: 'The race', where: 'Muscle cell, the race starts', goal: 'Carry glucose to the mitochondria and release energy.', open: false },
-  { id: 3, title: 'Out of breath', where: 'Muscle cell, oxygen runs out', goal: 'Stop the cramp: bring the oxygen back.', open: false },
-  { id: 4, title: 'Final alarm', where: 'Everything fails at once', goal: 'Choose what to save first.', open: false },
+  { id: 1, game: 'Cell Rescue', subject: 'Biology', title: 'First light', where: 'Leaf cell, end of the night', goal: 'Open the pore, bring in the raw materials and light, make glucose.', open: true },
+  { id: 2, game: 'Oxygen Zero', subject: 'Chemistry', title: 'Oxygen Zero', where: 'Space station, the air is leaking out', goal: 'Collect ice, split the water, make oxygen for the crew.', open: BUILDING },
+  { id: 3, game: 'Cell Rescue', subject: 'Biology', title: 'The race', where: 'Muscle cell, the race starts', goal: 'Carry glucose to the mitochondria and release energy.', open: false },
+  { id: 4, game: 'Cell Rescue', subject: 'Biology', title: 'Out of breath', where: 'Muscle cell, oxygen runs out', goal: 'Stop the cramp: bring the oxygen back.', open: false },
+  { id: 5, game: 'Cell Rescue', subject: 'Biology', title: 'Final alarm', where: 'Everything fails at once', goal: 'Choose what to save first.', open: false },
 ];
 
 /** Seconds for mission 1 (owner 2026-12-23: a time limit). The clock runs from "Open the pore" until the reaction starts; the
@@ -27,7 +31,10 @@ export const TIME_LIMIT = 240;
 
 export interface Best { stars: number; seconds: number }
 
-export const cellRescue = createStore<{ uid: string | null; playing: boolean; best: Record<number, Best> }>({ uid: null, playing: false, best: {} });
+export const cellRescue = createStore<{ uid: string | null; playing: boolean; /** the mission both pages show */ chosen: number; best: Record<number, Best> }>({ uid: null, playing: false, chosen: 1, best: {} });
+
+/** A click on a mission: the left page and "How to play" change to it. */
+export const chooseMission = (id: number) => { if (MISSIONS.some((m) => m.id === id && m.open)) cellRescue.set({ chosen: id }); };
 
 const key = (uid: string) => `vv-cell:${uid}`;
 

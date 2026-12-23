@@ -1,4 +1,4 @@
-// Game "Cell Rescue": NCERT page numbers for every reason line shown in the game (rule: the NCERT badge is set by CODE from
+// Learn & Play games (Cell Rescue, Oxygen Zero): NCERT page numbers for every reason line shown in the game (rule: the NCERT badge is set by CODE from
 // the retrieved chunk's metadata, never typed by hand). Each fact names words that MUST stand in the textbook chunk; the
 // script finds that chunk in the live textbook index and writes its chapter + pages. Words not found = the script fails and
 // writes nothing. No AI call, read-only on the database.
@@ -12,7 +12,7 @@ import { adminClient } from './admin.ts';
 const OUT = fileURLToPath(new URL('../../frontend/src/components/cell-rescue/ncert-pages.json', import.meta.url));
 
 /** id -> the search words and the exact textbook words the fact rests on. */
-const FACTS: Record<string, { search: string; quote: string }> = {
+const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistry' }> = {
   guardSwell: { search: 'guard cells swell water stomatal pore open', quote: 'The guard cells swell when water flows into them, causing the stomatal pore to open' },
   guardShrink: { search: 'guard cells shrink pore closes', quote: 'the pore closes if the guard cells shrink' },
   poreGas: { search: 'stomata tiny pores gaseous exchange leaves photosynthesis', quote: 'gaseous exchange takes place in the leaves through these pores' },
@@ -25,6 +25,18 @@ const FACTS: Record<string, { search: string; quote: string }> = {
   reduceCo2: { search: 'reduction carbon dioxide carbohydrates', quote: 'Reduction of carbon dioxide to carbohydrates' },
   starch: { search: 'carbohydrates stored starch internal energy reserve', quote: 'stored in the form of starch, which serves as the internal energy reserve' },
   oxygenOut: { search: 'oxygen release day night photosynthesis exchange', quote: 'oxygen release is the major event at this time' },
+  // Oxygen Zero (mission 2)
+  rodsBattery: { subject: 'chemistry', search: 'electrolysis of water carbon electrodes battery sulphuric acid drops', quote: 'Connect these electrodes to a 6 volt battery' },
+  pureWater: { subject: 'chemistry', search: 'distilled water does not conduct electricity', quote: 'Why does distilled water not conduct electricity' },
+  noIons: { subject: 'chemistry', search: 'acid solution conducts electricity bulb glow ions glucose alcohol', quote: 'glucose and alcohol solutions do not conduct electricity' },
+  electrolysis: { subject: 'chemistry', search: 'electrolysis of water volume of gas collected same both test tubes', quote: 'Electrolysis of water' },
+  gasVolume: { subject: 'chemistry', search: 'volume of the gas collected same both test tubes', quote: 'Is the volume of the gas collected the same in both the test tubes' },
+  candleTest: { subject: 'chemistry', search: 'burning candle close to the mouth of the test tubes gas electrolysis', quote: 'bringing a burning candle close to the mouth of the test tubes' },
+  oppositeRods: { subject: 'chemistry', search: 'ions move to the opposite electrodes when electricity is passed', quote: 'move to the opposite electrodes when electricity is passed through the solution' },
+  h2Pair: { subject: 'chemistry', search: 'hydrogen molecule two atoms share electrons single bond', quote: 'two hydrogen atoms share their electrons to form a molecule of hydrogen' },
+  o2Pair: { subject: 'chemistry', search: 'two oxygen atoms double bond molecule O2 share electrons', quote: 'the formation of a double bond between two oxygen atoms' },
+  sameAtoms: { subject: 'chemistry', search: 'number of atoms of each element same before and after chemical reaction balanced equation', quote: 'the number of atoms of each element remains the same, before and after a chemical reaction' },
+  acidIons: { subject: 'chemistry', search: 'electric current carried through acidic solution by ions', quote: 'The electric current is carried through the acidic solution by ions' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }
@@ -35,7 +47,7 @@ const pages: Record<string, { chapter: number; from: number; to: number; chunk: 
 const missing: string[] = [];
 await Promise.all(Object.entries(FACTS).map(async ([id, f]) => {
   const { data, error } = await db.rpc('match_chunks_weighted', {
-    p_query: f.search, p_board: 'CBSE', p_subject: 'biology', p_chapter: null, p_language: 'en', p_match_count: 12,
+    p_query: f.search, p_board: 'CBSE', p_subject: f.subject ?? 'biology', p_chapter: null, p_language: 'en', p_match_count: 12,
   });
   if (error) throw new Error(`${id}: ${error.message}`);
   const hit = (data as Hit[]).find((h) => flat(h.content).includes(flat(f.quote)));

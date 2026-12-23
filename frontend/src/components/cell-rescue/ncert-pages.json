@@ -70,5 +70,71 @@
     "from": 88,
     "to": 89,
     "chunk": "09cb4872-e442-461e-9b61-9dd3beaee36d"
+  },
+  "rodsBattery": {
+    "chapter": 1,
+    "from": 9,
+    "to": 10,
+    "chunk": "47a48700-b795-4962-a45d-8ff46e25793b"
+  },
+  "pureWater": {
+    "chapter": 2,
+    "from": 34,
+    "to": 35,
+    "chunk": "8d178f43-0efd-41d6-a86e-d4794e3b2a56"
+  },
+  "noIons": {
+    "chapter": 2,
+    "from": 22,
+    "to": 23,
+    "chunk": "77521a18-5e88-47f8-903c-685d61624bf5"
+  },
+  "electrolysis": {
+    "chapter": 1,
+    "from": 9,
+    "to": 10,
+    "chunk": "47a48700-b795-4962-a45d-8ff46e25793b"
+  },
+  "gasVolume": {
+    "chapter": 1,
+    "from": 9,
+    "to": 10,
+    "chunk": "47a48700-b795-4962-a45d-8ff46e25793b"
+  },
+  "candleTest": {
+    "chapter": 1,
+    "from": 9,
+    "to": 10,
+    "chunk": "47a48700-b795-4962-a45d-8ff46e25793b"
+  },
+  "oppositeRods": {
+    "chapter": 3,
+    "from": 49,
+    "to": 49,
+    "chunk": "98015af6-0edc-4afe-8ce5-13e4d44bfc9e"
+  },
+  "h2Pair": {
+    "chapter": 4,
+    "from": 59,
+    "to": 60,
+    "chunk": "7d29e797-cc22-4d7d-83d9-ba8d84acc282"
+  },
+  "o2Pair": {
+    "chapter": 4,
+    "from": 60,
+    "to": 60,
+    "chunk": "64d50454-101e-4fee-802f-098be7ae01d2"
+  },
+  "sameAtoms": {
+    "chapter": 1,
+    "from": 3,
+    "to": 4,
+    "chunk": "68c42e5c-2d04-4634-91c7-ef7fdc9736f8"
+  },
+  "acidIons": {
+    "chapter": 2,
+    "from": 22,
+    "to": 23,
+    "chunk": "77521a18-5e88-47f8-903c-685d61624bf5"
   }
 }

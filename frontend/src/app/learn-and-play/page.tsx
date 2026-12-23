@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Learn & Play',
-  description: 'Learn and play with Cell Rescue: a 3D mission game inside a living leaf cell, for CBSE Class 10 Life Processes.',
+  description: 'Learn and play: 3D mission games for CBSE Class 10 Science, free for students.',
   robots: { index: false, follow: true },
 };
 

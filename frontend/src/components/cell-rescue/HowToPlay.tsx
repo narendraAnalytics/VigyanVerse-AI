@@ -1,10 +1,11 @@
 'use client';
 
-// Cell Rescue: how to play, step by step with small drawings (owner 2026-12-23: instructions, not only the keys). Shown on
+// Learn & Play: how to play each mission, step by step with small drawings (owner 2026-12-23: instructions, not only the keys). Shown on
 // the book's right page and in the game's pause box. No three.js here: the book page must stay light.
 import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
 import type { Step } from '@/lib/cell-rescue-store';
+import type { OxygenStep } from '@/lib/oxygen-store';
 
 const leaf = '#3f9a45', dark = '#2c5f33', gold = '#e9a93a', red = '#e2513f', water = '#4db4dd', ink = '#33283c';
 const Drop = ({ x, y }: { x: number; y: number }) => <path d={`M${x} ${y - 7} q6 7 0 11 q-6 -4 0 -11`} fill={water} stroke="#1f6d91" />;
@@ -16,7 +17,19 @@ const Sub = ({ x, y }: { x: number; y: number }) => (
   <g transform={`translate(${x} ${y})`} stroke={ink} strokeWidth="1"><path d="M-12 -4 l-6 -4 v11 l6 -4z" fill="#1f7f78" /><rect x="-13" y="-6" width="25" height="12" rx="6" fill="#fff3d6" /><path d="M-3 -6 a5.5 5.5 0 0 1 11 0z" fill="#8ff5e4" /><circle cx="9" cy="1" r="2" fill={gold} /></g>
 );
 
-const ART: Record<'swim' | 'pore' | 'materials' | 'light' | 'reaction', ReactNode> = {
+const Pod = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`} stroke={ink} strokeWidth="1"><path d="M-11 -3 l-7 -2 v10 l7 -2z" fill="#ff9a3d" stroke="none" /><rect x="-12" y="-7" width="22" height="14" rx="7" fill="#f7f3ea" /><rect x="-7" y="-7" width="4" height="14" fill="#ef7d2d" stroke="none" /><circle cx="4" cy="0" r="4.6" fill="#7fe3f2" /></g>
+);
+const Ice = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g transform={`translate(${x} ${y}) scale(${s})`} stroke="#2a7fa8" strokeWidth="1" strokeLinejoin="round"><path d="M-8 -3 L-2 -9 L7 -6 L9 3 L2 9 L-7 6 Z" fill="#c9f0ff" /><path d="M-2 -9 L0 0 L9 3 M0 0 L-7 6" fill="none" /></g>;
+const Ball = ({ x, y, r, c }: { x: number; y: number; r: number; c: string }) => <circle cx={x} cy={y} r={r} fill={c} stroke={ink} strokeWidth=".9" />;
+const Water = ({ x, y }: { x: number; y: number }) => <g><Ball x={x - 5} y={y + 5} r={3} c="#fffaf0" /><Ball x={x + 5} y={y + 5} r={3} c="#fffaf0" /><Ball x={x} y={y} r={5} c={red} /></g>;
+
+const ART: Record<'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home', ReactNode> = {
+  ice: <><Pod x={24} y={34} /><Ice x={60} y={20} /><Ice x={66} y={46} s={0.7} /></>,
+  power: <><path d="M16 26 V54 H66 V26" fill="#bfe8f7" stroke={ink} strokeWidth="1.6" /><path d="M30 46 V8 H36 M52 46 V8 H46" fill="none" stroke={ink} strokeWidth="2" /><path d="M37 2 V14 M45 5 V11" stroke={red} strokeWidth="2.6" /><path d="M30 32 V48 M52 32 V48" stroke="#4a5163" strokeWidth="5" /></>,
+  split: <><Water x={14} y={18} /><Water x={14} y={42} /><path d="M27 32 h12 m-4 -4 l4 4 l-4 4" fill="none" stroke={gold} strokeWidth="2.4" /><Ball x={50} y={18} r={3.4} c="#fffaf0" /><Ball x={56} y={18} r={3.4} c="#fffaf0" /><Ball x={67} y={18} r={3.4} c="#fffaf0" /><Ball x={73} y={18} r={3.4} c="#fffaf0" /><Ball x={57} y={45} r={5.4} c={red} /><Ball x={66} y={45} r={5.4} c={red} /></>,
+  pipe: <><path d="M20 56 V16 a7 7 0 0 1 14 0 V56 Z M48 56 V16 a7 7 0 0 1 14 0 V56 Z" fill="#bfe8f7" stroke={ink} strokeWidth="1.6" /><path d="M21 42 V16 a6 6 0 0 1 12 0 V42 Z M49 28 V16 a6 6 0 0 1 12 0 V28 Z" fill="#fff8e6" /></>,
+  home: <><path d="M42 6 Q54 16 52 36 H32 Q30 16 42 6 Z" fill="#f7f3ea" stroke={ink} strokeWidth="1.4" /><circle cx="42" cy="22" r="5" fill="#7fe3f2" stroke={ink} /><path d="M32 28 L24 42 L33 38 M52 28 L60 42 L51 38" fill="#ef7d2d" stroke={ink} strokeWidth="1" /><path d="M35 38 Q42 66 49 38 Z" fill="#ffb13d" /></>,
   swim: <><Sub x={24} y={32} /><ellipse cx="62" cy="34" rx="13" ry="6" fill="none" stroke={gold} strokeWidth="3" /><path d="M41 32 h6 m-3 -3 l3 3 l-3 3" fill="none" stroke={gold} strokeWidth="2" /></>,
   pore: <><path d="M36 10 Q20 32 36 54" fill="none" stroke={dark} strokeWidth="12" strokeLinecap="round" /><path d="M36 10 Q20 32 36 54" fill="none" stroke="#9ed58a" strokeWidth="9" strokeLinecap="round" /><path d="M46 10 Q62 32 46 54" fill="none" stroke={dark} strokeWidth="12" strokeLinecap="round" /><path d="M46 10 Q62 32 46 54" fill="none" stroke="#9ed58a" strokeWidth="9" strokeLinecap="round" /><Drop x={11} y={30} /><Drop x={71} y={30} /></>,
   materials: <><Co2 x={18} y={16} /><Drop x={18} y={48} /><path d="M32 19 l8 6 M28 46 l12 -6" stroke={gold} strokeWidth="2.4" strokeLinecap="round" /><Green x={59} y={32} /></>,
@@ -24,7 +37,8 @@ const ART: Record<'swim' | 'pore' | 'materials' | 'light' | 'reaction', ReactNod
   reaction: <><path d="M41 12 L59 22 V42 L41 52 L23 42 V22 Z" fill="#ffe9a8" stroke={ink} strokeWidth="2" />{[[41, 12], [59, 42], [41, 52], [23, 42], [23, 22]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4.6" fill="#4a5163" />)}<circle cx="59" cy="22" r="4.6" fill={red} /></>,
 };
 
-export const HOW: { id: keyof typeof ART; title: string; todo: string }[] = [
+type How = { id: keyof typeof ART; title: string; todo: string };
+const CELL_HOW: How[] = [
   { id: 'swim', title: 'Swim to the ring', todo: 'You drive a tiny probe inside a leaf cell. Use W A S D to reach the ring of light.' },
   { id: 'pore', title: 'Open the pore', todo: 'Go left to the xylem, the big water tube. Press Space to grab water. Give 2 loads to each guard cell: they swell and the pore opens.' },
   { id: 'materials', title: 'Bring CO₂ and water', todo: 'Swim out through the pore for CO₂ and back to the xylem for water. The big chloroplast needs 6 of each. You can carry 3 at a time.' },
@@ -32,10 +46,19 @@ export const HOW: { id: keyof typeof ART; title: string; todo: string }[] = [
   { id: 'reaction', title: 'Make glucose', todo: 'Watch how light, water and CO₂ become glucose. The cell is saved!' },
 ];
 
-export function HowSteps({ now, small }: { now?: Step; small?: boolean }) {
+const OXYGEN_HOW: How[] = [
+  { id: 'ice', title: 'Collect the ice', todo: 'The water tank broke and the water froze. Fly out, press Space to catch ice, and bring 6 loads to the station. You can carry 3 at a time.' },
+  { id: 'power', title: 'Switch on the splitter', todo: 'Join the battery to the two rods and switch it on. Pure water hardly lets current through. What can you mix in so that it does?' },
+  { id: 'split', title: 'Split the water', todo: 'Dive into the water and press Space to pull molecules apart. Carry each atom to the rod that attracts it. How many H₂O do you need for one O₂?' },
+  { id: 'pipe', title: 'Choose the right pipe', todo: 'The two gases are in two tubes, and one tube has double the gas. Test them with the flame if you like. Then join the crew’s hose to the oxygen.' },
+  { id: 'home', title: 'Fly home', todo: 'Burn the hydrogen with some oxygen. It becomes water again and gives out energy.' },
+];
+const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW };
+
+export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep; small?: boolean; mission?: number }) {
   return (
     <ol className={clsx('cr-how', small && 'is-small')}>
-      {HOW.map((h, i) => (
+      {(HOW[mission] ?? CELL_HOW).map((h, i) => (
         <li key={h.id} className={clsx(`is-${h.id}`, now === h.id && 'is-now')}>
           <svg viewBox="0 0 82 64" aria-hidden>{ART[h.id]}</svg>
           <p><b>{i + 1}. {h.title}</b>{h.todo}</p>
@@ -47,10 +70,10 @@ export function HowSteps({ now, small }: { now?: Step; small?: boolean }) {
 
 /** Every key in one panel: the key on the left, what it does on the right, all in line. */
 const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
-  { id: 'swim', keys: ['W', 'A', 'S', 'D'], name: 'Swim', what: 'The arrow keys work too, or hold the mouse button where you want to go.' },
-  { id: 'grab', keys: ['Space'], name: 'Grab and give', what: 'Pick up a molecule, then give it to a cell part.' },
+  { id: 'swim', keys: ['W', 'A', 'S', 'D'], name: 'Move', what: 'The arrow keys work too, or hold the mouse button where you want to go.' },
+  { id: 'grab', keys: ['Space'], name: 'Grab and give', what: 'Pick something up, then give it where it is needed.' },
   { id: 'dash', keys: ['Shift'], name: 'Dash', what: 'A quick burst of speed.' },
-  { id: 'drop', keys: ['X'], name: 'Drop', what: 'Let go of the last molecule.' },
+  { id: 'drop', keys: ['X'], name: 'Drop', what: 'Let go of the last thing you picked up.' },
   { id: 'pause', keys: ['Esc'], name: 'Pause', what: 'Stop the clock and read the steps.' },
 ];
 export function KeyPanel({ small }: { small?: boolean }) {
@@ -68,7 +91,15 @@ export function KeyPanel({ small }: { small?: boolean }) {
   );
 }
 
-export function Tips() {
+export function Tips({ mission = 1 }: { mission?: number }) {
+  if (mission === 2) return (
+    <ul className="cr-tips">
+      <li><b>Lost?</b> Follow the golden arrow. It always points to the next thing to do.</li>
+      <li><b>You keep drifting.</b> Space has no air to slow you down. Press the opposite key to brake.</li>
+      <li><b>You have 15 minutes.</b> The station is losing its air. When the air is finished, the game stops.</li>
+      <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
+    </ul>
+  );
   return (
     <ul className="cr-tips">
       <li><b>Lost?</b> Follow the golden arrow. It always points to the next thing to do.</li>

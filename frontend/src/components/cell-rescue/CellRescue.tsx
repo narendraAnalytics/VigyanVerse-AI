@@ -1,7 +1,7 @@
 'use client';
 
-// Cell Rescue in the book (/learn-and-play, signed-in students only): left page = the game's cover + Play, right page = the
-// keys and the four missions. The 3D game (three.js) is loaded only after Play, so the book stays light.
+// Learn & Play in the book (/learn-and-play, signed-in students only): right page = the missions (click one), how to play it and
+// the keys; left page = the cover of the chosen mission + Play. The keys and the list are the same for every mission. The 3D game (three.js) is loaded only after Play, so the book stays light.
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useEffect } from 'react';
@@ -10,12 +10,27 @@ import { Lock, Play, Star } from 'lucide-react';
 import { StudentGate } from '@/components/sections/Gate';
 import { usePreview } from '@/components/book/page-context';
 import { nextSetupStep, useAuth } from '@/lib/auth';
-import { cellRescue, clock, loadCellRescue, MISSIONS, openGame } from '@/lib/cell-rescue-store';
+import { cellRescue, chooseMission, clock, loadCellRescue, MISSIONS, openGame } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
 import { HowSteps, KeyPanel, Tips } from './HowToPlay';
 import './cell-rescue.css';
 
 const GameScreen = dynamic(() => import('./GameScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going down to cell size…</div> });
+const OxygenScreen = dynamic(() => import('../oxygen-zero/OxygenScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going up to the space station…</div> });
+
+/** What the pages say about each open mission. */
+const PAGES: Record<number, { intro: string; story: string; cover: string; alt: string }> = {
+  1: {
+    intro: 'Shrink down, swim inside a living leaf cell and save it. You learn Life Processes by doing it.',
+    story: 'It is the end of the night. The leaf cell has used up most of its food. Help it make glucose before its starch runs out.',
+    cover: '/games/cell-rescue.webp', alt: 'The probe swimming inside a leaf cell, near a green chloroplast in the sunlight',
+  },
+  2: {
+    intro: 'A space station is losing its air. Fly out, find water and make oxygen from it. You learn chemical equations by doing it.',
+    story: 'The water tank broke and the air is leaking out. Real space stations make oxygen by splitting water with electricity. Now it is your turn.',
+    cover: '/games/oxygen-zero.webp', alt: 'A small repair pod carrying ice to a space station, high above the blue Earth',
+  },
+};
 
 function useReady(): boolean {
   const auth = useAuth();
@@ -28,61 +43,67 @@ function useReady(): boolean {
 export function CellRescueLeft() {
   const preview = usePreview();
   const ready = useReady();
-  const { playing, best } = useStore(cellRescue);
+  const { playing, best, chosen } = useStore(cellRescue);
+  const m = MISSIONS.find((x) => x.id === chosen)!, page = PAGES[chosen];
   // leaving the page (browser back) also leaves the game
   useEffect(() => { if (!preview) return () => { cellRescue.set({ playing: false }); }; }, [preview]);
-  const b = best[1];
+  const b = best[chosen];
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h1 data-page-heading tabIndex={-1} className="font-display text-4xl leading-none text-[var(--game)] outline-none">Cell Rescue</h1>
-        <p className="text-ink-soft">Shrink down, swim inside a living leaf cell and save it. You learn Life Processes by doing it.</p>
+        <h1 data-page-heading tabIndex={-1} className="font-display text-4xl leading-none text-[var(--game)] outline-none">{m.game}</h1>
+        <p className="text-ink-soft">{page.intro}</p>
       </div>
-      <div className="cr-cover">
-        <Image src="/games/cell-rescue.webp" alt="The probe swimming inside a leaf cell, near a green chloroplast in the sunlight" fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
-        <p className="cr-cover-title"><small>Mission 1</small>First light</p>
+      <div key={chosen} className="cr-cover">
+        <Image src={page.cover} alt={page.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
+        <p className="cr-cover-title"><small>Mission {m.id}, {m.subject}</small>{m.title === m.game ? 'Make air from water' : m.title}</p>
         {(ready || preview) && (
           <button type="button" className="cr-play" onClick={openGame}><Play aria-hidden /> Play mission</button>
         )}
       </div>
       {ready || preview ? (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
-          <span>Free. Time limit: 4 minutes. Best on a laptop with a keyboard.</span>
+          <span>Free. Time limit: {chosen === 2 ? 15 : 4} minutes. Best on a laptop with a keyboard.</span>
           {b && <span className="font-semibold text-[var(--game)]">Your best: {b.stars} of 3 stars in {clock(b.seconds)}</span>}
         </p>
-      ) : <StudentGate what="the game Cell Rescue">{null}</StudentGate>}
-      {!preview && ready && playing && <GameScreen />}
+      ) : <StudentGate what={`the game ${m.game}`}>{null}</StudentGate>}
+      {!preview && ready && playing && (chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
     </div>
   );
 }
 
 export function CellRescueRight() {
-  const { best } = useStore(cellRescue);
+  const { best, chosen } = useStore(cellRescue);
   return (
     <div className="space-y-6">
       <section>
-        <h2 className="font-display text-2xl text-[var(--game)]">How to play</h2>
-        <p className="mt-1 text-sm text-ink-soft">It is the end of the night. The leaf cell has used up most of its food. Help it make glucose before its starch runs out.</p>
-        <HowSteps />
-        <Tips />
+        <h2 className="font-display text-2xl text-[#a8431a]">Choose a mission</h2>
+        <ol className="cr-missions">
+          {MISSIONS.map((m) => {
+            const inside = <><span className="cr-no" aria-hidden>{m.id}</span><span className="cr-mission-text"><b>{m.title}</b><small>{m.where}</small><span>{m.goal}</span></span></>;
+            const stars = best[m.id]?.stars ?? 0;
+            return (
+              <li key={m.id} className={clsx(!m.open && 'is-locked', m.id === chosen && 'is-chosen')}>
+                {m.open ? (
+                  <button type="button" aria-pressed={m.id === chosen} onClick={() => chooseMission(m.id)}>
+                    {inside}
+                    <span className="cr-mini" role="img" aria-label={`${stars} of 3 stars`}>{[1, 2, 3].map((i) => <Star key={i} aria-hidden className={clsx(stars >= i && 'is-on')} />)}</span>
+                  </button>
+                ) : <div>{inside}<span className="cr-soon"><Lock aria-hidden /> Coming soon</span></div>}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      <section key={chosen} className="cr-swap">
+        <h2 className="font-display text-2xl text-[var(--game)]">How to play: {MISSIONS.find((m) => m.id === chosen)!.title}</h2>
+        <p className="mt-1 text-sm text-ink-soft">{PAGES[chosen].story}</p>
+        <HowSteps mission={chosen} />
+        <Tips mission={chosen} />
       </section>
       <section>
         <h2 className="font-display text-2xl text-[#0f6b66]">The keys</h2>
         <KeyPanel />
-      </section>
-      <section>
-        <h2 className="font-display text-2xl text-[#a8431a]">The missions</h2>
-        <ol className="cr-missions">
-          {MISSIONS.map((m) => (
-            <li key={m.id} className={clsx(!m.open && 'is-locked')}>
-              <span className="cr-no" aria-hidden>{m.id}</span>
-              <div><b>{m.title}</b><small>{m.where}</small><p>{m.goal}</p></div>
-              {m.open
-                ? <span className="cr-mini" aria-label={`${best[m.id]?.stars ?? 0} of 3 stars`}>{[1, 2, 3].map((i) => <Star key={i} aria-hidden className={clsx((best[m.id]?.stars ?? 0) >= i && 'is-on')} />)}</span>
-                : <span className="cr-soon"><Lock aria-hidden /> Coming soon</span>}
-            </li>
-          ))}
-        </ol>
       </section>
       <p className="text-sm text-ink-faint">Stars are for fun. They never change your marks in My Learning.</p>
     </div>
