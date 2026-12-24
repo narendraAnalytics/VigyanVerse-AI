@@ -19,6 +19,10 @@ const FACTS: Record<string, string> = {
   forwarded: 'Was it copied, edited, or forwarded before it reached you',
   chainLink: 'Forwarding an unchecked claim makes you a link in the chain that spreads it',
   retelling: 'each retelling can add a little confidence',
+  // job 2: search the corridor
+  specificCheck: 'A specific factual claim calls for a specific check',
+  lookParts: 'it is to build the habit of looking at the parts, and not just trusting the whole',
+  lookStart: 'Looking carefully is the start of the work, not the whole of it',
 };
 
 const file = process.argv.slice(2).find((a) => !a.startsWith('--'));

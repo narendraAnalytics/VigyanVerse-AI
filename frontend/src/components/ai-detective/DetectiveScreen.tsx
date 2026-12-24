@@ -2,19 +2,20 @@
 
 // The AI Detective (mission 4): the full-window game. The 3D world is engine.ts; this file draws everything flat on top of it, in the
 // same style as missions 1 to 3 (cell-rescue.css), plus the opened phone and the red town at the top (detective.css).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { clock, gameDrawn } from '@/lib/cell-rescue-store';
-import { TOWN_TIME, detectiveHud, moduleBadge, type DetectiveHud, type DetectiveStep, type OpenPhone } from '@/lib/detective-store';
+import { TOWN_TIME, badgeOf, detectiveHud, type DetectiveHud, type DetectiveStep, type OpenPhone } from '@/lib/detective-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { HowSteps, KeyPanel } from '../cell-rescue/HowToPlay';
 import { leave, Sheet, Tool } from '../cell-rescue/parts';
 import { DetectiveEngine } from './engine';
-import { drawVideo } from './leopard';
+import { playVideo } from './follow';
+import { video } from './school';
 import '../cell-rescue/cell-rescue.css';
 import './detective.css';
 
@@ -97,11 +98,13 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
             <span className="cr-face"><TeacherAvatar teacher="arjun" size={38} mood={hud.note?.tone === 'wrong' ? 'thinking' : 'happy'} /></span>
             <p><small>Arjun Sir, your AI teacher</small>{hud.line}</p>
           </div>
-          {hud.note && <div key={hud.note.id} className={clsx('cr-note', `is-${hud.note.tone}`)}><p>{hud.note.text}</p>{hud.note.fact && <span className="cr-badge">{moduleBadge(hud.note.fact)}</span>}</div>}
-          {hud.step === 'corridor' && <p className="ad-soon">Job 1 is done! Job 2 is not built yet, so the clock has stopped.</p>}
+          {hud.note && <div key={hud.note.id} className={clsx('cr-note', `is-${hud.note.tone}`)}><p>{hud.note.text}</p>{hud.note.fact && <span className="cr-badge">{badgeOf(hud.note.fact)}</span>}</div>}
+          {hud.step === 'sources' && <p className="ad-soon">Jobs 1 and 2 are done! Job 3 is not built yet, so the clock has stopped.</p>}
         </div>
       )}
-      {inPlay && hud.phone && <Phone key={hud.phone.id} phone={hud.phone} />}
+      {inPlay && hud.phone && !hud.inside && <Phone key={hud.phone.id} phone={hud.phone} />}
+      {inPlay && hud.inside && <TheVideo tool={hud.tool} />}
+      <div className={clsx('ad-dark', hud.dark && 'is-on')} aria-hidden />
       {inPlay && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
 
       {hud.phase !== 'broken' && hud.phase !== 'lost' && hud.phase !== 'won' && (
@@ -156,7 +159,7 @@ function RedTown({ red }: { red: number }) {
 /** The phone the student has opened: when the video came, what was written with it, how often it was sent on. */
 function Phone({ phone }: { phone: OpenPhone }) {
   const video = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { const g = video.current?.getContext('2d'); if (g) drawVideo(g, 0, 0, 376, 236); }, []);
+  useEffect(() => { const g = video.current?.getContext('2d'); if (g) playVideo(g, 0, 0, 376, 236); }, []);
   return (
     <section className="ad-phone" aria-hidden>
       <div className="ad-glass">
@@ -169,6 +172,30 @@ function Phone({ phone }: { phone: OpenPhone }) {
   );
 }
 
+/** In the corridor: the video in the student's hand, to compare. At the clock it shows the clock; while measuring, the length of the light. */
+function TheVideo({ tool }: { tool: DetectiveHud['tool'] }) {
+  const ref = useRef<HTMLCanvasElement>(null), kind = tool?.kind, at = tool?.value ?? 0, clockView = kind === 'clock';
+  useEffect(() => {
+    const g = ref.current?.getContext('2d'), art = clockView ? video.clock : video.still;
+    if (!g || !art) return;
+    g.drawImage(art, 0, 0, g.canvas.width, g.canvas.height);
+    if (!clockView) return;
+    const a = (at * Math.PI) / 6, r = 174 * 0.67;
+    g.strokeStyle = '#0fa392'; g.lineWidth = 7; g.beginPath(); g.arc(188 + Math.sin(a) * r, 188 - Math.cos(a) * r, 29, 0, 7); g.stroke();
+  }, [clockView, at]);
+  return (
+    <section className="ad-phone is-video" aria-hidden>
+      <div className="ad-glass">
+        <p className="ad-bar"><i>▶</i>{clockView ? 'The clock in the video' : 'The video'}</p>
+        <div className="ad-msg"><canvas key={clockView ? 'clock' : 'still'} ref={ref} width={376} height={clockView ? 376 : 236} /></div>
+        {(kind === 'print' || kind === 'chart') && <p className="ad-read"><span>{kind === 'print' ? 'Your light' : 'Your print'}</span><b>{kind === 'print' ? at.toFixed(1) : '7'} cm</b></p>}
+        {!kind && <p className="ad-ask">Does it fit this corridor?</p>}
+      </div>
+    </section>
+  );
+}
+
+const CLUES: ['print' | 'clock' | 'shadow', string][] = [['print', 'Paw print'], ['clock', 'Clock'], ['shadow', 'Shadow']];
 function MissionCard({ hud }: { hud: DetectiveHud }) {
   const at = STEPS.findIndex((s) => s.id === hud.step);
   return (
@@ -177,10 +204,12 @@ function MissionCard({ hud }: { hud: DetectiveHud }) {
       <ol className="cr-steps">
         {STEPS.map((s, i) => <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')} aria-current={i === at ? 'step' : undefined}><span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>{s.text}</li>)}
       </ol>
-      <p className="ad-case">
+      {hud.step === 'corridor' && hud.inside ? (
+        <p className="ad-case">{CLUES.map(([id, name]) => <Fragment key={id}><span>{name}</span><b className={clsx(hud.clues[id] && 'is-found')}>{hud.clues[id] ?? (id === 'print' && hud.cm ? `${hud.cm} cm, whose?` : '–')}</b></Fragment>)}</p>
+      ) : <p className="ad-case">
         <span>Phones opened</span><b>{hud.opened}</b>
         {hud.home ? <><span>The first phone</span><b className="is-found">{hud.home}</b></> : <><span>Earliest time found</span><b>{hud.earliest ?? '–'}</b></>}
-      </p>
+      </p>}
     </section>
   );
 }
@@ -200,13 +229,13 @@ function TimeUp({ hud, again }: { hud: DetectiveHud; again: () => void }) {
         {STEPS.map((s, i) => (
           <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
             <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
-            <span>{s.text}{i === at && s.id === 'follow' && <small>{hud.earliest ? `earliest time found: ${hud.earliest}` : 'no phone opened'}</small>}</span>
+            <span>{s.text}{i === at && s.id === 'follow' && <small>{hud.earliest ? `earliest time found: ${hud.earliest}` : 'no phone opened'}</small>}{i === at && s.id === 'corridor' && <small>{CLUES.filter(([id]) => hud.clues[id]).length} of 3 clues found</small>}</span>
             <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
           </li>
         ))}
       </ol>
       <p className="cr-lost-line">Wrong moves: {hud.wrong}</p>
-      <p className="cr-lost-tip"><b>Next time:</b> Watch which way the lights run along the red lines. Fly against them, and the times get earlier.</p>
+      <p className="cr-lost-tip"><b>Next time:</b> {at === 0 ? 'Watch which way the lights run along the red lines. Fly against them, and the times get earlier.' : 'In the corridor, look down first and measure a paw print. Then look at the walls: the chart, the lamp and the clock.'}</p>
       <p className="cr-cheer">Good try! You know the way now, so you will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
@@ -222,18 +251,18 @@ function Keys({ hud, down, press }: { hud: DetectiveHud; down: ReadonlySet<strin
   const on = (...codes: string[]) => codes.some((c) => down.has(c));
   const key = (what: 'act' | 'dash', cap: string, name: string, cls: string, ...codes: string[]) => (
     <button type="button" tabIndex={-1} className="cr-key" onPointerDown={(e) => { e.preventDefault(); press(what); }}>
-      <kbd className={clsx('cr-cap', cls, on(...codes) && 'is-down', what === 'act' && hud.prompt && 'is-ready')}>{cap}</kbd><span>{name}</span>
+      <kbd className={clsx('cr-cap', cls, on(...codes) && 'is-down', what === 'act' && (hud.prompt || hud.tool) && 'is-ready')}>{cap}</kbd><span>{name}</span>
     </button>
   );
   return (
     <div className="cr-bottom">
       <div className="cr-keys">
-        <div className="cr-wasd" aria-label="W A S D or the arrow keys: fly">
+        <div className={clsx('cr-wasd', hud.tool && 'ad-turn')} aria-label={hud.tool ? `A and D: ${hud.tool.turn}. S: step back` : 'W A S D or the arrow keys: fly'}>
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
-        <span className="cr-key-name">Fly</span>
-        {key('act', 'Space', 'Open / say', 'cr-cap-wide', 'Space')}
-        {key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
+        <span className="cr-key-name">{hud.tool ? <>{hud.tool.turn}<br /><small>S: step back</small></> : 'Fly'}</span>
+        {key('act', 'Space', hud.tool?.act ?? (hud.inside ? 'Take a look' : 'Open / say'), 'cr-cap-wide', 'Space')}
+        {!hud.tool && key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
       </div>
     </div>
   );

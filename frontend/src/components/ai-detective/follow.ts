@@ -7,7 +7,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { DetectiveHud, ModuleFact, OpenPhone } from '@/lib/detective-store';
 import type { Sound } from '../cell-rescue/sound';
 import { nameTag } from '../cell-rescue/world';
-import { dice, drawVideo } from './leopard';
+import { dice } from './leopard';
+import { video } from './school';
 import { lights, u, type Roof, type Town } from './town';
 
 interface Phone { id: string; from: string | null; x: number; z: number; /** minutes after 7 pm */ at: number; name: string; words: string; many?: number }
@@ -33,6 +34,14 @@ export const PHONES: Phone[] = [
 ];
 const pm = (at: number) => `${7 + Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')} pm`;
 const REACH = 3.3;
+
+/** The video on a phone: its picture and a play button. */
+export function playVideo(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  if (video.still) { const s = video.still, cut = Math.min(s.width, (s.height * w) / h); g.drawImage(s, (s.width - cut) / 2, 0, cut, s.height, x, y, w, h); }
+  const a = x + w / 2, b = y + h / 2;
+  g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.arc(a, b, h * 0.15, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(a - h * 0.05, b - h * 0.08); g.lineTo(a + h * 0.09, b); g.lineTo(a - h * 0.05, b + h * 0.08); g.fill();
+}
 
 export interface JobContext {
   scene: THREE.Scene; town: Town; sound: Sound; low: boolean;
@@ -112,7 +121,7 @@ export class FollowJob {
     g.fillStyle = '#e9efe6'; g.fillRect(0, 0, 256, 468); g.fillStyle = '#12636a'; g.fillRect(0, 0, 256, 62);
     g.fillStyle = '#f3e2b8'; g.beginPath(); g.arc(34, 34, 17, 0, 7); g.fill(); g.fillRect(62, 27, 128, 13);
     g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(14, 80, 228, 268, 14); g.fill();
-    drawVideo(g, 22, 88, 212, 150);
+    playVideo(g, 22, 88, 212, 150);
     g.fillStyle = '#39424e'; for (const [y, w] of [[256, 200], [280, 184], [304, 120]]) g.fillRect(26, y, w, 11);
     g.fillStyle = '#12636a'; g.beginPath(); g.roundRect(58, 376, 184, 58, 14); g.fill(); g.fillStyle = '#fff'; for (const [y, w] of [[392, 150], [412, 96]]) g.fillRect(74, y, w, 9);
     const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;

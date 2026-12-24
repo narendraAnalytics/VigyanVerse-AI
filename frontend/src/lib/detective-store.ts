@@ -2,6 +2,7 @@
 // components/ai-detective/DetectiveScreen.tsx draws it. Best results and the mission list: cell-rescue-store.ts.
 import { createStore } from './store';
 import { onStudentChange } from './student-switch';
+import { ncertBadge, type FactId } from './cell-rescue-store';
 import pages from '@/components/ai-detective/module-pages.json';
 
 /** Seconds until the whole town believes the video. The clock starts with the first move. */
@@ -9,7 +10,10 @@ export const TOWN_TIME = 360;
 
 export type ModuleFact = keyof typeof pages;
 /** NCERT's module on AI, Classes 9 to 12 (not the Class 10 textbook). Pages: backend/scripts/make-ai-facts.ts, never typed by hand. */
-export const moduleBadge = (id: ModuleFact) => `NCERT AI module · p. ${pages[id]}`;
+const moduleBadge = (id: ModuleFact) => `NCERT AI module · p. ${pages[id]}`;
+/** The AI module, or the Class 10 textbook (the shadow in job 2). */
+export type AnyFact = ModuleFact | FactId;
+export const badgeOf = (id: AnyFact) => (id in pages ? moduleBadge(id as ModuleFact) : ncertBadge(id as FactId));
 
 /** NCERT's Five Checks, one job each. */
 export type DetectiveStep = 'follow' | 'corridor' | 'sources' | 'machine' | 'tell';
@@ -22,6 +26,10 @@ export interface OpenPhone {
   /** to how many phones it was sent on */ sent: number;
   /** the student said "this is the first phone": right or wrong */ first: boolean | null;
 }
+
+/** Job 2: what the student works with, and what is found out. */
+export type ToolKind = 'print' | 'chart' | 'clock' | 'shadow';
+export interface Clues { print: string | null; clock: string | null; shadow: string | null }
 
 export interface DetectiveHud {
   phase: 'opening' | 'intro' | 'play' | 'paused' | 'won' | 'lost' | 'broken';
@@ -36,15 +44,20 @@ export interface DetectiveHud {
   opened: number;
   /** job 1: the earliest time found so far; the first phone, once it is found */
   earliest: string | null; home: string | null;
+  /** job 2: in the school corridor; the screen is dark for a moment on the way in and out */
+  inside: boolean; dark: boolean;
+  tool: { kind: ToolKind; /** cm of light, the print or the number pointed at */ value: number; /** what A / D and Space do now */ turn: string; act: string } | null;
+  /** the measured print in cm, 0 = not yet */ cm: number;
+  clues: Clues;
   wrong: number;
   prompt: string | null;
-  note: { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: ModuleFact } | null;
+  note: { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: AnyFact } | null;
   seconds: number;
   muted: boolean;
 }
 
 export const NEW_HUD: Omit<DetectiveHud, 'muted'> = {
-  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, wrong: 0, prompt: null, note: null, seconds: 0,
+  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, wrong: 0, prompt: null, note: null, seconds: 0,
 };
 export const detectiveHud = createStore<DetectiveHud>({ ...NEW_HUD, muted: false });
 

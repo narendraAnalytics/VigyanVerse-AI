@@ -84,6 +84,10 @@ const WALK = /* glsl */ `
     gl_PointSize = max(1.0, uSize * uHigh * projectionMatrix[1][1] * 0.5 / -m.z * length(modelMatrix[0].xyz));
   }`;
 
+/** The sheet that its outline is drawn on, in the leopard's own units. */
+export const FLAT = { x: -0.4, y: 1.0, w: 6, h: 3 };
+const M = 'vec4 m = modelViewMatrix * vec4(p, 1.0);';
+
 export class Leopard {
   readonly points: THREE.Points;
   readonly u = {
@@ -149,32 +153,40 @@ export class Leopard {
     }));
     this.points.frustumCulled = false;
   }
-}
 
-/** The same leopard, flat, for the video on the phones: (x, y) = the ground under its middle. */
-export function drawLeopard(g: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
-  const X = (v: number) => x + v * scale, Y = (v: number) => y - v * scale, r = dice(5);
-  g.lineCap = 'round';
-  for (const near of [false, true]) for (const b of skeleton()) {
-    if (near !== b.a[2] >= 0) continue;
-    g.strokeStyle = near ? '#d9913e' : '#8f5a26'; g.lineWidth = (b.ra + b.rb) * scale;
-    g.beginPath(); g.moveTo(X(b.a[0]), Y(b.a[1])); g.lineTo(X(b.b[0]), Y(b.b[1])); g.stroke();
+  /** The same leopard with fur, lit by a lamp: the one in the video. */
+  withFur(lamp: { value: THREE.Vector3 }): THREE.Points {
+    return this.copy(new THREE.ShaderMaterial({
+      uniforms: { ...this.u, uSize: { value: 0.062 }, uGone: { value: 0 }, uLamp: lamp },
+      vertexShader: WALK.replace('varying float vSee', 'uniform vec3 uLamp; varying vec3 vFur; varying float vSee').replace(M, `${M} vec3 l = uLamp - (modelMatrix * vec4(p, 1.0)).xyz; float white = smoothstep(1.12, 0.92, position.y) * step(aLeg, 0.5) * step(-1.2, position.x); vFur = mix(vec3(0.62, 0.34, 0.11), vec3(0.70, 0.60, 0.44), white) * (0.10 + 1.15 * max(dot(normalize(mat3(modelMatrix) * n), normalize(l)), 0.0));`),
+      fragmentShader: 'varying vec3 vFur; varying float vSpot; void main() { if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vFur * mix(0.16, 1.0, smoothstep(0.1, 0.7, vSpot)), 1.0); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }'.replace(/ #include/g, '\n#include'),
+    }));
   }
-  g.fillStyle = '#4a2a12';
-  for (let i = 0; i < 90; i++) { const u = r() * 3.6 - 1.2, v = 1.0 + r() * 0.62 + Math.max(0, u - 1.2) * 0.16; g.beginPath(); g.ellipse(X(u), Y(v), 0.045 * scale, 0.035 * scale, r() * 3, 0, 7); g.fill(); }
-}
-
-/** The video itself: a school corridor at night, a leopard, a play button. */
-export function drawVideo(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
-  const back = g.createLinearGradient(0, 0, 0, h); back.addColorStop(0, '#2c4a4a'); back.addColorStop(0.62, '#4f7466'); back.addColorStop(0.63, '#5d6a55'); back.addColorStop(1, '#2f3a33');
-  g.fillStyle = back; g.fillRect(0, 0, w, h);
-  const cx = w * 0.62, cy = h * 0.42, wall = (a: number, b: number, c: number, d: number, color: string) => { g.fillStyle = color; g.beginPath(); g.moveTo(cx + (a - cx) * 1, b); g.lineTo(c, cy + (b - cy) * d); g.lineTo(c, cy + (h * 0.86 - cy) * d); g.lineTo(a, h * 0.86); g.fill(); };
-  for (let i = 0; i < 4; i++) wall(w * (0.04 + i * 0.13), h * 0.2, w * (0.12 + i * 0.13), 0.9 - i * 0.12, '#7a4a2c'); // classroom doors
-  g.fillStyle = '#e9f3c9'; for (const [a, b] of [[0.5, 0.07], [0.58, 0.2]]) g.fillRect(w * a, h * b, w * 0.12, h * 0.03);
-  g.fillStyle = 'rgba(10,18,14,.35)'; g.beginPath(); g.ellipse(w * 0.5, h * 0.88, w * 0.32, h * 0.04, 0, 0, 7); g.fill();
-  drawLeopard(g, w * 0.53, h * 0.88, w * 0.128);
-  g.fillStyle = 'rgba(0,0,0,.42)'; g.beginPath(); g.arc(w / 2, h / 2, h * 0.17, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w / 2 - h * 0.055, h / 2 - h * 0.09); g.lineTo(w / 2 + h * 0.1, h / 2); g.lineTo(w / 2 - h * 0.055, h / 2 + h * 0.09); g.fill();
-  g.restore();
+  /** Its shadow on the floor, thrown by a lamp at `lamp`. */
+  shadow(lamp: { value: THREE.Vector3 }, tint: { value: THREE.Color }): THREE.Points {
+    return this.copy(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { ...this.u, uSize: { value: 0.10 }, uGone: { value: 0 }, uLamp: lamp, uTint: tint },
+      vertexShader: WALK.replace('varying float vSee', 'uniform vec3 uLamp; varying float vSee').replace(M, 'vec3 at = (modelMatrix * vec4(p, 1.0)).xyz; at = uLamp + (at - uLamp) * (uLamp.y - 0.02) / max(uLamp.y - at.y, 0.4); vec4 m = viewMatrix * vec4(at, 1.0);'),
+      fragmentShader: 'uniform vec3 uTint; void main() { gl_FragColor = vec4(uTint, 0.30 * smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5))); }',
+    }));
+  }
+  /** Its outline from the side, white on clear, in the pose that it has now: FLAT.w x FLAT.h of its own units, round (FLAT.x, FLAT.y). */
+  outline(r: THREE.WebGLRenderer): HTMLCanvasElement {
+    const k = 1024 / FLAT.w, W = 1024, H = FLAT.h * k, target = new THREE.WebGLRenderTarget(W, H), scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-FLAT.w / 2, FLAT.w / 2, FLAT.h / 2, -FLAT.h / 2, 0.1, 20);
+    const dots = this.copy(new THREE.ShaderMaterial({ uniforms: { ...this.u, uSize: { value: 0.16 }, uHigh: { value: 768 }, uGone: { value: 0 } }, vertexShader: WALK, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' }));
+    scene.background = new THREE.Color(0); scene.add(dots); cam.position.set(FLAT.x, FLAT.y, 5);
+    const px = new Uint8Array(W * H * 4), was = r.getRenderTarget();
+    r.setRenderTarget(target); r.render(scene, cam); r.readRenderTargetPixels(target, 0, 0, W, H, px); r.setRenderTarget(was);
+    target.dispose(); (dots.material as THREE.Material).dispose();
+    const sheet = (): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')!]; };
+    const [body, b] = sheet(), [out, g] = sheet(), img = b.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = px[((H - 1 - y) * W + x) * 4]; }
+    b.putImageData(img, 0, 0);
+    // the body made fatter, with a less fat body cut out of it: what is left is the line; then a breath of light inside
+    const fat = (R: number) => { for (let i = 0; i < 32; i++) { const a = (i * Math.PI) / 16; g.drawImage(body, Math.cos(a) * R, Math.sin(a) * R); } g.drawImage(body, 0, 0); };
+    fat(23); g.globalCompositeOperation = 'destination-out'; fat(6);
+    g.globalCompositeOperation = 'destination-over'; g.globalAlpha = 0.2; g.drawImage(body, 0, 0);
+    return out;
+  }
+  private copy(m: THREE.ShaderMaterial): THREE.Points { const p = new THREE.Points(this.points.geometry, m); p.frustumCulled = false; return p; }
 }

@@ -31,8 +31,16 @@
   .ad-verdict { margin: 0 10px 11px; padding: 5px 10px; border-radius: 9px; background: #ffe0d2; color: #9a2f12; font-weight: 700; font-size: 0.9rem; text-align: center; } .ad-verdict.is-first { background: #d3f3e4; color: #0f6047; }
   .ad-soon { margin-top: 8px; padding: 8px 14px; border-radius: 10px; background: #0f5b66; color: #eafffb; font-weight: 600; }
 
+  /* the school corridor: the video beside it, the tool's keys, the dark moment on the way in */
+  .ad-phone.is-video { margin-top: -120px; }
+  .is-video .ad-bar i { font-size: 0.72rem; padding-left: 2px; }
+  .ad-ask { padding: 0 14px 12px; font-size: 0.92rem; font-weight: 600; color: #41545a; }
+  .ad-read { display: flex; align-items: baseline; justify-content: space-between; padding: 0 14px 11px; font-size: 0.92rem; font-weight: 600; color: #41545a; } .ad-read b { font-size: 1.7rem; line-height: 1; color: #0c7468; font-variant-numeric: tabular-nums; }
+  .ad-turn .cr-w { opacity: 0.3; } .ad-turn .cr-a, .ad-turn .cr-d { background: #ffe3a0; }
+  .ad-dark { position: absolute; inset: 0; background: #04070f; opacity: 0; pointer-events: none; transition: opacity 0.42s ease; } .ad-dark.is-on { opacity: 1; }
+
   .is-follow { --cr-step: #b0282f; } .is-corridor { --cr-step: #8f5b00; } .is-sources { --cr-step: #0f6b80; } .is-machine { --cr-step: #8a2f7d; } .is-tell { --cr-step: #2c7a36; }
 
   @media (max-width: 1080px) { .ad-phone { right: 14px; width: 188px; margin-top: -120px; } }
-  @media (max-width: 720px) { .ad-phone { width: 150px; margin-top: -170px; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
+  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .is-video .ad-msg canvas { display: block; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
 }

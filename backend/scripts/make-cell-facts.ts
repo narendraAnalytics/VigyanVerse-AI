@@ -12,7 +12,7 @@ import { adminClient } from './admin.ts';
 const OUT = fileURLToPath(new URL('../../frontend/src/components/cell-rescue/ncert-pages.json', import.meta.url));
 
 /** id -> the search words and the exact textbook words the fact rests on. */
-const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistry' }> = {
+const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistry' | 'physics' }> = {
   guardSwell: { search: 'guard cells swell water stomatal pore open', quote: 'The guard cells swell when water flows into them, causing the stomatal pore to open' },
   guardShrink: { search: 'guard cells shrink pore closes', quote: 'the pore closes if the guard cells shrink' },
   poreGas: { search: 'stomata tiny pores gaseous exchange leaves photosynthesis', quote: 'gaseous exchange takes place in the leaves through these pores' },
@@ -58,6 +58,8 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   // The Race, job 5
   atpBreak: { search: 'terminal phosphate linkage in ATP broken using water energy released', quote: 'When the terminal phosphate linkage in ATP is broken using water' },
   muscleShort: { search: 'muscle cells move by changing their shape so that they shorten', quote: 'muscle cells will move by changing their shape so that they shorten' },
+  // The AI Detective, job 2 (its other pages come from NCERT's AI module: make-ai-facts.ts)
+  sharpShadow: { subject: 'physics', search: 'small source of light casts a sharp shadow of an opaque object straight-line path of light', quote: 'a small source of light casts a sharp shadow of an opaque object points to this straight-line path of light' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }
