@@ -53,6 +53,7 @@ export class GlucoseJob {
   private shake = 0;
   private t = 0;
   private owned = false;
+  private given = false;
 
   constructor(h: GlucoseHost) {
     this.h = h;
@@ -87,6 +88,11 @@ export class GlucoseJob {
   }
 
   start(): void { this.on = true; }
+  /** Job 3 takes the two pyruvates: they leave this job. */
+  giveAway(): THREE.Vector3[] {
+    this.given = true;
+    return this.pyruvates.map(({ g }) => { g.visible = false; return g.position.clone(); });
+  }
   get carrying(): boolean { return this.on && this.state === 'carry'; }
   /** The chain lies here: the camera and the arrow need it. */
   get goal(): THREE.Vector3 | null { return this.state === 'wait' ? this.home : this.state === 'cut' ? FLUID : null; }
@@ -172,7 +178,7 @@ export class GlucoseJob {
       this.chain.children.forEach((c) => c.scale.setScalar(Math.max(0.001, 1 - k)));
       this.show(k, time);
       if (this.t >= 1) { this.state = 'done'; this.chain.visible = false; this.h.done(); }
-    } else if (this.state === 'done') this.show(1, time);
+    } else if (this.state === 'done') { if (!this.given) this.show(1, time); }
     else this.glucose.scale.setScalar(0.74);
 
     const i = this.state === 'cut' && playing ? this.gap(probe.position) : -1;

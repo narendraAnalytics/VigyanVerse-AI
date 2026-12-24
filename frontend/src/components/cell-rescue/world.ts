@@ -383,6 +383,13 @@ export function makeMolecule(kind: Kind): THREE.Group {
   return g;
 }
 
+/** One water molecule (mission 3: the breakdown of pyruvate). */
+export function makeWater(): THREE.Group {
+  const g = new THREE.Group(), o = put(g, 'O', 0.36, 0, 0.12);
+  for (const s of [-1, 1]) bond(g, o, put(g, 'H', 0.22, s * 0.42, -0.24));
+  return g;
+}
+
 /** Urea, CO(NH2)2: a waste the blood carries (mission 3). */
 export function makeUrea(): THREE.Group {
   const g = new THREE.Group(), c = put(g, 'C', 0.36, 0, 0), o = put(g, 'O', 0.32, 0, 0, -0.8);

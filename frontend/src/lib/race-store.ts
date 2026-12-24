@@ -11,6 +11,13 @@ export const O2_LOADS = 6;
 /** What the blood carries past the probe. */
 export type Load = 'glucose' | 'o2' | 'co2' | 'urea';
 
+/** Job 3: oxygen for one pyruvate, half of the six for one glucose. */
+export const O2_EACH = 3;
+/** What can hang behind the probe. */
+export type Cargo = Load | 'pyruvate';
+/** Job 3: what is inside the mitochondrion. `gas` 0 = the student has not met it yet, 1 = something is missing, 2 = it is oxygen. */
+export interface MitoHud { pyruvate: number; o2: number; broken: number; gas: 0 | 1 | 2 }
+
 export type RaceStep = 'blood' | 'glucose' | 'mito' | 'atp' | 'win';
 
 export interface RaceHud {
@@ -22,7 +29,8 @@ export interface RaceHud {
   /** how fast the runner is, 0-1, and how far along the track, 0-1 */
   pace: number; far: number;
   /** job 1: what is behind the probe, and what the cell has */
-  cargo: Load[]; glucose: number; o2: number;
+  cargo: Cargo[]; glucose: number; o2: number;
+  mito: MitoHud;
   wrong: number;
   prompt: string | null;
   note: Note | null;
@@ -31,7 +39,7 @@ export interface RaceHud {
 }
 
 export const raceHud = createStore<RaceHud>({
-  phase: 'shoes', shot: 0, step: 'blood', line: '', pace: 0.3, far: 0, cargo: [], glucose: 0, o2: 0, wrong: 0, prompt: null, note: null, seconds: 0, muted: false,
+  phase: 'shoes', shot: 0, step: 'blood', line: '', pace: 0.3, far: 0, cargo: [], glucose: 0, o2: 0, mito: { pyruvate: 0, o2: 0, broken: 0, gas: 0 }, wrong: 0, prompt: null, note: null, seconds: 0, muted: false,
 });
 
 onStudentChange(() => raceHud.reset());

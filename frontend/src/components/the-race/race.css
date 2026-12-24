@@ -35,5 +35,9 @@
   .cr-slot.is-glucose, .cr-slot.is-urea { border: 2px solid #fff3d8; transform: scale(1.06); }
   .cr-slot.is-glucose { background: #ffd968; font-size: 0.6rem; } .cr-slot.is-urea { background: #a9c1ff; } .is-race .cr-slot.is-co2 { background: #cfcbe0; }
 
+  .cr-slot.is-pyruvate { border: 2px solid #fff3d8; background: #ffc27a; font-size: 0.54rem; transform: scale(1.06); }
+  .rc-inside > p:not(.cr-count) { font-size: 0.76rem; line-height: 1.2; color: #6a5a41; } .rc-inside > .is-energy { margin-top: 3px; padding-top: 6px; border-top: 1px dashed #d5c193; }
+  .is-energy .cr-dots .is-in { background: #ffb320; box-shadow: 0 0 8px rgba(255, 179, 32, 0.8); } .is-energy .cr-dots i { max-width: 34px; }
+
   @media (max-width: 720px) { .cr-title.rc-title { padding: 0 6vw 34vh; } .rc-track p { min-width: 0; } }
 }

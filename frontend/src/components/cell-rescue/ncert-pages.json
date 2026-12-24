@@ -190,5 +190,17 @@
     "from": 113,
     "to": 114,
     "chunk": "dedacf1c-d389-4f3b-a9ea-3cb304ddb535"
+  },
+  "pyruvateCo2": {
+    "chapter": 5,
+    "from": 87,
+    "to": 88,
+    "chunk": "d6b85e83-7544-4faf-9426-8f8581654ebd"
+  },
+  "oxygenMore": {
+    "chapter": 5,
+    "from": 87,
+    "to": 88,
+    "chunk": "d6b85e83-7544-4faf-9426-8f8581654ebd"
   }
 }

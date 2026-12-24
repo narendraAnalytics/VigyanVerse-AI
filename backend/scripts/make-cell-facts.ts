@@ -48,6 +48,9 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   glucoseBreak: { search: 'breakdown of glucose six-carbon molecule three-carbon molecule pyruvate cytoplasm', quote: 'into a three-carbon molecule called pyruvate. This process takes place in the cytoplasm' },
   pyruvateMito: { search: 'breakdown of pyruvate using oxygen takes place in the mitochondria', quote: 'pyruvate using oxygen takes place in the mitochondria' },
   nucleusDna: { search: 'chromosomes in the nucleus DNA information inheritance of features', quote: 'chromosomes in the nucleus of a cell contain information for inheritance of features' },
+  // The Race, job 3
+  pyruvateCo2: { search: 'breaks up three-carbon pyruvate molecule three molecules of carbon dioxide other product water', quote: 'to give three molecules of carbon dioxide' },
+  oxygenMore: { search: 'release of energy in this aerobic process is a lot greater than in the anaerobic process', quote: 'release of energy in this aerobic process is a lot greater' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }
