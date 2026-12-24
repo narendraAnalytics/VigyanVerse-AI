@@ -29,10 +29,16 @@ export const TIME_LIMIT = 240;
 
 export interface Best { stars: number; seconds: number }
 
-export const cellRescue = createStore<{ uid: string | null; playing: boolean; /** the mission both pages show */ chosen: number; best: Record<number, Best> }>({ uid: null, playing: false, chosen: 1, best: {} });
+/** The way into a game (Doorway.tsx): where the cover picture lies on the page when Play is pressed, and how far it has drifted. */
+export interface Door { left: number; top: number; width: number; height: number; /** the picture the browser already has */ src: string; drift: { x: number; y: number; scale: number } }
+
+export const cellRescue = createStore<{
+  uid: string | null; playing: boolean; /** the mission both pages show */ chosen: number; best: Record<number, Best>;
+  /** set from Play until the game is on the screen */ door: Door | null; /** the game has drawn its first picture */ drawn: boolean; /** the game's files did not arrive */ failed: boolean;
+}>({ uid: null, playing: false, chosen: 1, best: {}, door: null, drawn: false, failed: false });
 
 /** A click on a mission: the left page and "How to play" change to it. */
-export const chooseMission = (id: number) => { if (MISSIONS.some((m) => m.id === id && m.open)) cellRescue.set({ chosen: id }); };
+export const chooseMission = (id: number) => { if (MISSIONS.some((m) => m.id === id && m.open)) cellRescue.set({ chosen: id, failed: false }); };
 
 const key = (uid: string) => `vv-cell:${uid}`;
 
@@ -54,8 +60,11 @@ export function saveResult(mission: number, r: Best): void {
   try { localStorage.setItem(key(uid), JSON.stringify({ best: next })); } catch { /* storage blocked: kept for this visit */ }
 }
 
-export const openGame = () => cellRescue.set({ playing: true });
-export const closeGame = () => cellRescue.set({ playing: false });
+/** Play: first the doorway, which starts the game (`playing`) once the picture fills the window. */
+export const openGame = (door: Door) => { if (!cellRescue.get().door) cellRescue.set({ door, drawn: false, failed: false }); };
+export const closeGame = () => cellRescue.set({ playing: false, door: null });
+/** Every engine calls this after each picture it draws (and a screen when 3D cannot start): the doorway may open. */
+export const gameDrawn = () => { const s = cellRescue.get(); if (s.door && !s.drawn) cellRescue.set({ drawn: true }); };
 
 export type Step = 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'done';
 export interface Note { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: FactId }

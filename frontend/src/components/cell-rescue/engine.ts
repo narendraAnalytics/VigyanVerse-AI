@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { TIME_LIMIT, cellHud, saveResult, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
+import { TIME_LIMIT, cellHud, gameDrawn, saveResult, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
 import { LEAF_SECONDS, LeafOpening } from './leaf';
 import { Sound } from './sound';
 import {
@@ -587,6 +587,7 @@ export class CellRescueEngine {
     if (phase === 'paused' || phase === 'broken') return;
     if (this.leaf) this.leafTick(Math.min(raw, 0.05)); else this.tick(Math.min(raw, 0.05));
     this.draw();
+    gameDrawn();
     this.adapt(raw);
   };
 

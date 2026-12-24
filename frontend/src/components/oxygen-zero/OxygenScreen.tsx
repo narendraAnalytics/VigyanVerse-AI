@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
-import { clock, ncertBadge, type FactId } from '@/lib/cell-rescue-store';
+import { clock, gameDrawn, ncertBadge, type FactId } from '@/lib/cell-rescue-store';
 import { AIR_TIME, ENGINE_LOADS, ICE_NEED, O2_NEED, oxygenHud, STAR_LEFT, STAR_WRONG, type OxygenHud, type OxygenStep } from '@/lib/oxygen-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
@@ -72,7 +72,7 @@ function Round({ again }: { again: () => void }) {
       engine.current = new OxygenEngine({ host: host.current, promptEl: prompt.current, low: isLowPower(), reduced, onKey });
     } catch (e) {
       console.error('[oxygen-zero] 3D could not start', e);
-      oxygenHud.set({ phase: 'broken' });
+      oxygenHud.set({ phase: 'broken' }); gameDrawn();
     }
     root.current?.focus({ preventScroll: true });
     return () => { engine.current?.dispose(); engine.current = null; };

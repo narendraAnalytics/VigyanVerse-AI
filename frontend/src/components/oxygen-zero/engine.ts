@@ -8,7 +8,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { saveResult, type FactId } from '@/lib/cell-rescue-store';
+import { gameDrawn, saveResult, type FactId } from '@/lib/cell-rescue-store';
 import { AIR_TIME, ICE_NEED, oxygenHud, STAR_LEFT, STAR_WRONG, type OxygenHud } from '@/lib/oxygen-store';
 import { Sound } from '../cell-rescue/sound';
 import { glowTexture, nameTag } from '../cell-rescue/world';
@@ -390,6 +390,7 @@ export class OxygenEngine {
     // the shadows are drawn again every second frame: half the work, and nobody sees it
     if (this.shadows) this.renderer.shadowMap.needsUpdate = (this.odd = !this.odd);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    gameDrawn();
     this.adapt(raw);
   };
 

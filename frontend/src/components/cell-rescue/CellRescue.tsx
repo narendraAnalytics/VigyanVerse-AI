@@ -4,20 +4,22 @@
 // the keys; left page = the cover of the chosen mission + Play. The keys and the list are the same for every mission. The 3D game (three.js) is loaded only after Play, so the book stays light.
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
 import { Lock, Play, Star } from 'lucide-react';
 import { StudentGate } from '@/components/sections/Gate';
 import { usePreview } from '@/components/book/page-context';
 import { nextSetupStep, useAuth } from '@/lib/auth';
-import { cellRescue, chooseMission, clock, loadCellRescue, MISSIONS, openGame } from '@/lib/cell-rescue-store';
+import { cellRescue, chooseMission, clock, closeGame, loadCellRescue, MISSIONS, openGame } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
+import { Doorway, doorFrom, fetchGame } from './Doorway';
 import { HowSteps, KeyPanel, Tips } from './HowToPlay';
 import './cell-rescue.css';
 
-const GameScreen = dynamic(() => import('./GameScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going down to cell size…</div> });
-const OxygenScreen = dynamic(() => import('../oxygen-zero/OxygenScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going up to the space station…</div> });
-const RaceScreen = dynamic(() => import('../the-race/RaceScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going to the start line…</div> });
+// nothing is drawn while a game loads: Doorway.tsx covers the whole window until the game has drawn its first pictures
+const GameScreen = dynamic(() => import('./GameScreen'), { ssr: false });
+const OxygenScreen = dynamic(() => import('../oxygen-zero/OxygenScreen'), { ssr: false });
+const RaceScreen = dynamic(() => import('../the-race/RaceScreen'), { ssr: false });
 
 /** Minutes per game. */
 const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5 };
@@ -52,10 +54,11 @@ function useReady(): boolean {
 export function CellRescueLeft() {
   const preview = usePreview();
   const ready = useReady();
-  const { playing, best, chosen } = useStore(cellRescue);
+  const { playing, best, chosen, door, failed } = useStore(cellRescue);
+  const cover = useRef<HTMLImageElement>(null);
   const m = MISSIONS.find((x) => x.id === chosen)!, page = PAGES[chosen];
   // leaving the page (browser back) also leaves the game
-  useEffect(() => { if (!preview) return () => { cellRescue.set({ playing: false }); }; }, [preview]);
+  useEffect(() => { if (!preview) return closeGame; }, [preview]);
   const b = best[chosen];
   return (
     <div className="space-y-4">
@@ -64,12 +67,13 @@ export function CellRescueLeft() {
         <p className="text-ink-soft">{page.intro}</p>
       </div>
       <div key={chosen} className="cr-cover">
-        <Image src={page.cover} alt={page.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
+        <Image ref={cover} src={page.cover} alt={page.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
         <p className="cr-cover-title"><small>Mission {m.id}, {m.subject}</small>{page.tag ?? m.title}</p>
         {(ready || preview) && (
-          <button type="button" className="cr-play" onClick={openGame}><Play aria-hidden /> Play mission</button>
+          <button type="button" className="cr-play" onPointerEnter={() => { if (!preview) fetchGame(chosen).catch(() => {}); }} onClick={() => { if (!preview && cover.current) openGame(doorFrom(cover.current)); }}><Play aria-hidden /> Play mission</button>
         )}
       </div>
+      {failed && <p role="alert" className="font-semibold text-[#a8431a]">The game could not load. Check your internet and press Play again.</p>}
       {ready || preview ? (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
           <span>Free. Time limit: {MINUTES[chosen]} minutes. Best on a laptop with a keyboard.</span>
@@ -77,6 +81,7 @@ export function CellRescueLeft() {
         </p>
       ) : <StudentGate what={`the game ${m.game}`}>{null}</StudentGate>}
       {!preview && ready && playing && (chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
+      {!preview && ready && door && <Doorway door={door} mission={chosen} picture={page.cover} />}
     </div>
   );
 }

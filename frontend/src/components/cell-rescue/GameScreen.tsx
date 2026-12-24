@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
-import { TIME_LIMIT, cellHud, clock, MISSIONS, ncertBadge, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
+import { TIME_LIMIT, cellHud, clock, gameDrawn, MISSIONS, ncertBadge, type FactId, type Hud, type Step } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -65,7 +65,7 @@ function Round({ opening, again }: { opening: boolean; again: () => void }) {
       engine.current = new CellRescueEngine({ host: host.current, promptEl: prompt.current, low: isLowPower(), reduced, opening, onKey });
     } catch (e) {
       console.error('[cell-rescue] 3D could not start', e);
-      cellHud.set({ phase: 'broken' });
+      cellHud.set({ phase: 'broken' }); gameDrawn();
     }
     root.current?.focus({ preventScroll: true });
     return () => { engine.current?.dispose(); engine.current = null; };

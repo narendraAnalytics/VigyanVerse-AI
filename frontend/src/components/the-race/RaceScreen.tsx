@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
-import { clock, ncertBadge, type FactId } from '@/lib/cell-rescue-store';
+import { clock, gameDrawn, ncertBadge, type FactId } from '@/lib/cell-rescue-store';
 import { ATP_LOADS, CO2_LOADS, O2_EACH, O2_LOADS, RACE_STAR_LEFT, RACE_STAR_WRONG, RACE_TIME, raceHud, type Cargo, type RaceHud, type RaceStep } from '@/lib/race-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
@@ -56,7 +56,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
       engine.current = new RaceEngine({ host: host.current, promptEl: prompt.current, low: isLowPower(), reduced, opening, onKey });
     } catch (e) {
       console.error('[the-race] 3D could not start', e);
-      raceHud.set({ phase: 'broken' });
+      raceHud.set({ phase: 'broken' }); gameDrawn();
     }
     root.current?.focus({ preventScroll: true });
     return () => { engine.current?.dispose(); engine.current = null; };

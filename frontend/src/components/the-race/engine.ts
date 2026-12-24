@@ -11,7 +11,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RACE_STAR_LEFT, RACE_STAR_WRONG, RACE_TIME, raceHud, type RaceHud } from '@/lib/race-store';
-import { saveResult, type FactId } from '@/lib/cell-rescue-store';
+import { gameDrawn, saveResult, type FactId } from '@/lib/cell-rescue-store';
 import { Sound } from '../cell-rescue/sound';
 import { KEEP, glowTexture, makeProbe, nameTag, shared } from '../cell-rescue/world';
 import { BloodJob, HOLD, LOAD_NAME } from './blood';
@@ -431,6 +431,7 @@ export class RaceEngine {
     if (phase === 'paused' || phase === 'broken') return;
     if (this.shoes) this.shoesTick(Math.min(raw, 0.05)); else this.tick(Math.min(raw, 0.05));
     if (this.composer) this.composer.render(); else this.renderer.render(this.shoes?.scene ?? this.scene, this.shoes?.camera ?? this.camera);
+    gameDrawn();
     this.adapt(raw);
   };
 
