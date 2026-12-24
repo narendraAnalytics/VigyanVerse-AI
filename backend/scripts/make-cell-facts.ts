@@ -51,6 +51,10 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   // The Race, job 3
   pyruvateCo2: { search: 'breaks up three-carbon pyruvate molecule three molecules of carbon dioxide other product water', quote: 'to give three molecules of carbon dioxide' },
   oxygenMore: { search: 'release of energy in this aerobic process is a lot greater than in the anaerobic process', quote: 'release of energy in this aerobic process is a lot greater' },
+  // The Race, job 4
+  atpMake: { search: 'energy released respiration used to make ATP molecule from ADP and inorganic phosphate', quote: 'is used to make an ATP molecule from ADP and inorganic phosphate' },
+  atpMuscle: { search: 'ATP can be used in the cells for the contraction of muscles protein synthesis', quote: 'ATP can be used in the cells for the contraction of muscles' },
+  atpFuel: { search: 'energy released during cellular respiration immediately used to synthesise ATP fuel all other activities', quote: 'immediately used to synthesise a molecule called ATP which is used to fuel all other activities in the cell' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

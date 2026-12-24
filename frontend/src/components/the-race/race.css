@@ -36,6 +36,7 @@
   .cr-slot.is-glucose { background: #ffd968; font-size: 0.6rem; } .cr-slot.is-urea { background: #a9c1ff; } .is-race .cr-slot.is-co2 { background: #cfcbe0; }
 
   .cr-slot.is-pyruvate { border: 2px solid #fff3d8; background: #ffc27a; font-size: 0.54rem; transform: scale(1.06); }
+  .cr-slot.is-adp, .cr-slot.is-phosphate, .cr-slot.is-atp { border: 2px solid #fff3d8; transform: scale(1.06); } .cr-slot.is-adp { background: #b9ccff; } .cr-slot.is-phosphate { background: #ffab4a; } .cr-slot.is-atp { background: #ffdf5c; }
   .rc-inside > p:not(.cr-count) { font-size: 0.76rem; line-height: 1.2; color: #6a5a41; } .rc-inside > .is-energy { margin-top: 3px; padding-top: 6px; border-top: 1px dashed #d5c193; }
   .is-energy .cr-dots .is-in { background: #ffb320; box-shadow: 0 0 8px rgba(255, 179, 32, 0.8); } .is-energy .cr-dots i { max-width: 34px; }
 

@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import { clock, ncertBadge } from '@/lib/cell-rescue-store';
-import { O2_EACH, O2_LOADS, RACE_TIME, raceHud, type Cargo, type RaceHud, type RaceStep } from '@/lib/race-store';
+import { ATP_LOADS, O2_EACH, O2_LOADS, RACE_TIME, raceHud, type Cargo, type RaceHud, type RaceStep } from '@/lib/race-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -201,12 +201,13 @@ function MissionCard({ hud }: { hud: RaceHud }) {
           <Count cls="is-energy" name="Broken down" n={hud.mito.broken} of={2} />
         </div>
       )}
-      {hud.step === 'atp' && <p className="rc-soon">Jobs 1 to 3 are done! Job 4 is not built yet, so the clock has stopped.</p>}
+      {hud.step === 'atp' && <div className="cr-counts"><Count cls="is-energy" name="ATP charged" n={hud.atp} of={ATP_LOADS} /></div>}
+      {hud.step === 'win' && <p className="rc-soon">Jobs 1 to 4 are done! Job 5 is not built yet, so the clock has stopped.</p>}
     </section>
   );
 }
 
-const SLOT: Record<Cargo, string> = { pyruvate: 'Pyruvate', glucose: 'Glucose', o2: 'O₂', co2: 'CO₂', urea: 'Urea' };
+const SLOT: Record<Cargo, string> = { pyruvate: 'Pyruvate', adp: 'ADP', phosphate: 'P', atp: 'ATP', glucose: 'Glucose', o2: 'O₂', co2: 'CO₂', urea: 'Urea' };
 
 function Count({ cls, name, n, of }: { cls: string; name: string; n: number; of: number }) {
   return (
@@ -219,7 +220,7 @@ function Count({ cls, name, n, of }: { cls: string; name: string; n: number; of:
 }
 
 function TimeLeft({ hud }: { hud: RaceHud }) {
-  const left = RACE_TIME - hud.seconds, runs = hud.step !== 'atp';
+  const left = RACE_TIME - hud.seconds, runs = hud.step !== 'win';
   return <span className={clsx('cr-clock', runs && left <= 60 && 'is-soon', runs && left <= 20 && 'is-last')}><small>Time left</small>{clock(left)}</span>;
 }
 
@@ -233,7 +234,7 @@ function TimeUp({ hud, again }: { hud: RaceHud; again: () => void }) {
         {STEPS.map((s, i) => (
           <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
             <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
-            <span>{s.text}{i === at && s.id === 'blood' && <small>food {hud.glucose} of 1, gas {hud.o2} of {O2_LOADS}</small>}{i === at && s.id === 'mito' && <small>{hud.mito.broken} of 2 pyruvates broken down</small>}</span>
+            <span>{s.text}{i === at && s.id === 'blood' && <small>food {hud.glucose} of 1, gas {hud.o2} of {O2_LOADS}</small>}{i === at && s.id === 'mito' && <small>{hud.mito.broken} of 2 pyruvates broken down</small>}{i === at && s.id === 'atp' && <small>{hud.atp} of {ATP_LOADS} ATP charged</small>}</span>
             <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
           </li>
         ))}
@@ -242,6 +243,7 @@ function TimeUp({ hud, again }: { hud: RaceHud; again: () => void }) {
       {hud.step === 'blood' && <p className="cr-lost-tip"><b>Next time:</b> Carry 3 loads at a time, and hold Space inside the cell to give them all.</p>}
       {hud.step === 'glucose' && <p className="cr-lost-tip"><b>Next time:</b> Ask yourself: can a big glucose go into the mitochondrion, or must it be broken first? Then count the carbon atoms.</p>}
       {hud.step === 'mito' && <p className="cr-lost-tip"><b>Next time:</b> {hud.mito.gas > 1 ? 'Carry 3 loads on every trip, and hold Space at the mitochondrion to put them all in.' : 'The mitochondrion cannot work on pyruvate alone. Think of the gas you took from the red blood cells.'}</p>}
+      {hud.step === 'atp' && <p className="cr-lost-tip"><b>Next time:</b> {hud.atp ? 'Pick up the next two parts on your way back, so that no trip is empty.' : 'ATP is made of two parts. Take both, then go where the energy is.'}</p>}
       <p className="cr-cheer">Good try! You know the way now, so the next race will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
@@ -267,7 +269,7 @@ function Keys({ hud, down, press }: { hud: RaceHud; down: ReadonlySet<string>; p
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
         <span className="cr-key-name">Move</span>
-        {key('act', 'Space', hud.step === 'atp' ? 'One full pull' : 'Take / give', 'cr-cap-wide', 'Space')}
+        {key('act', 'Space', hud.step === 'win' ? 'One full pull' : 'Take / give', 'cr-cap-wide', 'Space')}
         {key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
         {key('drop', 'X', 'Drop', '', 'KeyX')}
       </div>

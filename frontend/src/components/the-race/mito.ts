@@ -63,6 +63,10 @@ export class MitoJob {
   private turn = -0.32;
   private on = false;
   private gasSeen = false;
+  /** job 4: how much of the energy has moved into ATP, 0-1 */
+  private spent = 0;
+  /** the names of the waiting carbon dioxide: off in job 4, they would only be in the way */
+  names = true;
   /** seconds since the start of this breakdown, or -1 */
   private t = -1;
   private pops = 0;
@@ -103,6 +107,9 @@ export class MitoJob {
     this.h.takePyruvates().forEach((p, i) => this.lay(this.items[i], p));
   }
   private lay(m: Item, at: THREE.Vector3): void { m.state = 'free'; m.home.copy(at); m.g.position.copy(at); m.g.visible = true; m.g.scale.setScalar(LOOK[m.kind].size); }
+
+  /** Job 4 takes energy out: the folds flash, then they are a little darker than before. */
+  spend(part: number): void { this.spent = part; this.surge = 1; }
 
   get running(): boolean { return this.t >= 0; }
   /** Inside, or just on its way in. */
@@ -211,7 +218,7 @@ export class MitoJob {
     for (const m of this.items) if (m.kind === 'o2' && m.state === 'off' && !this.broken && !this.running) { const p = this.h.takeO2(); if (!p) break; this.lay(m, p); }
 
     this.surge = Math.max(0, this.surge - dt * 1.3); this.cough = Math.max(0, this.cough - dt * 0.5);
-    const base = this.broken * 0.14 + (this.running ? 0.14 : 0);
+    const base = this.broken * 0.14 * (1 - 0.8 * this.spent) + (this.running ? 0.14 : 0);
     this.heat = THREE.MathUtils.damp(this.heat, base + this.surge * 0.55 - (this.surge > 0.05 ? 0 : smooth(this.cough * 1.6) * 0.34), 9, dt);
     this.shake = Math.sin(time * 34) * this.cough ** 3 * 0.2;
 
@@ -229,7 +236,7 @@ export class MitoJob {
       this.sticks.forEach((b, i) => b.scale.setScalar(this.pops > i ? 0.001 : Math.max(0.001, open)));
     }
 
-    const k = this.broken + (this.running ? this.pops / 3 : 0), lm = this.light.material;
+    const k = (this.broken + (this.running ? this.pops / 3 : 0)) * (1 - 0.7 * this.spent), lm = this.light.material;
     lm.opacity = THREE.MathUtils.damp(lm.opacity, k ? 0.13 + 0.10 * k + this.surge * 0.35 : 0, 6, dt); this.light.visible = lm.opacity > 0.01;
     this.light.position.copy(this.heroAt).setY(0.8); this.light.scale.set(7 + k * 1.6 + this.surge * 2 + Math.sin(time * 2.2) * 0.3, 5 + k * 1.1 + this.surge * 1.6, 1);
     this.tag.material.opacity = THREE.MathUtils.damp(this.tag.material.opacity, k > 0.3 ? 1 : 0, 5, dt); this.tag.visible = this.tag.material.opacity > 0.02;
@@ -247,7 +254,7 @@ export class MitoJob {
       p.set(m.home.x, 0.5 + Math.sin(s * 1.3) * 0.15, m.home.z);
       if (m === pick) size *= 1.2;
       const d = Math.hypot(p.x - probe.position.x, p.z - probe.position.z);
-      name = m === pick ? 1 : m.state === 'free' ? (d < 13 ? 0.86 : 0) : d < 5 || this.running ? 0.86 : 0;
+      name = m === pick ? 1 : m.state === 'free' ? (d < 13 ? 0.86 : 0) : this.names && (d < 5 || this.running) ? 0.86 : 0;
     } else if (m.state === 'held') {
       const i = this.held.indexOf(m), lead = i ? this.held[i - 1].g.position : probe.position, v = this.tmp.copy(p).sub(lead);
       if (v.length() < 0.01) v.set(-Math.sin(yaw), 0, -Math.cos(yaw));

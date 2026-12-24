@@ -344,7 +344,7 @@ export type Kind = 'co2' | 'water' | 'o2';
 const ball = new THREE.SphereGeometry(1, 20, 16);
 const stick = new THREE.CylinderGeometry(0.085, 0.085, 1, 8);
 const atom = (color: string, glow: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.32, emissive: color, emissiveIntensity: glow });
-const ATOMS = { C: atom('#3b4252', 0.35), O: atom('#f0443a', 0.42), H: atom('#f7f3ea', 0.32), N: atom('#3f6df0', 0.42) };
+const ATOMS = { C: atom('#3b4252', 0.35), O: atom('#f0443a', 0.42), H: atom('#f7f3ea', 0.32), N: atom('#3f6df0', 0.42), P: atom('#ff9a1f', 0.5) };
 const stickMat = new THREE.MeshStandardMaterial({ color: '#d9d4c4', roughness: 0.5, emissive: '#d9d4c4', emissiveIntensity: 0.15 });
 /** Shared shapes: never disposed with one game (they are tiny and used again on "Play again"). */
 export const KEEP = new Set<unknown>([ball, stick, stickMat, ...Object.values(ATOMS)]);
@@ -387,6 +387,34 @@ export function makeMolecule(kind: Kind): THREE.Group {
 export function makeWater(): THREE.Group {
   const g = new THREE.Group(), o = put(g, 'O', 0.36, 0, 0.12);
   for (const s of [-1, 1]) bond(g, o, put(g, 'H', 0.22, s * 0.42, -0.24));
+  return g;
+}
+
+/** One phosphate group at x: the orange ball, and its small oxygen arms. */
+function phosphateAt(g: THREE.Group, x: number): THREE.Vector3 {
+  const p = put(g, 'P', 0.42, x, 0);
+  for (const s of [-1, 1]) bond(g, p, put(g, 'O', 0.21, x, 0.12 * s, 0.68 * s));
+  return p;
+}
+export function makePhosphate(): THREE.Group {
+  const g = new THREE.Group(), p = phosphateAt(g, 0);
+  for (const s of [-1, 1]) bond(g, p, put(g, 'O', 0.21, 0.66 * s, 0.1, 0));
+  return g;
+}
+/** Where the third phosphate of ATP sits (makeAdenosine). */
+export const ATP_END = 2.05;
+/** ADP (2 phosphates) or ATP (3), simplified (mission 3): a double ring, the sugar ring, then the phosphates in a row. */
+export function makeAdenosine(phosphates: 2 | 3): THREE.Group {
+  const g = new THREE.Group();
+  const ring = (cx: number, r: number, n: number, turn: number, atoms: ('C' | 'N' | 'O')[]) => {
+    const at = atoms.map((a, i) => { const k = turn + (i / n) * Math.PI * 2; return put(g, a, 0.23, cx + Math.cos(k) * r, 0, Math.sin(k) * r); });
+    at.forEach((p, i) => bond(g, p, at[(i + 1) % n]));
+    return at;
+  };
+  const base = ring(-2.35, 0.56, 6, 0, ['C', 'N', 'C', 'N', 'C', 'C']), sugar = ring(-1.15, 0.44, 5, Math.PI, ['C', 'C', 'C', 'C', 'O']);
+  bond(g, base[0], sugar[0]);
+  let from = sugar[2];
+  for (let i = 0; i < phosphates; i++) { const p = phosphateAt(g, ATP_END - (2 - i) * 1.05); bond(g, from, p); from = p; }
   return g;
 }
 
