@@ -5,5 +5,9 @@
   "retelling": 48,
   "specificCheck": 47,
   "lookParts": 45,
-  "lookStart": 45
+  "lookStart": 45,
+  "twoSources": 47,
+  "notSamePage": 47,
+  "goToSource": 47,
+  "aiInvents": 47
 }

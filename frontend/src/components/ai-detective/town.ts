@@ -9,9 +9,11 @@ export const FOG = new THREE.Color(0.006, 0.016, 0.045);
 export const SCHOOL = new THREE.Vector3(8.4, 0, -12.4);
 export interface Roof { x: number; z: number; w: number; d: number; h: number }
 interface Box { x: number; y?: number; z: number; w: number; h: number; d: number; c: string }
+/** A place that is built in the town instead of a house; its shapes are measured from its own middle. */
+export interface Site { x: number; z: number; boxes: Box[]; cans?: Box[]; trees?: Box[] }
 
 /** Shared by everything in the town. */
-export const u = { uTime: { value: 0 }, uFog: { value: FOG }, /** how far the red has come from uHub */ uRed: { value: 0 }, uHub: { value: new THREE.Vector2() }, uHigh: { value: 768 }, uCalm: { value: 0 } };
+export const u = { uTime: { value: 0 }, uFog: { value: FOG }, /** how far the red has come from uHub */ uRed: { value: 0 }, uHub: { value: new THREE.Vector2() }, uHigh: { value: 768 }, uCalm: { value: 0 }, /** how far the calm has come from the school (job 3) */ uSafe: { value: 0 } };
 
 const HASH = 'float H(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5); } float N(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(H(i), H(i + vec2(1, 0)), f.x), mix(H(i + vec2(0, 1)), H(i + 1.0), f.x), f.y); }';
 const HAZE = 'float haze(float d) { return 1.0 - exp(-pow(d * 0.0175, 2.0)); }';
@@ -28,11 +30,11 @@ const house = (plain: boolean) => new THREE.ShaderMaterial({
       vId = fract(sin(dot(vAt, vec2(12.9, 78.2))) * 43758.5); vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uFog; uniform float uRed, uTime; uniform vec2 uHub; varying vec3 vW, vN, vL, vC, vS; varying float vId; varying vec2 vAt; ${HASH} ${HAZE}
+    uniform vec3 uFog; uniform float uRed, uTime, uSafe; uniform vec2 uHub; varying vec3 vW, vN, vL, vC, vS; varying float vId; varying vec2 vAt; ${HASH} ${HAZE}
     void main() {
       vec3 n = normalize(vN); float y = abs(vW.y), up = abs(n.y);
       const vec3 MOON = vec3(-0.51, 0.72, 0.36);
-      float red = smoothstep(uRed, uRed - 8.0, distance(vAt, uHub) + vId * 11.0);
+      float red = smoothstep(uRed, uRed - 8.0, distance(vAt, uHub) + vId * 11.0) * smoothstep(uSafe - 5.0, uSafe, distance(vAt, vec2(${SCHOOL.x.toFixed(1)}, ${SCHOOL.z.toFixed(1)})) + vId * 3.0);
       vec3 col = vC * (0.014 + 0.115 * max(dot(vec3(n.x, up > 0.5 ? up : n.y, n.z), MOON), 0.0) * vec3(0.55, 0.80, 1.25) + 0.022 * up * vec3(0.4, 0.7, 1.1));
       // the street lamps, and the red that the phones throw up from the street
       col += vC * mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.10, 0.10), red * 0.75) * 0.25 * exp(-y * 1.05) * (1.0 - up);
@@ -93,7 +95,7 @@ export class Town {
   private readonly sky: THREE.Mesh;
   private readonly stars: THREE.Points;
 
-  constructor(low: boolean, wanted: { x: number; z: number }[]) {
+  constructor(low: boolean, wanted: { x: number; z: number }[], sites: Site[] = []) {
     const r = dice(21), houses: (Roof & { c: string })[] = [];
     for (let i = -13; i <= 13; i++) for (let j = -21; j <= 4; j++) {
       const x = i * 4.1 + (Math.abs(j) % 2) * 0.6, z = j * 4.2;
@@ -104,16 +106,21 @@ export class Town {
         h: 0.62 * Math.ceil(2 + r() * 3.4 + (j < -14 ? 1 + r() * 5 : 0)), c: WALLS[Math.floor(r() * 6)],
       });
     }
+    const gone = new Set(houses.filter((h) => sites.some((s) => Math.abs(h.x - s.x) < 2.1 && Math.abs(h.z - s.z) < 1.9)));
     for (const p of wanted) {
-      const free = houses.filter((h) => !this.phones.includes(h));
+      const free = houses.filter((h) => !this.phones.includes(h) && !gone.has(h));
       const h = free.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b));
       h.h = Math.max(h.h, 0.62 * 4); h.w = Math.max(h.w, 2); this.phones.push(h);
     }
     // nothing may stand between a phone and the eye
     for (const h of houses) if (!this.phones.includes(h)) for (const p of this.phones) { const dz = h.z - p.z; if (Math.abs(h.x - p.x) < 2.6 && dz > 0 && dz < 7) h.h = Math.min(h.h, Math.max(1.24, 0.62 * Math.floor((p.h - 0.62) / 0.62))); }
 
+    for (const h of houses) if (!this.phones.includes(h)) for (const s of sites) { const dz = h.z - s.z; if (Math.abs(h.x - s.x) < 2.8 && dz > 0 && dz < 7) h.h = Math.min(h.h, 1.24); }
+
     const boxes: Box[] = [], tanks: Box[] = [], trees: Box[] = [];
+    for (const s of sites) for (const [list, own] of [[boxes, s.boxes], [tanks, s.cans], [trees, s.trees]] as const) for (const b of own ?? []) list.push({ ...b, x: b.x + s.x, z: b.z + s.z });
     for (const h of houses) {
+      if (gone.has(h)) continue;
       const phone = this.phones.includes(h);
       boxes.push(h, { x: h.x, z: h.z, y: h.h - 0.02, w: h.w + 0.1, d: h.d + 0.1, h: 0.13, c: h.c });
       if (r() > 0.45) boxes.push({ x: h.x - h.w * 0.26, z: h.z - h.d * 0.26, y: h.h + 0.1, w: h.w * 0.36, d: h.d * 0.36, h: 0.55, c: h.c });

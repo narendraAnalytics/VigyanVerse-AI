@@ -53,7 +53,7 @@ export interface JobContext {
 interface Stand { p: Phone; roof: Roof; at: THREE.Vector3; g: THREE.Group; screen: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; tag: THREE.Sprite | null; open: boolean; first: boolean | null; shake: number; born: number }
 
 const LINE_VERT = /* glsl */ `
-  attribute float aT, aLong, aBorn, aLine; uniform float uTime, uSpread; uniform float uLit[18];
+  attribute float aT, aLong, aBorn, aLine; uniform float uTime, uSpread, uWide; uniform float uLit[18];
   varying float vT, vLight, vLit, vShow, vFar;
   void main() {
     vLit = uLit[int(aLine + 0.5)]; vT = aT;
@@ -61,15 +61,45 @@ const LINE_VERT = /* glsl */ `
     float fast = vLit > 2.5 ? 13.0 : 4.6, f = fract((aT * aLong - uTime * fast + aLine * 3.7) / 8.5);
     vLight = pow(f, 7.0); vShow = (uSpread - aBorn) * 9.0;
     float d = length((modelViewMatrix * vec4(position, 1.0)).xyz);
-    vec3 p = position + normal * (0.013 + 0.0010 * d + 0.034 * vLight + 0.012 * step(1.5, vLit)); vFar = exp(-d * 0.013);
+    vec3 p = position + normal * (0.013 + 0.0010 * d + 0.034 * vLight + 0.012 * step(1.5, vLit)) * uWide; vFar = exp(-d * 0.013);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }`;
+
+/** Lines of light in one shape: lights run along each one from a to b. uLit says how bright a line is; below 0 = not there. uWide and uGain: how thick and how bright all of them are. */
+export function threads(runs: { a: THREE.Vector3; b: THREE.Vector3; line: number; born: number }[], uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
+  const pos: number[] = [], nor: number[] = [], t: number[] = [], long: number[] = [], born: number[] = [], line: number[] = [], index: number[] = [];
+  for (const { a, b, line: no, born: at } of runs) {
+    const mid = a.clone().lerp(b, 0.5), d = a.distanceTo(b); mid.y += 1.5 + d * 0.21;
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b), n = 34, tube = new THREE.TubeGeometry(curve, n, 0.001, 5), start = pos.length / 3;
+    pos.push(...(tube.attributes.position.array as Float32Array)); nor.push(...(tube.attributes.normal.array as Float32Array)); index.push(...Array.from(tube.index!.array, (i) => i + start));
+    const L = curve.getLength(); for (let i = 0; i <= n; i++) for (let j = 0; j <= 5; j++) { t.push(i / n); long.push(L); born.push(at + (i / n) * 0.1); line.push(no); }
+    tube.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  for (const [k, v] of [['aT', t], ['aLong', long], ['aBorn', born], ['aLine', line]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 1));
+  g.setIndex(index);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: LINE_VERT,
+    fragmentShader: /* glsl */ `
+      uniform float uCalm, uGain; varying float vT, vLight, vLit, vShow, vFar;
+      void main() {
+        if (vShow < 0.0 || vLit < -0.5) discard;
+        vec3 c = vLit > 2.5 ? vec3(1.5, 1.25, 0.8) : vLit > 1.5 ? vec3(1.25, 0.66, 0.16) : vec3(1.15, 0.022, 0.055);
+        c = mix(c, vec3(0.15, 0.9, 0.8), uCalm);
+        float base = vLit > 1.5 ? 0.62 : 0.16 + 0.42 * vLit;
+        gl_FragColor = vec4(c * (base + vLight * (1.2 + vLit) + (vLight > 0.62 ? 1.1 : 0.0) * vec3(1.0, 0.75, 0.7)) * vFar * uGain, 1.0);
+      }`,
+  }));
+  m.frustumCulled = false; m.renderOrder = 3;
+  return m;
+}
 
 export class FollowJob {
   readonly stands: Stand[];
   private readonly c: JobContext;
   private readonly lit = new Float32Array(18).fill(0.42);
-  private readonly lu = { uTime: u.uTime, uCalm: u.uCalm, uSpread: { value: 0 }, uLit: { value: this.lit } };
+  private readonly lu = { uTime: u.uTime, uCalm: u.uCalm, uSpread: { value: 0 }, uWide: { value: 1 }, uGain: { value: 1 }, uLit: { value: this.lit } };
   private readonly glow: THREE.Points;
   private readonly far: THREE.Points;
   private near: Stand | null = null;
@@ -83,6 +113,8 @@ export class FollowJob {
   private time = 0;
   private party = -1;
   private seenHub = false;
+  /** the job is over: the phones and their lines only glow */ quiet = false;
+  /** other lines are shown now (job 3): these ones step back */ hush = false;
 
   constructor(c: JobContext) {
     this.c = c;
@@ -107,13 +139,15 @@ export class FollowJob {
 
     const runs = this.stands.flatMap((s, i) => (s.p.from ? [{ a: this.stand(s.p.from).at, b: s.at, line: i, born: this.stand(s.p.from).born }] : []));
     away.forEach((h, i) => { const from = i < 9 ? hub.at : top(away[Math.floor(r() * i * 0.8)]); runs.push({ a: from, b: top(h), line: 17, born: 0.75 + (i / away.length) * 1.0 }); });
-    c.scene.add(this.lines(runs));
+    c.scene.add(threads(runs, this.lu)); // 16 between the phones of the game, the others far away
   }
 
   private stand(id: string): Stand { return this.stands.find((s) => s.p.id === id)!; }
   /** How far the video has come: 0-1 in the opening (7:52 to 9:40 pm), 1-2 while the student plays. */
   spread(v: number): void { this.lu.uSpread.value = v; this.far.geometry.setDrawRange(0, 2 * Math.floor(Math.max(0, v - 0.86) * (this.far.geometry.attributes.position.count / 2) * 0.95)); }
   get start(): THREE.Vector3 { return this.stand('gate').at; }
+  /** The first phone. */
+  get home(): THREE.Vector3 { return this.stand('corner').at; }
 
   private screenArt(): THREE.CanvasTexture {
     const k = document.createElement('canvas'); k.width = 256; k.height = 468;
@@ -126,36 +160,6 @@ export class FollowJob {
     g.fillStyle = '#12636a'; g.beginPath(); g.roundRect(58, 376, 184, 58, 14); g.fill(); g.fillStyle = '#fff'; for (const [y, w] of [[392, 150], [412, 96]]) g.fillRect(74, y, w, 9);
     const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return t;
-  }
-
-  /** Every line in one shape: 16 between the phones of the game, the others far away. */
-  private lines(runs: { a: THREE.Vector3; b: THREE.Vector3; line: number; born: number }[]): THREE.Mesh {
-    const pos: number[] = [], nor: number[] = [], t: number[] = [], long: number[] = [], born: number[] = [], line: number[] = [], index: number[] = [];
-    for (const { a, b, line: no, born: at } of runs) {
-      const mid = a.clone().lerp(b, 0.5), d = a.distanceTo(b); mid.y += 1.5 + d * 0.21;
-      const curve = new THREE.QuadraticBezierCurve3(a, mid, b), n = 34, tube = new THREE.TubeGeometry(curve, n, 0.001, 5), start = pos.length / 3;
-      pos.push(...(tube.attributes.position.array as Float32Array)); nor.push(...(tube.attributes.normal.array as Float32Array)); index.push(...Array.from(tube.index!.array, (i) => i + start));
-      const L = curve.getLength(); for (let i = 0; i <= n; i++) for (let j = 0; j <= 5; j++) { t.push(i / n); long.push(L); born.push(at + (i / n) * 0.1); line.push(no); }
-      tube.dispose();
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    for (const [k, v] of [['aT', t], ['aLong', long], ['aBorn', born], ['aLine', line]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 1));
-    g.setIndex(index);
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: this.lu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: LINE_VERT,
-      fragmentShader: /* glsl */ `
-        uniform float uCalm; varying float vT, vLight, vLit, vShow, vFar;
-        void main() {
-          if (vShow < 0.0) discard;
-          vec3 c = vLit > 2.5 ? vec3(1.5, 1.25, 0.8) : vLit > 1.5 ? vec3(1.25, 0.66, 0.16) : vec3(1.15, 0.022, 0.055);
-          c = mix(c, vec3(0.15, 0.9, 0.8), uCalm);
-          float base = vLit > 1.5 ? 0.62 : 0.16 + 0.42 * vLit;
-          gl_FragColor = vec4(c * (base + vLight * (1.2 + vLit) + (vLight > 0.62 ? 1.1 : 0.0) * vec3(1.0, 0.75, 0.7)) * vFar, 1.0);
-        }`,
-    }));
-    m.frustumCulled = false; m.renderOrder = 3;
-    return m;
   }
 
   private find(pos: THREE.Vector3): Stand | null {
@@ -219,9 +223,9 @@ export class FollowJob {
 
   update(dt: number, time: number, pos: THREE.Vector3, eye: THREE.Vector3, playing: boolean): void {
     this.time = time;
-    const near = playing ? this.find(pos) : this.near;
+    const near = this.quiet ? null : playing ? this.find(pos) : this.near;
     if (near !== this.near) { this.near = near; this.c.show({ phone: this.card(near) }); }
-    if (playing && this.early && !near) {
+    if (playing && this.early && !near && this.party < 0) {
       const was = this.idle; this.idle += dt;
       if (was < 22 && this.idle >= 22) this.c.say('info', 'Watch the lights on the red lines. They run the way the video was sent. Fly against them.');
     }
@@ -233,17 +237,20 @@ export class FollowJob {
       if (was < 9 && this.party >= 9) { this.c.say('good', 'Look back: “I am not sure” became “100% true”. Nobody checked it. Each phone only sounded more sure.', 'retelling'); this.c.done(); }
     }
     this.flash.left = Math.max(0, this.flash.left - dt);
+    this.lu.uGain.value = THREE.MathUtils.damp(this.lu.uGain.value, !this.quiet ? 1 : this.hush ? 0.07 : 0.24, 3, dt); if (this.quiet) this.lu.uWide.value = 0.6;
+    const soft = this.quiet ? 0.42 : 1;
     this.stands.forEach((s, i) => {
       const from = s.p.from ? this.stand(s.p.from) : null;
-      const trail = from && from.open && s.open, touch = near && (s === near || from === near);
-      this.lit[i] = this.flash.left > 0 && this.flash.line === i ? 3 : trail ? 2 : touch ? 1 : near ? 0.12 : 0.42;
+      const trail = !this.quiet && from && from.open && s.open, touch = near && (s === near || from === near);
+      this.lit[i] = this.flash.left > 0 && this.flash.line === i ? 3 : trail ? 2 : touch ? 1 : near || this.quiet ? 0.12 : 0.42;
       const up = THREE.MathUtils.clamp((this.lu.uSpread.value - s.born) * 14, 0, 1);
       s.shake = Math.max(0, s.shake - dt * 1.4);
+      if (s.tag && this.quiet) { s.tag.material.opacity = Math.max(0, s.tag.material.opacity - dt * 1.5); s.tag.visible = s.tag.material.opacity > 0; }
       s.g.visible = up > 0; s.g.scale.setScalar(up * (s === near ? 1.12 : 1));
       s.g.position.y = s.at.y + Math.sin(time * 1.6 + i) * 0.05;
       s.g.rotation.y = Math.atan2(eye.x - s.at.x, eye.z - s.at.z) * 0.8 + Math.sin(time * 38) * 0.16 * s.shake;
-      if (!s.open) s.screen.material.color.setRGB(2.0 + 0.5 * Math.sin(time * 3.2 + i), 0.42, 0.46);
-      const col = this.glow.geometry.attributes.aColor as THREE.BufferAttribute, k = up * (0.75 + 0.2 * Math.sin(time * 3.2 + i));
+      if (!s.open) s.screen.material.color.setRGB(2.0 + 0.5 * Math.sin(time * 3.2 + i), 0.42, 0.46).multiplyScalar(soft); else if (this.quiet) s.screen.material.color.setRGB(0.3, 0.29, 0.27);
+      const col = this.glow.geometry.attributes.aColor as THREE.BufferAttribute, k = up * soft * (0.75 + 0.2 * Math.sin(time * 3.2 + i));
       const [r, g, b] = s.first ? [0.2, 1.1, 0.95] : s.open ? [0.75, 0.42, 0.13] : [1.05, 0.03, 0.08];
       for (const j of [0, 1]) col.setXYZ(i * 2 + j, r * k, g * k, b * k);
       col.needsUpdate = true;

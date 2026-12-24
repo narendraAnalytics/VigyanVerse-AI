@@ -39,8 +39,19 @@
   .ad-turn .cr-w { opacity: 0.3; } .ad-turn .cr-a, .ad-turn .cr-d { background: #ffe3a0; }
   .ad-dark { position: absolute; inset: 0; background: #04070f; opacity: 0; pointer-events: none; transition: opacity 0.42s ease; } .ad-dark.is-on { opacity: 1; }
 
+  /* job 3: a place that has something to say, and the words on board */
+  .ad-phone.is-place { width: 262px; margin-top: -150px; }
+  .is-place .ad-bar i { border-radius: 9px; }
+  .ad-word { margin: 13px 14px 12px; font-size: 1.14rem; line-height: 1.3; font-weight: 700; color: #1f2a2a; }
+  .ad-how { margin: 0 10px 11px; padding: 8px 11px 10px; border-radius: 11px; background: #fffdf6; box-shadow: 0 1px 3px rgba(20, 30, 30, 0.25); animation: ad-how 0.3s ease both; }
+  @keyframes ad-how { from { opacity: 0; transform: translateY(-6px); } }
+  .ad-how b { font-size: 0.86rem; color: #0f6b80; } .ad-how p { margin-top: 2px; font-size: 0.98rem; line-height: 1.32; font-weight: 600; color: #1f2a2a; }
+  .ad-verdict.is-carried { background: #fbe7b4; color: #6d4700; }
+  .is-detective .cr-hold { background: rgba(6, 34, 44, 0.84); }
+  .cr-hold.ad-words { grid-template-columns: repeat(2, 74px); } .ad-words .cr-slot { width: 74px; font-size: 0.92rem; } .ad-words .cr-slot.is-word { background: #fff3dc; color: #0f4a55; font-weight: 700; }
+
   .is-follow { --cr-step: #b0282f; } .is-corridor { --cr-step: #8f5b00; } .is-sources { --cr-step: #0f6b80; } .is-machine { --cr-step: #8a2f7d; } .is-tell { --cr-step: #2c7a36; }
 
   @media (max-width: 1080px) { .ad-phone { right: 14px; width: 188px; margin-top: -120px; } }
-  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .is-video .ad-msg canvas { display: block; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
+  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .ad-phone.is-place { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; } .is-place .ad-word { margin: 10px 14px 9px; } .is-detective:has(.is-place) .cr-say { display: none; } .cr-hold.ad-words { grid-template-columns: repeat(2, 54px); } .ad-words .cr-slot { width: 54px; font-size: 0.8rem; } .is-video .ad-msg canvas { display: block; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
 }

@@ -23,6 +23,11 @@ const FACTS: Record<string, string> = {
   specificCheck: 'A specific factual claim calls for a specific check',
   lookParts: 'it is to build the habit of looking at the parts, and not just trusting the whole',
   lookStart: 'Looking carefully is the start of the work, not the whole of it',
+  // job 3: ask two real sources
+  twoSources: 'compare against at least two independent sources',
+  notSamePage: 'Look for a different source, not just another page on the same site',
+  goToSource: 'go to that source and check whether it really says what the AI claims',
+  aiInvents: 'AI assistants sometimes invent references or attribute them wrongly',
 };
 
 const file = process.argv.slice(2).find((a) => !a.startsWith('--'));

@@ -29,6 +29,8 @@ export interface OpenPhone {
 
 /** Job 2: what the student works with, and what is found out. */
 export type ToolKind = 'print' | 'chart' | 'clock' | 'shadow';
+/** Job 3: a place that was asked, what it says and how it knows. */
+export interface AskedPlace { id: string; name: string; words: string; how: string | null; state: 'free' | 'carried' | 'copy' | 'real' }
 export interface Clues { print: string | null; clock: string | null; shadow: string | null }
 
 export interface DetectiveHud {
@@ -49,6 +51,8 @@ export interface DetectiveHud {
   tool: { kind: ToolKind; /** cm of light, the print or the number pointed at */ value: number; /** what A / D and Space do now */ turn: string; act: string } | null;
   /** the measured print in cm, 0 = not yet */ cm: number;
   clues: Clues;
+  /** job 3: the place beside the drone, the words on board, the places asked, the lamps that burn */
+  place: AskedPlace | null; carry: string[]; heard: number; lamps: number;
   wrong: number;
   prompt: string | null;
   note: { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: AnyFact } | null;
@@ -57,7 +61,7 @@ export interface DetectiveHud {
 }
 
 export const NEW_HUD: Omit<DetectiveHud, 'muted'> = {
-  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, wrong: 0, prompt: null, note: null, seconds: 0,
+  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, place: null, carry: [], heard: 0, lamps: 0, wrong: 0, prompt: null, note: null, seconds: 0,
 };
 export const detectiveHud = createStore<DetectiveHud>({ ...NEW_HUD, muted: false });
 
