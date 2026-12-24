@@ -33,12 +33,14 @@ export interface Best { stars: number; seconds: number }
 export interface Door { left: number; top: number; width: number; height: number; /** the picture the browser already has */ src: string; drift: { x: number; y: number; scale: number } }
 
 export const cellRescue = createStore<{
-  uid: string | null; playing: boolean; /** the mission both pages show */ chosen: number; best: Record<number, Best>;
+  uid: string | null; playing: boolean; /** the mission both pages show; null = none yet, the left page says what Learn & Play is for */ chosen: number | null; best: Record<number, Best>;
   /** set from Play until the game is on the screen */ door: Door | null; /** the game has drawn its first picture */ drawn: boolean; /** the game's files did not arrive */ failed: boolean;
-}>({ uid: null, playing: false, chosen: 1, best: {}, door: null, drawn: false, failed: false });
+}>({ uid: null, playing: false, chosen: null, best: {}, door: null, drawn: false, failed: false });
 
 /** A click on a mission: the left page and "How to play" change to it. */
 export const chooseMission = (id: number) => { if (MISSIONS.some((m) => m.id === id && m.open)) cellRescue.set({ chosen: id, failed: false }); };
+/** Back to the words about Learn & Play. */
+export const showAbout = () => cellRescue.set({ chosen: null, failed: false });
 
 const key = (uid: string) => `vv-cell:${uid}`;
 
@@ -63,6 +65,11 @@ export function saveResult(mission: number, r: Best): void {
 /** Play: first the doorway, which starts the game (`playing`) once the picture fills the window. */
 export const openGame = (door: Door) => { if (!cellRescue.get().door) cellRescue.set({ door, drawn: false, failed: false }); };
 export const closeGame = () => cellRescue.set({ playing: false, door: null });
+let leaving: ReturnType<typeof setTimeout> | undefined;
+/** Leaving the page also leaves the game. The next visit starts with no mission: only after the page has turned (1.15 s), so
+ *  that the words on the turning page do not change. */
+export const leaveGames = () => { closeGame(); clearTimeout(leaving); leaving = setTimeout(showAbout, 1600); };
+export const enterGames = () => clearTimeout(leaving);
 /** Every engine calls this after each picture it draws (and a screen when 3D cannot start): the doorway may open. */
 export const gameDrawn = () => { const s = cellRescue.get(); if (s.door && !s.drawn) cellRescue.set({ drawn: true }); };
 

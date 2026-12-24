@@ -11,6 +11,7 @@ export const PUBLIC_PAGES = [
   '/biology',
   '/story',
   '/library',
+  '/learn-and-play',
   '/partner',
   '/faq',
   '/pricing',

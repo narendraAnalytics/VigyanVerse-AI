@@ -1,12 +1,31 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { GAMES_COPY as COPY } from '@/lib/games-copy';
 
 export const metadata: Metadata = {
   title: 'Learn & Play',
-  description: 'Learn and play: 3D mission games for CBSE Class 10 Science, free for students.',
-  robots: { index: false, follow: true },
+  description: 'Free 3D science games for CBSE Class 10 students: rescue a leaf cell, make oxygen for a space station, power a runner, and find out if a scary video is true.',
+  alternates: { canonical: '/learn-and-play' },
 };
 
-// The book (src/components/book/BookShell.tsx) draws this page from the URL.
+// The book (src/components/book/BookShell.tsx) draws this page from the URL (CellRescue.tsx); the plain copy below is
+// the same text in the server HTML, for search engines and readers without JavaScript. Playing needs a student account.
 export default function Page() {
-  return null;
+  return (
+    <div hidden>
+      <h1>{COPY.heading}</h1>
+      <p>{COPY.mission}</p>
+      <p>{COPY.why}</p>
+      {[COPY.today, COPY.tomorrow, COPY.mistakes].map((p) => (
+        <section key={p.title}>
+          <h2>{p.title}</h2>
+          <p>{p.text}</p>
+        </section>
+      ))}
+      <ul>
+        {Object.values(COPY.games).map((g) => <li key={g.name}>{g.name} ({g.subject}): {g.intro}</li>)}
+      </ul>
+      <p><Link href="/sign-in">Sign in to play</Link></p>
+    </div>
+  );
 }
