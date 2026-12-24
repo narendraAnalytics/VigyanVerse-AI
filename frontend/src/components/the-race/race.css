@@ -1,0 +1,35 @@
+/* The race (mission 3): only what missions 1 and 2 do not have. NOT in a Tailwind layer: see frontend/CLAUDE.md Rules. */
+@media all {
+  .cr-root.is-race { background: #2a0714; }
+  .is-race .cr-vignette { background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(34, 3, 16, 0.6) 100%); }
+  .rc-from-dark { background: #2a0714; }
+
+  /* the title stands left of the shoes */
+  .cr-title.rc-title { justify-items: start; text-align: left; align-content: center; padding: 0 0 6vh 7vw; text-shadow: 0 3px 26px rgba(30, 6, 22, 0.9), 0 1px 4px rgba(30, 6, 22, 0.6); }
+  .rc-title .cr-title-line { max-width: 25ch; }
+
+  /* the track at the top */
+  .rc-track { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; width: min(100%, 560px); padding: 5px 14px 5px 6px; border-radius: 12px; background: rgba(58, 12, 28, 0.86); box-shadow: inset 0 0 0 1.5px rgba(240, 182, 74, 0.45), 0 10px 26px rgba(30, 3, 14, 0.4); }
+  .rc-lanes { position: relative; height: 44px; border-radius: 8px; overflow: hidden; background: #b8402a; }
+  .rc-lanes > i { position: absolute; left: 0; right: 0; height: 2px; background: #fbe9d2; top: 22%; opacity: 0.85; }
+  .rc-lanes > i + i { top: auto; bottom: 7%; height: 3px; }
+  .rc-finish { position: absolute; right: 12px; top: 0; bottom: 0; width: 10px; background: repeating-conic-gradient(#fbf1da 0 25%, #2a2115 0 50%) 0 0 / 10px 10px; }
+  .rc-runner { position: absolute; left: calc(4px + (100% - 62px) * var(--far)); bottom: 3px; width: 38px; height: 41px; color: #fff3d8; transition: left 0.5s linear; }
+  .rc-runner svg { width: 100%; height: 100%; overflow: visible; }
+  .rc-track p { min-width: 88px; font-size: 0.78rem; line-height: 1.25; color: #ffe3cd; }
+  .rc-track p span, .rc-track p b { display: block; }
+  .rc-track p b { font-size: 0.92rem; color: #ffcf7a; }
+  .rc-bob { animation: rc-bob calc(var(--step) / 2) ease-in-out infinite alternate; }
+  .rc-leg { animation: rc-leg var(--step) ease-in-out infinite; }
+  .rc-leg .rc-low { animation: rc-shin var(--step) ease-in-out infinite; }
+  .rc-arm { animation: rc-arm var(--step) ease-in-out infinite; }
+  .rc-arm .rc-low { transform: rotate(-85deg); }
+  .rc-runner .is-b, .rc-runner .is-b .rc-low { animation-delay: calc(var(--step) / -2); }
+  @keyframes rc-bob { from { transform: translateY(1px); } to { transform: translateY(-1.6px); } }
+  @keyframes rc-leg { 0%, 100% { transform: rotate(-52deg); } 50% { transform: rotate(38deg); } }
+  @keyframes rc-shin { 0% { transform: rotate(38deg); } 22% { transform: rotate(8deg); } 50% { transform: rotate(22deg); } 75% { transform: rotate(104deg); } 100% { transform: rotate(38deg); } }
+  @keyframes rc-arm { 0%, 100% { transform: rotate(48deg); } 50% { transform: rotate(-38deg); } }
+  .rc-soon { margin-top: 9px; padding-top: 7px; border-top: 1px dashed #d5c193; font-size: 0.82rem; line-height: 1.35; color: #6a5a41; }
+
+  @media (max-width: 720px) { .cr-title.rc-title { padding: 0 6vw 34vh; } .rc-track p { min-width: 0; } }
+}

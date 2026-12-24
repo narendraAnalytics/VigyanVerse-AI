@@ -145,6 +145,22 @@ export class Sound {
     src.connect(low).connect(g).connect(out); src.start(t);
   }
 
+  /** The runner's heart: two soft, deep thumps. */
+  beat(): void { this.tone(66, 0, 0.17, 0.17, 'sine', 42); this.tone(56, 0.24, 0.2, 0.10, 'sine', 38); }
+  /** The start of a race: one short, bright double note. */
+  go(): void { this.tone(880, 0, 0.16, 0.12, 'triangle'); this.tone(1318, 0.09, 0.4, 0.11, 'triangle'); }
+  /** A stadium far away: soft noise that rises and dies away (never a held tone). */
+  crowd(): void {
+    const { ctx, out } = this;
+    if (!ctx || !out) return;
+    const len = 7, n = ctx.sampleRate * len, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (0.7 + 0.3 * Math.sin((i / ctx.sampleRate) * 5.3) * Math.sin((i / ctx.sampleRate) * 3.1));
+    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    src.buffer = buf; band.type = 'bandpass'; band.frequency.value = 760; band.Q.value = 0.6;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.045, t + 1.2); g.gain.linearRampToValueAtTime(0.10, t + 3.1); g.gain.linearRampToValueAtTime(0, t + 5.2);
+    src.connect(band).connect(g).connect(out); src.start(t);
+  }
+
   timeUp(): void { [392, 329.63, 261.63, 196].forEach((f, i) => this.tone(f, i * 0.28, 1.3, 0.13)); }
   tick(): void { this.tone(784, 0, 0.09, 0.07); }
 

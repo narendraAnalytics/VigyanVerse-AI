@@ -17,9 +17,13 @@ import './cell-rescue.css';
 
 const GameScreen = dynamic(() => import('./GameScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going down to cell size…</div> });
 const OxygenScreen = dynamic(() => import('../oxygen-zero/OxygenScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going up to the space station…</div> });
+const RaceScreen = dynamic(() => import('../the-race/RaceScreen'), { ssr: false, loading: () => <div className="cr-loading" role="status">Going to the start line…</div> });
+
+/** Minutes per game. */
+const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5 };
 
 /** What the pages say about each open mission. */
-const PAGES: Record<number, { intro: string; story: string; cover: string; alt: string }> = {
+const PAGES: Record<number, { intro: string; story: string; /** the words on the cover, when the mission has the same name as its game */ tag?: string; cover: string; alt: string }> = {
   1: {
     intro: 'Shrink down, swim inside a living leaf cell and save it. You learn Life Processes by doing it.',
     story: 'It is the end of the night. The leaf cell has used up most of its food. Help it make glucose before its starch runs out.',
@@ -28,7 +32,12 @@ const PAGES: Record<number, { intro: string; story: string; cover: string; alt: 
   2: {
     intro: 'A space station is losing its air. Fly out, find water and make oxygen from it. You learn chemical equations by doing it.',
     story: 'The water tank broke and the air is leaking out. Real space stations make oxygen by splitting water with electricity. Now it is your turn.',
-    cover: '/games/oxygen-zero.webp', alt: 'A small repair pod carrying ice to a space station, high above the blue Earth',
+    tag: 'Make air from water', cover: '/games/oxygen-zero.webp', alt: 'A small repair pod carrying ice to a space station, high above the blue Earth',
+  },
+  3: {
+    intro: 'Go inside a leg muscle while the race is on. You learn how food becomes energy by doing it.',
+    story: 'A runner is in a school race, and you are inside one cell of a leg muscle. It needs energy for every step. Can you keep it going to the finish line?',
+    tag: 'Power the runner', cover: '/games/the-race.webp', alt: 'The probe inside a muscle cell, above long striped fibres and a glowing mitochondrion',
   },
 };
 
@@ -56,18 +65,18 @@ export function CellRescueLeft() {
       </div>
       <div key={chosen} className="cr-cover">
         <Image src={page.cover} alt={page.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
-        <p className="cr-cover-title"><small>Mission {m.id}, {m.subject}</small>{m.title === m.game ? 'Make air from water' : m.title}</p>
+        <p className="cr-cover-title"><small>Mission {m.id}, {m.subject}</small>{page.tag ?? m.title}</p>
         {(ready || preview) && (
           <button type="button" className="cr-play" onClick={openGame}><Play aria-hidden /> Play mission</button>
         )}
       </div>
       {ready || preview ? (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
-          <span>Free. Time limit: {chosen === 2 ? 15 : 4} minutes. Best on a laptop with a keyboard.</span>
+          <span>Free. Time limit: {MINUTES[chosen]} minutes. Best on a laptop with a keyboard.</span>
           {b && <span className="font-semibold text-[var(--game)]">Your best: {b.stars} of 3 stars in {clock(b.seconds)}</span>}
         </p>
       ) : <StudentGate what={`the game ${m.game}`}>{null}</StudentGate>}
-      {!preview && ready && playing && (chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
+      {!preview && ready && playing && (chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
     </div>
   );
 }

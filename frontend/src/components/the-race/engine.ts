@@ -1,0 +1,457 @@
+// The race, mission 3: the game itself (three.js, one class, no React inside the loop). So far: the opening (shoes.ts), the
+// muscle cell (world.ts), swimming in it, and the runner's steps: with every step the fibres shorten and the whole cell with
+// them. The five jobs come next.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { raceHud } from '@/lib/race-store';
+import { Sound } from '../cell-rescue/sound';
+import { KEEP, glowTexture, makeProbe, nameTag, shared } from '../cell-rescue/world';
+import { SHOES_SECONDS, ShoesOpening } from './shoes';
+import { BLOOD_Z, Blood, CELL, FOG_COLOR, HERO, NUCLEI, RODS, SHORTER, makeCell, makeFibres, makeGround, makeHero, makeMitochondria, makeNeighbours, makeNuclei, makeTendons, noiseTexture, profile, u } from './world';
+
+const LOOK = 'You are inside one muscle cell in a runner’s leg. The race has started. Swim close to a part to see its name.';
+export interface RaceOptions { host: HTMLElement; promptEl: HTMLElement; low: boolean; reduced: boolean; opening: boolean; onKey: (code: string, down: boolean) => void }
+
+const V = () => new THREE.Vector3();
+const { clamp, damp } = THREE.MathUtils;
+const smooth = (t: number) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
+
+export class RaceEngine {
+  readonly sound = new Sound();
+  private readonly o: RaceOptions;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.5, 160);
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private stage: RenderPass | null = null;
+  private shoes: ShoesOpening | null = null;
+  private shoesTime = 0;
+  private raf = 0;
+  private last = 0;
+  private dead = false;
+  private ratio = 1;
+  private slow = 0;
+  private readonly ro: ResizeObserver;
+
+  private readonly keys = new Set<string>();
+  private pointer: { x: number; y: number } | null = null;
+
+  private readonly glowMap = glowTexture();
+  private readonly noise = noiseTexture();
+  private readonly probe = makeProbe();
+  private readonly lamp = new THREE.PointLight('#ffe0b0', 5, 15, 1.6);
+  private readonly hero = makeHero();
+  private readonly halo: THREE.Sprite;
+  private readonly nuclei = makeNuclei();
+  private readonly tendons = makeTendons();
+  private readonly blood: Blood;
+  private readonly dust: THREE.Points;
+  private readonly motes: { s: THREE.Sprite; at: THREE.Vector3; seed: number }[] = [];
+  private readonly names: { tag: THREE.Sprite; at: () => THREE.Vector3; reach: number }[] = [];
+  private readonly sparks: { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; c: THREE.Color; size: number }[] = [];
+  private readonly sparkGeo = new THREE.BufferGeometry();
+
+  private readonly pos = new THREE.Vector3(-4, 0, 0.6);
+  private readonly vel = V();
+  private yaw = Math.PI * 0.6;
+  private dashWait = 0;
+  private trail = 0;
+
+  private time = 0;
+  private intro = 0;
+  private introLen = 5;
+  /** the runner's step: 0-1 through one step, how strong the pull is, and the pull now */
+  private stepAt = 0;
+  private strong = 0;
+  private pull = 0;
+  private beatAt = 0;
+  private flow = 0;
+  private pace = 0.3;
+  private far = 0;
+  private noteId = 0;
+  private noteOff = 0;
+  private pulls = 0;
+  private readonly focus = new THREE.Vector3(0, 0, 0);
+  private readonly tmp = V();
+
+  constructor(o: RaceOptions) {
+    this.o = o;
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: o.low, powerPreference: 'high-performance' }));
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+    r.setClearColor(FOG_COLOR);
+    r.domElement.className = 'cr-canvas';
+    this.ratio = Math.min(window.devicePixelRatio || 1, o.low ? 1 : 1.5);
+    o.host.appendChild(r.domElement);
+
+    u.uNoise.value = this.noise; u.uPull.value = 0; u.uBeat.value = 0; u.uFlow.value = 0;
+    shared.uDawn.value = 0.45; // the soft parts shared with mission 1: not full day
+    this.blood = new Blood(o.low);
+    const sun = new THREE.DirectionalLight('#fff0dc', 1.7);
+    sun.position.set(-8, 15, 7);
+    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowMap, color: '#ff8a30', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.halo.scale.set(15, 9, 1); this.halo.position.copy(HERO).setY(-1.6); this.halo.renderOrder = 2;
+    this.scene.add(sun, new THREE.HemisphereLight('#ffe9dc', '#7a1f30', 0.8), this.lamp, this.probe.group,
+      makeCell(), makeFibres(), makeMitochondria(o.low).mesh, this.hero.group, this.halo, this.nuclei, this.tendons, makeNeighbours(), makeGround(), this.blood.group);
+
+    // fine grains in the cell fluid, and a few large soft ones close to the eye: they give depth
+    const n = o.low ? 120 : 320, dustPos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) dustPos.set([(Math.random() - 0.5) * 62, Math.random() * 7 - 3, (Math.random() - 0.5) * 26], i * 3);
+    this.dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(dustPos, 3)), new THREE.PointsMaterial({ map: this.glowMap, color: '#ffc9a0', size: 0.22, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.dust.frustumCulled = false; this.scene.add(this.dust);
+    for (let i = 0; i < (o.low ? 0 : 9); i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowMap, color: i % 3 ? '#ff7a58' : '#ffc27a', transparent: true, opacity: 0.022, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+      s.scale.setScalar(1.6 + (i % 4) * 0.7); s.renderOrder = 12; this.scene.add(s);
+      this.motes.push({ s, at: new THREE.Vector3((i - 4) * 3.6, 9 + (i % 3) * 1.6, 5 + ((i * 5) % 7) - 3), seed: i * 1.7 });
+    }
+
+    const max = 300;
+    this.sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+    this.sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+    this.sparkGeo.setDrawRange(0, 0);
+    const pts = new THREE.Points(this.sparkGeo, new THREE.PointsMaterial({ map: this.glowMap, size: 0.6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pts.frustumCulled = false; this.scene.add(pts);
+
+    const name = (text: string, at: () => THREE.Vector3, reach: number) => { const tag = nameTag(text, '#fff3dcf2', '#45141d', 0.92); tag.material.opacity = 0; this.scene.add(tag); this.names.push({ tag, at, reach }); };
+    name('Mitochondrion', () => this.tmp.copy(HERO).setY(3), 6.4);
+    name('Blood vessel', () => this.tmp.set(clamp(this.pos.x, -20, 20), 1.6, BLOOD_Z - 2.4), 11.5);
+    name('Protein fibres', () => this.tmp.set(clamp(this.pos.x + 4.6, -17, 17), -1.4, 4.6), 6.2);
+    NUCLEI.forEach(([x, , z], i) => name('Nucleus', () => this.tmp.set(this.nuclei.children[i].position.x, 1.9, z + 0.2), 5.2 + x * 0));
+
+    if (!o.low) {
+      this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 2 }));
+      this.stage = new RenderPass(this.scene, this.camera);
+      this.composer.addPass(this.stage);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.6, 0.9);
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new OutputPass());
+    }
+    if (o.opening && !o.reduced) this.openShoes();
+
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(o.host);
+    this.resize();
+    window.addEventListener('keydown', this.onKeyDown, true);
+    window.addEventListener('keyup', this.onKeyUp, true);
+    window.addEventListener('blur', this.onBlur);
+    document.addEventListener('visibilitychange', this.onHide);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
+    r.domElement.addEventListener('pointerdown', this.onPointer);
+    r.domElement.addEventListener('pointermove', this.onPointerMove);
+    r.domElement.addEventListener('webglcontextlost', this.onLost);
+
+    raceHud.set({ phase: this.shoes ? 'shoes' : 'intro', shot: 0, step: 'look', line: LOOK, pace: 0.3, far: 0, prompt: null, note: null, seconds: 0 });
+    this.sound.muted = raceHud.get().muted;
+    this.sound.start(); // the student has just pressed Play
+    if (this.shoes) this.sound.crowd();
+    if (o.reduced) this.intro = 99;
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /* ---------------------------------------------------------------- the opening on the track */
+
+  private openShoes(): void {
+    this.shoes = new ShoesOpening(this.o.low);
+    if (this.stage) { this.stage.scene = this.shoes.scene; this.stage.camera = this.shoes.camera; }
+    // get the cell ready meanwhile, for the same kind of target: no stop when the camera slips in
+    if (this.composer) this.renderer.setRenderTarget(this.composer.renderTarget1);
+    void this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+    this.renderer.setRenderTarget(null);
+  }
+  private shoesTick(dt: number): void {
+    this.shoesTime += dt;
+    const shot = this.shoes!.update(this.shoesTime), was = raceHud.get().shot;
+    if (shot !== was) { raceHud.set({ shot }); if (was === 0) { this.sound.go(); this.sound.dive(); } }
+    if (this.shoesTime >= SHOES_SECONDS) { this.closeShoes(); this.introLen = 2.6; raceHud.set({ phase: 'intro' }); }
+  }
+  private closeShoes(): void {
+    if (!this.shoes) return;
+    if (this.stage) { this.stage.scene = this.scene; this.stage.camera = this.camera; }
+    this.shoes.dispose(); this.shoes = null;
+  }
+  private endIntro(): void {
+    if (this.shoes) { this.closeShoes(); raceHud.set({ phase: 'intro' }); }
+    this.intro = Math.max(this.intro, this.introLen);
+  }
+
+  /* ---------------------------------------------------------------- input */
+
+  private readonly onKeyDown = (e: KeyboardEvent) => {
+    const { phase, muted } = raceHud.get(), code = e.code;
+    if (!/^(Key[WASDXPM]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Escape)$/.test(code) || e.ctrlKey || e.metaKey || e.altKey) return;
+    // in a box Space must still press the focused button
+    if (code === 'Space' && phase === 'paused' && e.target instanceof HTMLButtonElement) return;
+    e.preventDefault(); e.stopPropagation(); // the book behind must not turn its pages with the arrow keys
+    if (e.repeat) return;
+    this.o.onKey(code, true);
+    this.sound.start();
+    if (code === 'Escape' || code === 'KeyP') { this.pause(phase !== 'paused'); return; }
+    if (code === 'KeyM') { this.setMuted(!muted); return; }
+    if (phase === 'shoes' || phase === 'intro') this.endIntro();
+    if (phase !== 'play' && phase !== 'intro') return;
+    this.keys.add(code);
+    if (phase !== 'play') return;
+    if (code === 'Space') this.act();
+    if (code.startsWith('Shift')) this.dash();
+  };
+  private readonly onKeyUp = (e: KeyboardEvent) => { this.keys.delete(e.code); this.o.onKey(e.code, false); };
+  private readonly onBlur = () => { this.keys.clear(); this.pointer = null; };
+  private readonly onHide = () => { if (document.hidden) this.pause(true); };
+  private readonly onPointer = (e: PointerEvent) => {
+    this.sound.start();
+    const { phase } = raceHud.get();
+    if (phase === 'shoes' || phase === 'intro') this.endIntro();
+    if (phase !== 'shoes') this.pointer = { x: e.clientX, y: e.clientY };
+  };
+  private readonly onPointerMove = (e: PointerEvent) => { if (this.pointer) this.pointer = { x: e.clientX, y: e.clientY }; };
+  private readonly onPointerUp = () => { this.pointer = null; };
+  private readonly onLost = (e: Event) => { e.preventDefault(); raceHud.set({ phase: 'broken' }); };
+
+  /** On-screen buttons (touch, mouse). */
+  press(what: 'act' | 'dash'): void {
+    if (raceHud.get().phase !== 'play') return;
+    if (what === 'act') this.act(); else this.dash();
+  }
+  pause(on: boolean): void {
+    const { phase } = raceHud.get();
+    if (on && (phase === 'play' || phase === 'intro' || phase === 'shoes')) { this.keys.clear(); this.pointer = null; this.sound.suspend(); raceHud.set({ phase: 'paused' }); }
+    if (!on && phase === 'paused') { this.sound.resume(); raceHud.set({ phase: this.shoes ? 'shoes' : this.intro < this.introLen ? 'intro' : 'play' }); }
+  }
+  setMuted(m: boolean): void { this.sound.setMuted(m); raceHud.set({ muted: m }); }
+
+  /** Only while the jobs are not built: Space shows one full pull of the fibres. */
+  private act(): void {
+    if (this.strong > 0.5) return;
+    this.strong = 1; this.stepAt = 0; this.pulls += 1;
+    this.sound.give(this.pulls);
+    for (const [z, y, r] of RODS) for (let i = 0; i < 5; i++) this.spark(new THREE.Vector3((Math.random() - 0.5) * 34, y + r, z), 1.6, i % 2 ? '#ffb35c' : '#ff6a4a');
+    if (this.pulls === 1) { this.noteOff = this.time + 6; raceHud.set({ note: { id: ++this.noteId, tone: 'info', text: 'Look at the ends of the cell: the fibres get shorter, and the whole cell gets shorter with them.' } }); }
+  }
+  private dash(): void {
+    if (this.dashWait > 0) return;
+    this.dashWait = 1.1;
+    const dir = this.vel.lengthSq() > 1 ? this.vel.clone().normalize() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    this.vel.addScaledVector(dir, 17);
+    this.sound.dash();
+    for (let i = 0; i < 12; i++) this.spark(this.pos.clone(), 3, '#8ff5e4');
+  }
+  private spark(p: THREE.Vector3, speed: number, color: string): void {
+    if (this.sparks.length >= 280) return;
+    const max = 0.5 + Math.random() * 0.8;
+    this.sparks.push({ p, v: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.1, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.4 + Math.random() * 0.8)), life: max, max, c: new THREE.Color(color), size: 1 });
+  }
+
+  /* ---------------------------------------------------------------- one frame */
+
+  private readonly frame = (now: number) => {
+    if (this.dead) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const raw = this.last ? (now - this.last) / 1000 : 0.016;
+    this.last = now;
+    const { phase } = raceHud.get();
+    if (phase === 'paused' || phase === 'broken') return;
+    if (this.shoes) this.shoesTick(Math.min(raw, 0.05)); else this.tick(Math.min(raw, 0.05));
+    if (this.composer) this.composer.render(); else this.renderer.render(this.shoes?.scene ?? this.scene, this.shoes?.camera ?? this.camera);
+    this.adapt(raw);
+  };
+
+  /** Slow computer: fewer pixels first, then no glow. Never touches the game's speed. */
+  private adapt(dt: number): void {
+    this.slow = dt > 0.2 ? this.slow : this.slow * 0.98 + (dt > 0.03 ? 0.02 : 0);
+    if (this.time < 5) this.slow = 0; // the first seconds always stutter: shaders are still loading
+    if (this.slow < 0.7) return;
+    this.slow = 0;
+    if (this.ratio > 1) { this.ratio = 1; this.resize(); }
+    else if (this.bloom?.enabled) this.bloom.enabled = false;
+    else if (this.ratio > 0.8) { this.ratio = 0.8; this.resize(); }
+    else if (this.composer) { this.composer.dispose(); this.bloom?.dispose(); this.composer = this.bloom = this.stage = null; } // straight to the screen
+  }
+
+  private tick(dt: number): void {
+    this.time += dt;
+    shared.uTime.value = u.uTime.value = this.time;
+    if (this.intro < this.introLen) this.intro += dt;
+    else if (raceHud.get().phase === 'intro') raceHud.set({ phase: 'play' });
+    const playing = raceHud.get().phase === 'play';
+    this.moveMuscle(dt);
+    this.moveProbe(dt, playing);
+    this.moveSparks(dt);
+    this.moveCamera(dt);
+    this.guide(playing);
+    if (this.noteOff && this.time > this.noteOff) { this.noteOff = 0; raceHud.set({ note: null }); }
+    if (playing) {
+      this.far = Math.min(1, this.far + (dt * (0.35 + this.pace)) / 420);
+      const h = raceHud.get(), pace = Math.round(this.pace * 20) / 20, far = Math.round(this.far * 400) / 400;
+      if (pace !== h.pace || far !== h.far) raceHud.set({ pace, far });
+    }
+  }
+
+  /** The runner's steps: quick pull, slow letting go. The whole cell answers. */
+  private moveMuscle(dt: number): void {
+    this.pace = damp(this.pace, this.strong > 0.5 ? 0.95 : 0.3, 1.1, dt);
+    const before = this.stepAt;
+    this.stepAt = (this.stepAt + dt / (this.strong > 0.5 ? 1.7 : 1.35 - 0.5 * this.pace)) % 1;
+    if (this.stepAt < before) { this.strong = 0; }
+    const shape = smooth(this.stepAt / 0.22) * (1 - smooth((this.stepAt - 0.36) / 0.56));
+    const power = this.strong > 0.5 ? 1 : this.o.reduced ? 0.08 : 0.24;
+    this.pull = shape * power;
+    u.uPull.value = this.pull;
+    for (const t of this.tendons.children) t.position.x = t.userData.side * CELL.long * (1 - SHORTER * this.pull);
+    for (const n of this.nuclei.children) n.position.x = n.userData.x * (1 - SHORTER * this.pull);
+
+    // the heart: two soft beats, and the blood runs faster with each
+    const was = this.beatAt; this.beatAt = (this.beatAt + dt / 0.82) % 1;
+    if (this.beatAt < was && raceHud.get().phase === 'play') this.sound.beat();
+    const beat = Math.exp(-this.beatAt * 7) + 0.6 * Math.exp(-(((this.beatAt - 0.3) * 9) ** 2));
+    u.uBeat.value = beat;
+    const speed = 6.5 + 10 * beat;
+    this.flow += speed * dt; u.uFlow.value = this.flow;
+    this.blood.update(dt, this.time, speed);
+
+    this.hero.group.position.set(HERO.x * (1 - SHORTER * this.pull), HERO.y + Math.sin(this.time * 0.8) * 0.1, HERO.z);
+    this.hero.group.rotation.y = -0.32 + Math.sin(this.time * 0.3) * 0.05;
+    this.hero.glow.value = 0.10 + 0.08 * Math.sin(this.time * 2.2) + this.pull * 0.35;
+    this.halo.position.x = this.hero.group.position.x;
+    this.halo.material.opacity = 0.10 + 0.025 * Math.sin(this.time * 2.2) + this.pull * 0.12;
+    this.dust.position.set(Math.sin(this.time * 0.09) * 2, Math.sin(this.time * 0.21) * 0.3, Math.cos(this.time * 0.07) * 1.4);
+  }
+
+  private moveProbe(dt: number, playing: boolean): void {
+    const k = this.keys, dir = this.tmp.set(0, 0, 0);
+    if (playing) {
+      if (k.has('KeyA') || k.has('ArrowLeft')) dir.x -= 1;
+      if (k.has('KeyD') || k.has('ArrowRight')) dir.x += 1;
+      if (k.has('KeyW') || k.has('ArrowUp')) dir.z -= 1;
+      if (k.has('KeyS') || k.has('ArrowDown')) dir.z += 1;
+      if (!dir.lengthSq() && this.pointer) { const p = this.toWorld(this.pointer.x, this.pointer.y); if (p && p.sub(this.pos).setY(0).length() > 0.9) dir.copy(p); }
+    }
+    if (dir.lengthSq()) dir.normalize();
+    this.vel.addScaledVector(dir, 46 * dt);
+    this.vel.multiplyScalar(Math.exp(-3.9 * dt));
+    this.pos.addScaledVector(this.vel, dt);
+    this.dashWait = Math.max(0, this.dashWait - dt);
+
+    // solid things push the probe out softly
+    const out = (x: number, z: number, r: number) => {
+      const dx = this.pos.x - x, dz = this.pos.z - z, d = Math.hypot(dx, dz) || 0.001, over = r + 0.72 - d;
+      if (over <= 0) return;
+      const hit = -(this.vel.x * dx + this.vel.z * dz) / d;
+      this.pos.x += (dx / d) * over; this.pos.z += (dz / d) * over;
+      if (hit > 0) { this.vel.x += (dx / d) * hit * 1.35; this.vel.z += (dz / d) * hit * 1.35; if (hit > 5) this.sound.bump(); }
+    };
+    // the long mitochondrion: three circles along its length
+    const h = this.hero.group;
+    for (const s of [-1.9, 0, 1.9]) out(h.position.x + Math.cos(h.rotation.y) * s, h.position.z - Math.sin(h.rotation.y) * s, 1.75);
+    for (const n of this.nuclei.children) for (const s of [-1.1, 1.1]) out(n.position.x + s, n.position.z, 1.05);
+    // the cell's skin
+    const long = CELL.long * (1 - SHORTER * this.pull);
+    this.pos.x = clamp(this.pos.x, -long + 3, long - 3);
+    const side = CELL.wide * profile(this.pos.x / long) - 1.25;
+    if (Math.abs(this.pos.z) > side) { this.pos.z = clamp(this.pos.z, -side, side); if (Math.sign(this.vel.z) === Math.sign(this.pos.z)) this.vel.z *= -0.25; }
+
+    const speed = this.vel.length(), { group, hull, prop, flame } = this.probe;
+    let lean = 0;
+    if (speed > 0.6) {
+      const want = Math.atan2(this.vel.x, this.vel.z), turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+      this.yaw += turn * Math.min(1, dt * 9); lean = clamp(-turn * 0.9, -0.6, 0.6);
+    }
+    hull.rotation.z = damp(hull.rotation.z, lean, 5, dt); hull.rotation.x = 0.02 * speed;
+    group.position.set(this.pos.x, Math.sin(this.time * 1.9) * 0.14 + this.pull * 0.25, this.pos.z); group.rotation.y = this.yaw;
+    prop.rotation.z += dt * (4 + speed * 3.5);
+    flame.visible = speed > 0.8; flame.scale.set(1, 0.25 + speed * 0.11 + Math.sin(this.time * 40) * 0.05, 1);
+    this.lamp.position.set(this.pos.x, 3.2, this.pos.z);
+    u.uProbe.value.copy(group.position); shared.uProbe.value.copy(group.position);
+    this.trail -= dt * speed;
+    if (this.trail < 0 && speed > 3) {
+      this.trail = 1.1;
+      const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+      this.sparks.push({ p: this.pos.clone().addScaledVector(back, 1.3), v: back.multiplyScalar(1.2).setY(0.9), life: 0.9, max: 0.9, c: new THREE.Color('#6fd6d0'), size: 0.7 });
+    }
+  }
+
+  private moveSparks(dt: number): void {
+    const pos = this.sparkGeo.attributes.position as THREE.BufferAttribute, col = this.sparkGeo.attributes.color as THREE.BufferAttribute;
+    let n = 0;
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.life -= dt;
+      if (s.life <= 0) { this.sparks.splice(i, 1); continue; }
+      s.v.multiplyScalar(Math.exp(-2.4 * dt)); s.p.addScaledVector(s.v, dt);
+      if (n >= 300) continue;
+      const k = (s.life / s.max) * s.size;
+      pos.setXYZ(n, s.p.x, s.p.y, s.p.z); col.setXYZ(n, s.c.r * k, s.c.g * k, s.c.b * k); n += 1;
+    }
+    this.sparkGeo.setDrawRange(0, n); pos.needsUpdate = col.needsUpdate = true;
+  }
+
+  private guide(playing: boolean): void {
+    for (const n of this.names) {
+      const at = n.at(), d = Math.hypot(at.x - this.pos.x, at.z - this.pos.z), m = n.tag.material;
+      n.tag.position.copy(at);
+      m.opacity = damp(m.opacity, d < n.reach && playing ? 1 : 0, 6, 0.016); n.tag.visible = m.opacity > 0.02;
+    }
+    const text = playing && this.strong < 0.5 && !this.pulls && this.time > 9 ? 'See the fibres pull' : null;
+    if (raceHud.get().prompt !== text) raceHud.set({ prompt: text });
+    if (text) {
+      const p = this.tmp.set(this.pos.x, -0.4, this.pos.z + 1.6).project(this.camera), c = this.renderer.domElement;
+      this.o.promptEl.style.transform = `translate(${((p.x + 1) / 2) * c.clientWidth}px, ${((1 - p.y) / 2) * c.clientHeight}px) translate(-50%, 0)`;
+    }
+  }
+
+  private moveCamera(dt: number): void {
+    const wide = this.camera.aspect < 1.2 ? 1.2 / this.camera.aspect : 1;
+    const aim = this.tmp.copy(this.pos).addScaledVector(this.vel, 0.24);
+    aim.x = clamp(aim.x, -13, 13); aim.z = clamp(aim.z - 2.2, -9, 2.4);
+    this.focus.x = damp(this.focus.x, aim.x, 3.2, dt); this.focus.z = damp(this.focus.z, aim.z, 3.2, dt);
+    u.uFocus.value.copy(this.focus);
+    let up = 17 * wide, back = 14.6 * wide, side = 0;
+    if (this.intro < this.introLen) { const k = 1 - smooth(this.intro / (this.introLen - 0.3)); up += k * -6; back += k * -3; side = k * -15; }
+    // a full pull is felt a little
+    const push = this.o.reduced ? 0 : this.pull * 0.9;
+    this.camera.position.set(this.focus.x + side + Math.sin(this.time * 0.17) * 0.5, up - push, this.focus.z + back - push * 0.7);
+    this.camera.lookAt(this.focus.x, 0, this.focus.z - 0.8);
+    for (const m of this.motes) m.s.position.set(this.focus.x + m.at.x + Math.sin(this.time * 0.21 + m.seed) * 1.6, m.at.y + Math.sin(this.time * 0.3 + m.seed * 2) * 0.7, this.focus.z + m.at.z + Math.cos(this.time * 0.18 + m.seed) * 1.2);
+  }
+
+  private toWorld(x: number, y: number): THREE.Vector3 | null {
+    const r = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), this.camera);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), V());
+  }
+
+  private resize(): void {
+    const w = Math.max(1, this.o.host.clientWidth), h = Math.max(1, this.o.host.clientHeight);
+    this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h);
+    if (this.composer) { this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); }
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    if (this.shoes) this.shoes.camera.aspect = w / h;
+  }
+
+  dispose(): void {
+    this.dead = true;
+    cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
+    this.closeShoes();
+    window.removeEventListener('keydown', this.onKeyDown, true);
+    window.removeEventListener('keyup', this.onKeyUp, true);
+    window.removeEventListener('blur', this.onBlur);
+    document.removeEventListener('visibilitychange', this.onHide);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost);
+    this.sound.close();
+    this.scene.traverse((x) => {
+      const m = x as THREE.Mesh;
+      if (m.geometry && !KEEP.has(m.geometry)) m.geometry.dispose();
+      if (m instanceof THREE.InstancedMesh) m.dispose();
+      for (const mat of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) { if (KEEP.has(mat)) continue; (mat as THREE.SpriteMaterial).map?.dispose(); mat.dispose(); }
+    });
+    this.noise.dispose(); u.uNoise.value = null;
+    this.composer?.dispose(); this.bloom?.dispose();
+    this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
+  }
+}

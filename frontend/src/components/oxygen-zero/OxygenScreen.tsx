@@ -136,9 +136,10 @@ function Round({ again }: { again: () => void }) {
       )}
       {hud.phase === 'won' && <Won hud={hud} again={again} />}
       {hud.phase === 'lost' && (
-        <Sheet title="Time is up">
+        <Sheet title="Time is up. So close!">
           <p>{hud.step === 'home' ? 'The station flew past your landing place.' : 'The station has no air left.'} {LOST[hud.step].at(hud)}</p>
           <p className="cr-lost-tip"><b>Next time:</b> {LOST[hud.step].tip}</p>
+          <p className="cr-cheer">Good try! You know the way now, so the next flight will be faster. Try again?</p>
           <Ends again={again} word="Try again" />
         </Sheet>
       )}

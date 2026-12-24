@@ -301,7 +301,7 @@ function TimeUp({ hud, again }: { hud: Hud; again: () => void }) {
   const at = STEPS.findIndex((s) => s.id === hud.step);
   const jobs = STEPS.slice(1);
   return (
-    <Sheet title="Time is up">
+    <Sheet title="Time is up. So close!">
       <p>The stored starch is finished, so the cell has no food left. You completed <b>{at - 1} of {jobs.length}</b> jobs.</p>
       <ol className="cr-status">
         {jobs.map((s, i) => {
@@ -317,6 +317,7 @@ function TimeUp({ hud, again }: { hud: Hud; again: () => void }) {
       </ol>
       <p className="cr-lost-line">Wrong moves: {hud.wrong}</p>
       {TIPS[hud.step] && <p className="cr-lost-tip"><b>Next time:</b> {TIPS[hud.step]}</p>}
+      <p className="cr-cheer">Good try! You know the way now, so the next swim will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
         <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
@@ -326,7 +327,7 @@ function TimeUp({ hud, again }: { hud: Hud; again: () => void }) {
 }
 
 function Result({ hud, again }: { hud: Hud; again: () => void }) {
-  const next = MISSIONS.find((m) => m.id > 1 && m.game === 'Cell Rescue')!;
+  const next = MISSIONS.find((m) => m.id === 3)!;
   const why = [
     { ok: true, text: 'Glucose made' },
     { ok: hud.wrong <= 1, text: hud.wrong === 0 ? 'No wrong moves' : `${hud.wrong} wrong move${hud.wrong > 1 ? 's' : ''} (1 or none for the star)` },
@@ -348,7 +349,7 @@ function Result({ hud, again }: { hud: Hud; again: () => void }) {
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Play again</button>
         <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
-        <span className="cr-next">Next in Cell Rescue, coming soon: {next.title}</span>
+        <span className="cr-next">Next in Biology, coming soon: {next.title}</span>
       </div>
     </Sheet>
   );

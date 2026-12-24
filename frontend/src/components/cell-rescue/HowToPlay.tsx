@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
 import type { Step } from '@/lib/cell-rescue-store';
 import type { OxygenStep } from '@/lib/oxygen-store';
+import type { RaceStep } from '@/lib/race-store';
 
 const leaf = '#3f9a45', dark = '#2c5f33', gold = '#e9a93a', red = '#e2513f', water = '#4db4dd', ink = '#33283c';
 const Drop = ({ x, y }: { x: number; y: number }) => <path d={`M${x} ${y - 7} q6 7 0 11 q-6 -4 0 -11`} fill={water} stroke="#1f6d91" />;
@@ -24,7 +25,12 @@ const Ice = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g transf
 const Ball = ({ x, y, r, c }: { x: number; y: number; r: number; c: string }) => <circle cx={x} cy={y} r={r} fill={c} stroke={ink} strokeWidth=".9" />;
 const Water = ({ x, y }: { x: number; y: number }) => <g><Ball x={x - 5} y={y + 5} r={3} c="#fffaf0" /><Ball x={x + 5} y={y + 5} r={3} c="#fffaf0" /><Ball x={x} y={y} r={5} c={red} /></g>;
 
-const ART: Record<'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home', ReactNode> = {
+const ART: Record<'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
+  blood: <><path d="M0 14 H82 M0 50 H82" stroke="#b3352c" strokeWidth="4" /><rect y="16" width="82" height="32" fill="#ffd2c0" />{[[14, 26], [38, 38], [62, 25]].map(([x, y]) => <g key={x}><ellipse cx={x} cy={y} rx="10" ry="7" fill="#d8322a" stroke={ink} strokeWidth=".9" /><ellipse cx={x} cy={y} rx="4.5" ry="2.6" fill="#a81f1c" /></g>)}<path d="M70 38 l5 3 v5 l-5 3 l-5 -3 v-5z" fill="#ffe9a8" stroke={ink} /></>,
+  glucose: <><path d="M24 12 l15 9 v18 l-15 9 l-15 -9 v-18z" fill="#ffe9a8" stroke={ink} strokeWidth="1.6" /><path d="M24 4 L19 24 L29 34 L23 58" fill="none" stroke={red} strokeWidth="2.6" strokeLinejoin="round" /><path d="M46 30 h8 m-3 -3 l3 3 l-3 3" fill="none" stroke={gold} strokeWidth="2.4" />{[16, 44].map((y) => <path key={y} d={`M60 ${y + 3} l7 -6 l8 5`} fill="none" stroke="#c98a2a" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />)}</>,
+  mito: <><rect x="8" y="14" width="66" height="36" rx="18" fill="#f39a4c" stroke={ink} strokeWidth="1.6" /><path d="M16 32 V24 q3 -6 6 0 V38 q3 6 6 0 V24 q3 -6 6 0 V38 q3 6 6 0 V24 q3 -6 6 0 V38 q3 6 6 0 V24 q3 -6 6 0 V34" fill="none" stroke="#a8431a" strokeWidth="2.6" /></>,
+  atp: <><rect x="8" y="20" width="52" height="26" rx="5" fill="#fff3d6" stroke={ink} strokeWidth="1.8" /><rect x="61" y="28" width="5" height="10" fill={ink} /><rect x="12" y="24" width="26" height="18" fill={leaf} /><path d="M38 8 L26 34 H35 L30 58 L50 27 H40 L46 8 Z" fill={gold} stroke={ink} strokeWidth="1.2" strokeLinejoin="round" /></>,
+  win: <><path d="M20 60 V8" stroke={ink} strokeWidth="3" /><path d="M21 9 H66 V37 H21 Z" fill="#fff8e6" stroke={ink} strokeWidth="1.2" />{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <rect key={i} x={21.6 + (i % 4) * 11} y={9.6 + (i > 3 ? 18 : 0)} width="5.5" height="9" fill={ink} />)}{[0, 1, 2, 3].map((i) => <rect key={i} x={27 + i * 11} y="18.6" width="5.5" height="9" fill={ink} />)}</>,
   ice: <><Pod x={24} y={34} /><Ice x={60} y={20} /><Ice x={66} y={46} s={0.7} /></>,
   power: <><path d="M16 26 V54 H66 V26" fill="#bfe8f7" stroke={ink} strokeWidth="1.6" /><path d="M30 46 V8 H36 M52 46 V8 H46" fill="none" stroke={ink} strokeWidth="2" /><path d="M37 2 V14 M45 5 V11" stroke={red} strokeWidth="2.6" /><path d="M30 32 V48 M52 32 V48" stroke="#4a5163" strokeWidth="5" /></>,
   split: <><Water x={14} y={18} /><Water x={14} y={42} /><path d="M27 32 h12 m-4 -4 l4 4 l-4 4" fill="none" stroke={gold} strokeWidth="2.4" /><Ball x={50} y={18} r={3.4} c="#fffaf0" /><Ball x={56} y={18} r={3.4} c="#fffaf0" /><Ball x={67} y={18} r={3.4} c="#fffaf0" /><Ball x={73} y={18} r={3.4} c="#fffaf0" /><Ball x={57} y={45} r={5.4} c={red} /><Ball x={66} y={45} r={5.4} c={red} /></>,
@@ -53,9 +59,17 @@ const OXYGEN_HOW: How[] = [
   { id: 'pipe', title: 'Choose the right pipe', todo: 'The two gases are in two tubes, and one tube has double the gas. Test them with the flame if you like. Then join the crew’s hose to the oxygen.' },
   { id: 'home', title: 'Fly home', todo: 'Your ship burns hydrogen with oxygen. Bring 3 loads of gas to its engine and light it. How many of each, so that nothing is left over? It becomes water again and gives out energy.' },
 ];
-const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW };
+// the steps ask, they never give the answer away
+const RACE_HOW: How[] = [
+  { id: 'blood', title: 'Meet the blood', todo: 'Swim to the blood vessel. The blood brings what the muscle needs: food, and a gas you breathe in. Take both.' },
+  { id: 'glucose', title: 'Break the glucose', todo: 'Glucose is broken down first, into two smaller pieces. In which part of the cell does that happen?' },
+  { id: 'mito', title: 'Feed the mitochondrion', todo: 'Bring the smaller pieces to the big orange mitochondrion. What else must be there before it gives its energy?' },
+  { id: 'atp', title: 'Charge the ATP', todo: 'The energy must be stored in something the muscle can use. Charge it, like a small battery.' },
+  { id: 'win', title: 'Win the race', todo: 'Bring the energy to the long striped fibres. They pull, and the runner gets faster. Clean up the waste gas too.' },
+];
+const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW };
 
-export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep; small?: boolean; mission?: number }) {
+export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep | RaceStep; small?: boolean; mission?: number }) {
   return (
     <ol className={clsx('cr-how', small && 'is-small')}>
       {(HOW[mission] ?? CELL_HOW).map((h, i) => (
@@ -96,9 +110,16 @@ export function Tips({ mission = 1 }: { mission?: number }) {
     <ul className="cr-tips">
       <li><b>Lost?</b> Follow the golden arrow. It always points to the next thing to do.</li>
       <li><b>You keep drifting.</b> Space has no air to slow you down. Press the opposite key to brake.</li>
-      <li><b>You have 15 minutes.</b> The station is losing its air. When the time is over, the game stops.</li>
+      <li><b>You have 8 minutes.</b> The station is losing its air. When the time is over, the game stops.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
-      <li><b>3 stars:</b> fly home, at most 2 wrong moves, and at least 5 minutes left.</li>
+      <li><b>3 stars:</b> fly home, at most 2 wrong moves, and at least 2 minutes left.</li>
+    </ul>
+  );
+  if (mission === 3) return (
+    <ul className="cr-tips">
+      <li><b>You have 5 minutes.</b> The race does not wait. When the time is over, the game stops, and you can try again.</li>
+      <li><b>Look at the track</b> at the top: more energy in the cell makes the runner faster.</li>
+      <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
     </ul>
   );
   return (

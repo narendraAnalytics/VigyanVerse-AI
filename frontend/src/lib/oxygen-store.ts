@@ -4,15 +4,15 @@ import { createStore } from './store';
 import { onStudentChange } from './student-switch';
 import type { FactId } from './cell-rescue-store';
 
-/** Seconds until the station's air is finished: 15 minutes (owner 2026-12-23; this game has five jobs, Cell Rescue keeps 4 minutes). */
-export const AIR_TIME = 900;
+/** Seconds until the station's air is finished: 8 minutes (owner 2026-12-24, after the online test; Cell Rescue keeps 4 minutes). */
+export const AIR_TIME = 480;
 export const ICE_NEED = 6;
 /** Job 3: oxygen molecules for the crew. */
 export const O2_NEED = 2;
 /** Job 5: loads of gas the ship's engine takes. */
 export const ENGINE_LOADS = 3;
 /** The third star: at least this many seconds left. */
-export const STAR_LEFT = 300;
+export const STAR_LEFT = 120;
 /** The second star: at most this many wrong moves in all five jobs. */
 export const STAR_WRONG = 2;
 
