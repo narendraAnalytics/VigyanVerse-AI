@@ -23,7 +23,7 @@ const RaceScreen = dynamic(() => import('../the-race/RaceScreen'), { ssr: false 
 const DetectiveScreen = dynamic(() => import('../ai-detective/DetectiveScreen'), { ssr: false });
 
 /** Minutes per game. */
-const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 6 };
+const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 8 };
 
 /** What the pages say about each open mission. */
 const PAGES: Record<number, { intro: string; story: string; /** the words on the cover, when the mission has the same name as its game */ tag?: string; cover: string; alt: string }> = {

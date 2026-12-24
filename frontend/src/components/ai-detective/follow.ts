@@ -9,7 +9,7 @@ import type { Sound } from '../cell-rescue/sound';
 import { nameTag } from '../cell-rescue/world';
 import { dice } from './leopard';
 import { video } from './school';
-import { lights, u, type Roof, type Town } from './town';
+import { TOWER, lights, u, type Roof, type Town } from './town';
 
 interface Phone { id: string; from: string | null; x: number; z: number; /** minutes after 7 pm */ at: number; name: string; words: string; many?: number }
 /** The way back is gate, bus, news, market, cricket, corner; every other phone got the video later than the one it hangs on. */
@@ -54,8 +54,9 @@ interface Stand { p: Phone; roof: Roof; at: THREE.Vector3; g: THREE.Group; scree
 
 const LINE_VERT = /* glsl */ `
   attribute float aT, aLong, aBorn, aLine; uniform float uTime, uSpread, uWide; uniform float uLit[18];
-  varying float vT, vLight, vLit, vShow, vFar;
+  varying float vT, vLight, vLit, vShow, vFar; varying vec2 vXZ;
   void main() {
+    vXZ = position.xz;
     vLit = uLit[int(aLine + 0.5)]; vT = aT;
     // one light after the other runs from the sender to the phone that gets the video
     float fast = vLit > 2.5 ? 13.0 : 4.6, f = fract((aT * aLong - uTime * fast + aLine * 3.7) / 8.5);
@@ -82,11 +83,11 @@ export function threads(runs: { a: THREE.Vector3; b: THREE.Vector3; line: number
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: LINE_VERT,
     fragmentShader: /* glsl */ `
-      uniform float uCalm, uGain; varying float vT, vLight, vLit, vShow, vFar;
+      uniform float uCalm, uGain, uTold; varying float vT, vLight, vLit, vShow, vFar; varying vec2 vXZ;
       void main() {
         if (vShow < 0.0 || vLit < -0.5) discard;
         vec3 c = vLit > 2.5 ? vec3(1.5, 1.25, 0.8) : vLit > 1.5 ? vec3(1.25, 0.66, 0.16) : vec3(1.15, 0.022, 0.055);
-        c = mix(c, vec3(0.15, 0.9, 0.8), uCalm);
+        c = mix(c, vec3(0.15, 0.9, 0.8), max(uCalm, 1.0 - smoothstep(uTold - 4.0, uTold, distance(vXZ, vec2(${TOWER.x.toFixed(1)}, ${TOWER.z.toFixed(1)}))))); // job 5: the message has come this far
         float base = vLit > 1.5 ? 0.62 : 0.16 + 0.42 * vLit;
         gl_FragColor = vec4(c * (base + vLight * (1.2 + vLit) + (vLight > 0.62 ? 1.1 : 0.0) * vec3(1.0, 0.75, 0.7)) * vFar * uGain, 1.0);
       }`,
@@ -99,7 +100,7 @@ export class FollowJob {
   readonly stands: Stand[];
   private readonly c: JobContext;
   private readonly lit = new Float32Array(18).fill(0.42);
-  private readonly lu = { uTime: u.uTime, uCalm: u.uCalm, uSpread: { value: 0 }, uWide: { value: 1 }, uGain: { value: 1 }, uLit: { value: this.lit } };
+  private readonly lu = { uTime: u.uTime, uTold: u.uTold, uCalm: u.uCalm, uSpread: { value: 0 }, uWide: { value: 1 }, uGain: { value: 1 }, uLit: { value: this.lit } };
   private readonly glow: THREE.Points;
   private readonly far: THREE.Points;
   private near: Stand | null = null;
@@ -115,6 +116,7 @@ export class FollowJob {
   private seenHub = false;
   /** the job is over: the phones and their lines only glow */ quiet = false;
   /** other lines are shown now (job 3): these ones step back */ hush = false;
+  /** job 5: how far the message has come from the tower */ private told = 0;
   /** job 4: the first phone shines again, it is the way into the AI machine */ call = false;
 
   constructor(c: JobContext) {
@@ -238,7 +240,14 @@ export class FollowJob {
       if (was < 9 && this.party >= 9) { this.c.say('good', 'Look back: “I am not sure” became “100% true”. Nobody checked it. Each phone only sounded more sure.', 'retelling'); this.c.done(); }
     }
     this.flash.left = Math.max(0, this.flash.left - dt);
-    this.lu.uGain.value = THREE.MathUtils.damp(this.lu.uGain.value, !this.quiet ? 1 : this.hush ? 0.07 : 0.24, 3, dt); if (this.quiet) this.lu.uWide.value = 0.6;
+    // job 5: the message goes from phone to phone
+    const was = this.told, told = (this.told = u.uTold.value), from = (x: number, z: number) => Math.hypot(x - TOWER.x, z - TOWER.z);
+    if (told > was) {
+      this.stands.forEach((s, i) => { const d = from(s.at.x, s.at.z); if (d > was && d <= told) { this.c.sound.give(i); this.c.burst(s.at, '#8ff5e4', 14, 4); } });
+      const p = this.far.geometry.attributes.position, c = this.far.geometry.attributes.aColor as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) { const d = from(p.getX(i), p.getZ(i)); if (d > was && d <= told) { if (i % 2) c.setXYZ(i, 0.05, 0.42, 0.36); else c.setXYZ(i, 0.7, 3.4, 2.8); c.needsUpdate = true; } }
+    }
+    this.lu.uGain.value = THREE.MathUtils.damp(this.lu.uGain.value, told > 0 ? 1.1 : !this.quiet ? 1 : this.hush ? 0.07 : 0.24, 3, dt); if (this.quiet) this.lu.uWide.value = told > 0 ? 1.1 : 0.6;
     const soft = this.quiet ? 0.42 : 1;
     this.stands.forEach((s, i) => {
       const from = s.p.from ? this.stand(s.p.from) : null;
@@ -252,6 +261,7 @@ export class FollowJob {
       s.g.rotation.y = Math.atan2(eye.x - s.at.x, eye.z - s.at.z) * 0.8 + Math.sin(time * 38) * 0.16 * s.shake;
       if (!s.open) s.screen.material.color.setRGB(2.0 + 0.5 * Math.sin(time * 3.2 + i), 0.42, 0.46).multiplyScalar(soft); else if (this.quiet) s.screen.material.color.setRGB(0.3, 0.29, 0.27);
       const col = this.glow.geometry.attributes.aColor as THREE.BufferAttribute, k = up * soft * (0.75 + 0.2 * Math.sin(time * 3.2 + i));
+      if (told > 0 && Math.hypot(s.at.x - TOWER.x, s.at.z - TOWER.z) < told) { this.lit[i] = 1; s.screen.material.color.setRGB(0.75, 1.5, 1.3); for (const j of [0, 1]) col.setXYZ(i * 2 + j, 0.1, 0.8, 0.68); col.needsUpdate = true; return; }
       if (this.call && !s.p.from) { const w = 0.85 + 0.2 * Math.sin(time * 4); s.screen.material.color.setRGB(1.5 * w, 1.25 * w, 0.8 * w); for (const j of [0, 1]) col.setXYZ(i * 2 + j, 1.5 * w, 0.95 * w, 0.4 * w); return; }
       const [r, g, b] = s.first ? [0.2, 1.1, 0.95] : s.open ? [0.75, 0.42, 0.13] : [1.05, 0.03, 0.08];
       for (const j of [0, 1]) col.setXYZ(i * 2 + j, r * k, g * k, b * k);

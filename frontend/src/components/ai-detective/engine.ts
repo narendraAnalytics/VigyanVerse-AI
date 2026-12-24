@@ -1,14 +1,14 @@
 // The AI Detective, mission 4: the game itself (three.js, one class, no React inside the loop). So far: the opening (a leopard of
 // light walks over the town while its video jumps from phone to phone), flying the drone over the roofs, the town that turns red
 // with the clock, job 1 (follow.ts), the way into the school, job 2 (corridor.ts), job 3 (sources.ts), and the dive through the first
-// phone into the hall of job 4 (machine.ts). Job 5 is not built yet.
+// phone into the hall of job 4 (machine.ts), and the message at the town tower, job 5 (tell.ts).
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { NEW_HUD, TOWN_TIME, detectiveHud, type AnyFact, type DetectiveHud } from '@/lib/detective-store';
-import { gameDrawn } from '@/lib/cell-rescue-store';
+import { NEW_HUD, TOWN_STAR_LEFT, TOWN_STAR_WRONG, TOWN_TIME, detectiveHud, type AnyFact, type DetectiveHud } from '@/lib/detective-store';
+import { gameDrawn, saveResult } from '@/lib/cell-rescue-store';
 import { Sound } from '../cell-rescue/sound';
 import { nameTag } from '../cell-rescue/world';
 import { CorridorJob } from './corridor';
@@ -18,7 +18,8 @@ import { Leopard } from './leopard';
 import { HALL, MachineJob } from './machine';
 import { FILMED, School } from './school';
 import { SITES, SourcesJob, sizeTag } from './sources';
-import { FOG, SCHOOL, Town, u } from './town';
+import { TOWER_SITE, TellJob } from './tell';
+import { FOG, SCHOOL, TOWER, Town, u } from './town';
 
 const LINE = {
   follow: 'A video says that a leopard is walking in the school. Is it true? First find out where it came from: follow the red lines back to the first phone.',
@@ -27,7 +28,7 @@ const LINE = {
   sources: 'The corridor does not fit the video. But are we right? Bring the word of two places that did not copy each other.',
   machine: 'Two real sources say: no leopard. So how can such a video exist? Fly back to the first phone, and dive into the video.',
   hall: 'We are inside a machine that makes videos. The order is: “A leopard walks in a school corridor.” Which two sets of pictures does it need?',
-  tell: 'Now you have your clues from four checks. Next: tell the town what you know, and how sure you are.',
+  tell: 'You have your clues. Now tell the town what you know, and how sure you are. Fly to the tower in the middle of the town.',
 };
 /** The opening in seconds: the leopard and the title, the video on its way, down to the drone. */
 const SHOTS = [3.8, 6.9, 8.4];
@@ -69,6 +70,7 @@ export class DetectiveEngine {
   private readonly school: School;
   private readonly room: CorridorJob;
   private readonly ask: SourcesJob;
+  private readonly tell: TellJob;
   /** built only when the student dives in: it needs a moment, and nobody else needs it */
   private machine: MachineJob | null = null;
   private where: 'town' | 'school' | 'hall' = 'town';
@@ -98,6 +100,9 @@ export class DetectiveEngine {
   /** how much lower the eye looks at a place of job 3; 0-1 = back to see the whole picture, and what it sees */
   private dip = 0;
   private wide = 0;
+  /** 0-1 = the eye rests on the tower, or on the whole town at the end */
+  private held = 0;
+  private readonly pose = { eye: new THREE.Vector3(), look: new THREE.Vector3() };
   private seen = { x: 0, z: 0, half: 15 };
   private readonly eye = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
@@ -112,8 +117,8 @@ export class DetectiveEngine {
     this.ratio = Math.min(window.devicePixelRatio || 1, o.low ? 1 : 1.5);
     o.host.appendChild(r.domElement);
 
-    u.uCalm.value = 0; u.uRed.value = 0; u.uSafe.value = 0;
-    this.town = new Town(o.low, PHONES, SITES);
+    u.uCalm.value = 0; u.uRed.value = 0; u.uSafe.value = 0; u.uTold.value = 0; u.uEase.value = 0;
+    this.town = new Town(o.low, PHONES, [...SITES, TOWER_SITE]);
     this.leopard = new Leopard(o.low ? 14000 : 32000);
     this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.town.glow, color: '#ff6a12', transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.drone.group.scale.setScalar(SCALE);
@@ -147,6 +152,11 @@ export class DetectiveEngine {
     this.ask = new SourcesJob({
       scene: this.scene, town: this.town, sound: this.sound, home: this.job.home, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => { this.sound.step(); this.job.call = true; detectiveHud.set({ step: 'machine', line: LINE.machine }); },
+    });
+    const phone = (id: string) => this.job.stands.find((s) => s.p.id === id)!.at;
+    this.tell = new TellJob({
+      scene: this.scene, town: this.town, sound: this.sound, home: this.job.home, others: ['news', 'market', 'gate'].map(phone), helper: this.ask.helper, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
+      done: () => this.win(),
     });
     this.first.position.copy(this.job.home).setY(this.job.home.y + 1.7);
 
@@ -191,6 +201,12 @@ export class DetectiveEngine {
       if (code === 'KeyD' || code === 'ArrowRight') this.room.step(1);
       if (code === 'KeyS' || code === 'ArrowDown') { this.keys.delete(code); this.room.back(); }
     }
+    if (this.tell.busy && this.where === 'town') {
+      const read = detectiveHud.get().tool?.kind === 'read';
+      if (code === 'KeyA' || code === 'ArrowLeft' || (read && (code === 'KeyW' || code === 'ArrowUp'))) this.tell.step(-1);
+      if (code === 'KeyD' || code === 'ArrowRight') this.tell.step(1);
+      if (code === 'KeyS' || code === 'ArrowDown') { this.keys.delete(code); this.tell.back(); }
+    }
     if (code === 'Space') this.act();
     if (code === 'KeyX') this.drop();
     if (code.startsWith('Shift')) this.dash();
@@ -206,11 +222,13 @@ export class DetectiveEngine {
 
   /** On-screen buttons (touch, mouse). */
   press(what: 'act' | 'dash' | 'drop'): void { if (detectiveHud.get().phase !== 'play') return; if (what === 'act') this.act(); else if (what === 'dash') this.dash(); else this.drop(); }
+  /** A click on the message of job 5. */
+  choose(i: number): void { if (detectiveHud.get().phase === 'play') this.tell.choose(i); }
   private drop(): void { if (this.way) return; if (this.hall) this.machine!.drop(); else if (this.ask.on) this.ask.drop(); }
   private get inside(): boolean { return this.where === 'school'; }
   private get hall(): boolean { return this.where === 'hall'; }
   /** The job that is played over the roofs. */
-  private get street(): FollowJob | SourcesJob { return this.ask.on ? this.ask : this.job; }
+  private get street(): FollowJob | SourcesJob | TellJob { return this.tell.on ? this.tell : this.ask.on ? this.ask : this.job; }
   private act(): void {
     if (this.way) return;
     if (this.inside) this.room.act(); else if (this.hall) this.machine!.act(); else if (this.atDoor()) this.go(); else this.street.act();
@@ -238,8 +256,7 @@ export class DetectiveEngine {
       return; // it stays dark until the first pictures are drawn
     }
     if (from === 'hall') {
-      const h = this.job.home; this.pos.set(h.x - 2.4, CRUISE, h.z + 1.6); this.focus.set(this.pos.x, 0, this.pos.z); this.job.call = false; this.clockOn = false; // job 5 is not built yet
-      this.sound.step(); detectiveHud.set({ hall: false, dark: false, step: 'tell', line: LINE.tell });
+      const h = this.job.home; this.pos.set(h.x - 2.4, CRUISE, h.z + 1.6); this.focus.set(this.pos.x, 0, this.pos.z); this.sound.step(); detectiveHud.set({ hall: false, dark: false }); this.last5();
       return;
     }
     if (this.inside) { this.pos.set(0.2, LOW, 4.2); this.eye.set(0.2, 3.1, 8.4); this.look.set(0, 1.9, 0); this.aim.set(0, 0.4, 0); } else { this.pos.set(DOOR.x, CRUISE, DOOR.z + 2); this.focus.set(DOOR.x, 0, DOOR.z + 2); }
@@ -247,11 +264,20 @@ export class DetectiveEngine {
     if (this.inside) { this.room.enter(); detectiveHud.set({ line: LINE.search, dark: false }); }
     else { this.sound.step(); this.job.quiet = true; detectiveHud.set({ inside: false, dark: false, tool: null, phone: null, step: 'sources', line: LINE.sources }); this.ask.count(detectiveHud.get().wrong); this.ask.enter(); }
   }
+  /** The last job begins. */
+  private last5(): void { this.job.call = false; detectiveHud.set({ step: 'tell', line: LINE.tell }); this.tell.enter(detectiveHud.get().wrong); }
+  private win(): void {
+    const seconds = Math.floor(this.clock), { wrong } = detectiveHud.get(), stars = 1 + (wrong <= TOWN_STAR_WRONG ? 1 : 0) + (TOWN_TIME - seconds >= TOWN_STAR_LEFT ? 1 : 0);
+    this.sound.win(); saveResult(4, { stars, seconds }); this.keys.clear(); this.pointer = null; this.noteOff = 0;
+    detectiveHud.set({ phase: 'won', stars, seconds, red: 0, note: null, prompt: null });
+  }
+  /** Localhost only, to test job 5. */
+  skipToTell(): void { this.skipToMachine(); if (detectiveHud.get().step === 'machine' && this.where === 'town' && !this.way) this.last5(); }
   /** Localhost only, to test job 4: jobs 1 to 3 count as done, and the drone is near the first phone. */
   skipToMachine(): void {
     if (process.env.NODE_ENV === 'production' || this.where !== 'town' || this.way || detectiveHud.get().phase !== 'play') return;
     const h = this.job.home; this.keys.clear(); this.pointer = null; this.job.quiet = true; this.noteOff = 0;
-    this.pos.set(h.x - 7, CRUISE, h.z + 4); this.vel.set(0, 0, 0); this.focus.set(this.pos.x, 0, this.pos.z); detectiveHud.set({ note: null, phone: null }); this.ask.skip();
+    this.pos.set(h.x - 7, CRUISE, h.z + 4); this.vel.set(0, 0, 0); this.focus.set(this.pos.x, 0, this.pos.z); detectiveHud.set({ note: null, phone: null }); if (detectiveHud.get().step !== 'machine') this.ask.skip();
   }
   /** The world that is shown now, and how large the drone is in it. */
   private get stage(): THREE.Scene { return this.inside ? this.school.scene : this.hall ? this.machine!.scene : this.scene; }
@@ -336,13 +362,13 @@ export class DetectiveEngine {
     this.moveDrone(dt, playing && !this.way);
     if (this.inside) this.stayInside(dt, playing && !this.way);
     else if (this.hall) this.machine!.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way);
-    else { this.job.hush = this.ask.showing; this.job.update(dt, this.time, this.pos, this.camera.position, playing); this.ask.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way); this.moveLeopard(); }
+    else { this.ask.afraid = this.tell.fear; this.job.hush = this.ask.showing; this.job.update(dt, this.time, this.pos, this.camera.position, playing); this.ask.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way); this.tell.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way); this.moveLeopard(); }
     this.moveSparks(dt);
     this.moveCamera(dt);
     if (this.where === 'town') this.town.update(this.camera.position);
     this.guide(playing && !this.way);
     if (this.noteOff && this.time > this.noteOff) { this.noteOff = 0; detectiveHud.set({ note: null }); }
-    const patch: Partial<DetectiveHud> = {}, sec = Math.floor(this.clock), red = Math.round(14 + 86 * run - 12 * this.ask.calm);
+    const patch: Partial<DetectiveHud> = {}, sec = Math.floor(this.clock), red = Math.round((14 + 86 * run - 12 * this.ask.calm) * (1 - clamp(u.uTold.value / 60, 0, 1)));
     if (sec !== h.seconds) patch.seconds = sec;
     if (red !== h.red) patch.red = red;
     if (Object.keys(patch).length) detectiveHud.set(patch);
@@ -357,7 +383,7 @@ export class DetectiveEngine {
   }
 
   private runClock(dt: number): void {
-    if (!this.clockOn || (this.ask.over && detectiveHud.get().step === 'sources') || this.machine?.over) return;
+    if (!this.clockOn || (this.ask.over && detectiveHud.get().step === 'sources') || (this.hall && this.machine?.over) || this.tell.over) return;
     const before = TOWN_TIME - this.clock;
     this.clock = Math.min(TOWN_TIME, this.clock + dt);
     const left = TOWN_TIME - this.clock;
@@ -381,6 +407,12 @@ export class DetectiveEngine {
       k.uStep.value = this.time * 0.40; points.scale.setScalar(4.6); points.position.set(x + this.focus.x * 0.5, 4.2, this.focus.z - 54); points.rotation.y = -0.12;
       k.uGone.value = 1 - edge; k.uSize.value = 0.040; glow = edge * smooth((this.show - SHOTS[1] + 0.8) / 1.2) * 0.95;
     }
+    // the end: it stands over the town once more, and breaks into dots
+    const end = this.tell.end;
+    if (end >= 0) {
+      glow *= 1 - smooth(end / 0.6);
+      if (end > 0.8) { k.uStep.value = this.time * 0.40; k.uGone.value = smooth((end - 6.4) / 3.8); points.scale.setScalar(4.4); points.position.set(-7 + end * 0.9, 5.4 + 2 * k.uGone.value, -47); glow = 0.95 * smooth((end - 0.8) / 1.4) * (1 - smooth((end - 9.4) / 2.4)); }
+    }
     k.uAlpha.value = glow * 0.62;
     this.aura.position.copy(points.position).add(this.tmp.set(0, 1.25 * points.scale.x, -2)); this.aura.scale.setScalar(points.scale.x * 7); this.aura.material.opacity = 0.11 * glow;
   }
@@ -388,7 +420,7 @@ export class DetectiveEngine {
   private moveDrone(dt: number, playing: boolean): void {
     const { inside, hall, size } = this;
     const k = this.keys, dir = this.tmp.set(0, 0, 0), F = inside ? ROOM : hall ? HALL : FIELD;
-    if (playing && !(inside && this.room.busy)) {
+    if (playing && !(inside && this.room.busy) && !(this.where === 'town' && this.tell.busy)) {
       if (k.has('KeyA') || k.has('ArrowLeft')) dir.x -= 1;
       if (k.has('KeyD') || k.has('ArrowRight')) dir.x += 1;
       if (k.has('KeyW') || k.has('ArrowUp')) dir.z -= 1;
@@ -404,6 +436,8 @@ export class DetectiveEngine {
     if (!(hall && playing && this.machine!.lead(this.pos, this.vel, dt))) { this.vel.addScaledVector(dir, (inside ? 21 : hall ? 27 : 44) * dt); this.vel.multiplyScalar(Math.exp(-3.7 * dt)); }
     this.pos.x = clamp(this.pos.x + this.vel.x * dt, F.x0, F.x1); this.pos.z = clamp(this.pos.z + this.vel.z * dt, F.front, F.back);
     this.dashWait = Math.max(0, this.dashWait - dt);
+    // round the tower, never through it
+    if (this.where === 'town') { const dx = this.pos.x - TOWER.x, dz = this.pos.z - TOWER.z, d = Math.hypot(dx, dz) || 0.01; if (d < 1.6) { this.pos.x = TOWER.x + (dx / d) * 1.6; this.pos.z = TOWER.z + (dz / d) * 1.6; } }
     // the drone stands beside a phone, never on it
     const at = this.beside;
     if (at && !inside) { const dx = this.pos.x - at.x, dz = this.pos.z - at.z, d = Math.hypot(dx, dz) || 0.01, over = 1.75 - d; if (over > 0) { this.pos.x += (dx / d) * over; this.pos.z += (dz / d) * over; } }
@@ -484,7 +518,9 @@ export class DetectiveEngine {
     this.dip = damp(this.dip, this.ask.on ? this.ask.dip : 0, 2.6, dt);
     this.eye.set(f.x + Math.sin(this.time * 0.17) * 0.25, up, f.z + back); this.look.set(f.x, up - 4.6 - 1.7 * f.y - this.dip, f.z + back - 18);
     // job 3: back and up for a moment, to see the whole trail or the calm streets
-    const view = this.ask.on ? this.ask.view : null; if (view) this.seen = view;
+    const held = this.tell.shot(this.camera.aspect, this.pose.eye, this.pose.look); this.held = damp(this.held, held ? 1 : 0, 2.2, dt);
+    if (this.held > 0.002) { const k = smooth(this.held); this.eye.lerp(this.pose.eye, k); this.look.lerp(this.pose.look, k); }
+    const view = this.tell.on ? this.tell.view : this.ask.on ? this.ask.view : null; if (view) this.seen = view;
     this.wide = damp(this.wide, view ? 1 : 0, 2.2, dt);
     if (this.wide > 0.002) {
       const v = this.seen, d = clamp(v.half / (Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect), 15, 46), k = smooth(this.wide);

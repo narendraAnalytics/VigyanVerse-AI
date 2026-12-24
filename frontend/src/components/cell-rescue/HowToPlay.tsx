@@ -81,7 +81,7 @@ const DETECTIVE_HOW: How[] = [
   { id: 'corridor', title: 'Search the corridor', todo: 'Go to the place in the video and measure what is really there. Do the paw print, the clock and the shadows fit?' },
   { id: 'sources', title: 'Ask two real sources', todo: 'Bring word from two places that did not copy each other. Who has really seen something?' },
   { id: 'machine', title: 'Enter the AI machine', todo: 'Load pictures into a machine that makes pictures, and see what it can make and what it cannot.' },
-  { id: 'tell', title: 'Tell the town', todo: 'Look at your clues, choose your answer and say how sure you are.' },
+  { id: 'tell', title: 'Tell the town', todo: 'Write a message at the town tower, and say how sure we are of each line. Then read it once more before you send it.' },
 ];
 const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW };
 
@@ -152,8 +152,10 @@ export function Tips({ mission = 1 }: { mission?: number }) {
       <li><b>In the school,</b> A and D work your tool: the ruler of light, the clock or the shadow. S steps back.</li>
       <li><b>Whose word?</b> Listen, then ask “How do you know?” Take two words to the lamps at the school gate.</li>
       <li><b>In the AI machine,</b> read the order on the board first, then load two sets of pictures. Fly to each ring, from 1 to 5, and press Space.</li>
-      <li><b>You have 6 minutes.</b> The town turns red as more people believe the video. When the time is over, the game stops, and you can try again.</li>
+      <li><b>At the tower,</b> A and D say how sure we are, Space sets the line. Read the whole message again before you send it.</li>
+      <li><b>You have 8 minutes.</b> The town turns red as more people believe the video. When the time is over, the game stops, and you can try again.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the page in NCERT’s AI module.</li>
+      <li><b>3 stars:</b> tell the town, at most 3 wrong moves, and at least 1 minute left.</li>
     </ul>
   );
   return (

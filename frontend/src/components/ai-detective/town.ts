@@ -7,13 +7,15 @@ import { dice } from './leopard';
 
 export const FOG = new THREE.Color(0.006, 0.016, 0.045);
 export const SCHOOL = new THREE.Vector3(8.4, 0, -12.4);
+/** The town tower at the main street (job 5). */
+export const TOWER = new THREE.Vector3(0, 0, -16.5);
 export interface Roof { x: number; z: number; w: number; d: number; h: number }
 interface Box { x: number; y?: number; z: number; w: number; h: number; d: number; c: string }
 /** A place that is built in the town instead of a house; its shapes are measured from its own middle. */
 export interface Site { x: number; z: number; boxes: Box[]; cans?: Box[]; trees?: Box[] }
 
 /** Shared by everything in the town. */
-export const u = { uTime: { value: 0 }, uFog: { value: FOG }, /** how far the red has come from uHub */ uRed: { value: 0 }, uHub: { value: new THREE.Vector2() }, uHigh: { value: 768 }, uCalm: { value: 0 }, /** how far the calm has come from the school (job 3) */ uSafe: { value: 0 } };
+export const u = { uTime: { value: 0 }, uFog: { value: FOG }, /** how far the red has come from uHub */ uRed: { value: 0 }, uHub: { value: new THREE.Vector2() }, uHigh: { value: 768 }, uCalm: { value: 0 }, /** how far the calm has come from the school (job 3) */ uSafe: { value: 0 }, /** how far the message has come from the tower (job 5), and how much the red has left the sky: 0-1 */ uTold: { value: 0 }, uEase: { value: 0 } };
 
 const HASH = 'float H(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5); } float N(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(H(i), H(i + vec2(1, 0)), f.x), mix(H(i + vec2(0, 1)), H(i + 1.0), f.x), f.y); }';
 const HAZE = 'float haze(float d) { return 1.0 - exp(-pow(d * 0.0175, 2.0)); }';
@@ -30,11 +32,11 @@ const house = (plain: boolean) => new THREE.ShaderMaterial({
       vId = fract(sin(dot(vAt, vec2(12.9, 78.2))) * 43758.5); vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uFog; uniform float uRed, uTime, uSafe; uniform vec2 uHub; varying vec3 vW, vN, vL, vC, vS; varying float vId; varying vec2 vAt; ${HASH} ${HAZE}
+    uniform vec3 uFog; uniform float uRed, uTime, uSafe, uTold, uEase; uniform vec2 uHub; varying vec3 vW, vN, vL, vC, vS; varying float vId; varying vec2 vAt; ${HASH} ${HAZE}
     void main() {
       vec3 n = normalize(vN); float y = abs(vW.y), up = abs(n.y);
       const vec3 MOON = vec3(-0.51, 0.72, 0.36);
-      float red = smoothstep(uRed, uRed - 8.0, distance(vAt, uHub) + vId * 11.0) * smoothstep(uSafe - 5.0, uSafe, distance(vAt, vec2(${SCHOOL.x.toFixed(1)}, ${SCHOOL.z.toFixed(1)})) + vId * 3.0);
+      float red = smoothstep(uRed, uRed - 8.0, distance(vAt, uHub) + vId * 11.0) * smoothstep(uSafe - 5.0, uSafe, distance(vAt, vec2(${SCHOOL.x.toFixed(1)}, ${SCHOOL.z.toFixed(1)})) + vId * 3.0) * smoothstep(uTold - 6.0, uTold, distance(vAt, vec2(${TOWER.x.toFixed(1)}, ${TOWER.z.toFixed(1)})) + vId * 4.0);
       vec3 col = vC * (0.014 + 0.115 * max(dot(vec3(n.x, up > 0.5 ? up : n.y, n.z), MOON), 0.0) * vec3(0.55, 0.80, 1.25) + 0.022 * up * vec3(0.4, 0.7, 1.1));
       // the street lamps, and the red that the phones throw up from the street
       col += vC * mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.10, 0.10), red * 0.75) * 0.25 * exp(-y * 1.05) * (1.0 - up);
@@ -62,7 +64,7 @@ const house = (plain: boolean) => new THREE.ShaderMaterial({
       #else
       col *= 0.7 + 0.6 * N(vL.xz * 9.0 + vL.y * 7.0);
       #endif
-      vec3 far = mix(uFog, vec3(0.012, 0.062, 0.095), exp(-y * 0.16) * 0.55); far = mix(far, vec3(0.085, 0.010, 0.022), clamp(uRed / 95.0, 0.0, 1.0) * 0.45 * exp(-y * 0.12));
+      vec3 far = mix(uFog, vec3(0.012, 0.062, 0.095), exp(-y * 0.16) * 0.55); far = mix(far, vec3(0.085, 0.010, 0.022), clamp(uRed / 95.0, 0.0, 1.0) * (1.0 - uEase) * 0.45 * exp(-y * 0.12));
       gl_FragColor = vec4(mix(col, far, haze(length(vW - cameraPosition))), 1.0);
     }`,
 });
@@ -74,9 +76,9 @@ export function lights(list: { x: number; y: number; z: number; size: number; c:
   g.setAttribute('aColor', new THREE.Float32BufferAttribute(list.flatMap(col), 3));
   g.setAttribute('aSize', new THREE.Float32BufferAttribute(list.map((l) => l.size), 1));
   const p = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { ...u, uMap: { value: map } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec3 aColor; attribute float aSize; uniform float uHigh; varying vec3 vC; ${HAZE}
-      void main() { vec4 m = modelViewMatrix * vec4(position, 1.0); vC = aColor * (1.0 - haze(-m.z) * 0.85); gl_Position = projectionMatrix * m; gl_PointSize = aSize * uHigh * projectionMatrix[1][1] * 0.5 / -m.z; }`,
+    uniforms: { ...u, uMap: { value: map }, /** how bright all of them are */ uK: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec3 aColor; attribute float aSize; uniform float uHigh, uK; varying vec3 vC; ${HAZE}
+      void main() { vec4 m = modelViewMatrix * vec4(position, 1.0); vC = aColor * uK * (1.0 - haze(-m.z) * 0.85); gl_Position = projectionMatrix * m; gl_PointSize = aSize * uHigh * projectionMatrix[1][1] * 0.5 / -m.z; }`,
     fragmentShader: 'uniform sampler2D uMap; varying vec3 vC; void main() { gl_FragColor = vec4(vC * texture2D(uMap, gl_PointCoord).a, 1.0); }',
   }));
   p.frustumCulled = false;
@@ -92,6 +94,8 @@ export class Town {
   /** other roofs, for the phones far away */
   readonly roofs: Roof[] = [];
   readonly glow = glowTexture();
+  /** how bright the street lamps are */
+  readonly lampK: THREE.IUniform<number>;
   private readonly sky: THREE.Mesh;
   private readonly stars: THREE.Points;
 
@@ -148,7 +152,8 @@ export class Town {
       return I;
     };
     const solid = [many(cube, house(false), boxes), many(can, plain, tanks), many(leaf, plain, trees)];
-    this.group.add(...solid, lights(lamps, this.glow));
+    const street = lights(lamps, this.glow); this.lampK = (street.material as THREE.ShaderMaterial).uniforms.uK as THREE.IUniform<number>;
+    this.group.add(...solid, street);
 
     // wet streets: the same town once more, upside down, under a dark, half clear ground
     if (!low) for (const m of [solid[0], solid[2]]) { const k = new THREE.InstancedMesh(m.geometry, m.material, m.count); k.instanceMatrix = m.instanceMatrix; k.instanceColor = m.instanceColor; k.frustumCulled = false; k.scale.y = -1; this.group.add(k); }
@@ -161,7 +166,7 @@ export class Town {
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uRed; varying vec3 p; void main() { vec3 d = normalize(p); float h = max(d.y, 0.0), r = clamp(uRed / 95.0, 0.0, 1.0);
+      fragmentShader: `uniform float uRed, uEase; varying vec3 p; void main() { vec3 d = normalize(p); float h = max(d.y, 0.0), r = clamp(uRed / 95.0, 0.0, 1.0) * (1.0 - uEase);
         vec3 c = mix(mix(vec3(0.014, 0.085, 0.125), vec3(0.16, 0.020, 0.040), r * 0.75), vec3(0.007, 0.022, 0.06), smoothstep(0.0, 0.2, h)); c = mix(c, vec3(0.002, 0.004, 0.016), smoothstep(0.15, 0.6, h)); gl_FragColor = vec4(c, 1.0); }`,
     }));
     this.sky.renderOrder = -3;

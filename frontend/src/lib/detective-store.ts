@@ -6,7 +6,9 @@ import { ncertBadge, type FactId } from './cell-rescue-store';
 import pages from '@/components/ai-detective/module-pages.json';
 
 /** Seconds until the whole town believes the video. The clock starts with the first move. */
-export const TOWN_TIME = 360;
+export const TOWN_TIME = 480;
+/** Stars (owner 2026-12-24): the town is told / at most 3 wrong moves / at least 1 minute left. */
+export const TOWN_STAR_WRONG = 3, TOWN_STAR_LEFT = 60;
 
 export type ModuleFact = keyof typeof pages;
 /** NCERT's module on AI, Classes 9 to 12 (not the Class 10 textbook). Pages: backend/scripts/make-ai-facts.ts, never typed by hand. */
@@ -29,6 +31,10 @@ export interface OpenPhone {
 
 /** Job 2: what the student works with, and what is found out. */
 export type ToolKind = 'print' | 'chart' | 'clock' | 'shadow';
+/** Job 5: how sure we are of a line. */
+export type Sure = 0 | 1 | 2;
+export const SURE = ['We do not know', 'Very likely', 'We checked it'], SURE_MEANS = ['no proof, and no strong clue', 'strong clues, but no proof', 'we have a proof'];
+export interface TownMessage { mode: 'write' | 'read' | 'sent'; /** the line in hand; 3 = "Send it" */ at: number; pick: Sure | null; lines: { claim: string; found: string; sure: Sure | null; /** how sure it says it is */ word: string | null; out: Sure[] }[] }
 /** Job 3: a place that was asked, what it says and how it knows. */
 export interface AskedPlace { id: string; name: string; words: string; how: string | null; state: 'free' | 'carried' | 'copy' | 'real' }
 export interface Clues { print: string | null; clock: string | null; shadow: string | null }
@@ -48,13 +54,16 @@ export interface DetectiveHud {
   earliest: string | null; home: string | null;
   /** job 2: in the school corridor; the screen is dark for a moment on the way in and out */
   inside: boolean; dark: boolean;
-  tool: { kind: ToolKind; /** cm of light, the print or the number pointed at */ value: number; /** what A / D and Space do now */ turn: string; act: string } | null;
+  tool: { kind: ToolKind | /** job 5: writing, reading */ 'sure' | 'read'; /** cm of light, the print or the number pointed at */ value: number; /** what A / D and Space do now */ turn: string; act: string } | null;
   /** the measured print in cm, 0 = not yet */ cm: number;
   clues: Clues;
   /** job 3: the place beside the drone, the words on board, the places asked, the lamps that burn */
   place: AskedPlace | null; carry: string[]; heard: number; lamps: number;
   /** job 4: in the hall of the AI machine; the sets of pictures in it, the rings that are done, the dots are on their way */
   hall: boolean; loads: string[]; rings: number; running: boolean;
+  /** job 5: the message at the tower, the lines that are set, sent or not */
+  message: TownMessage | null; said: number; sent: boolean;
+  stars: number;
   wrong: number;
   prompt: string | null;
   note: { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: AnyFact } | null;
@@ -63,7 +72,7 @@ export interface DetectiveHud {
 }
 
 export const NEW_HUD: Omit<DetectiveHud, 'muted'> = {
-  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, place: null, carry: [], heard: 0, lamps: 0, hall: false, loads: [], rings: 0, running: false, wrong: 0, prompt: null, note: null, seconds: 0,
+  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, place: null, carry: [], heard: 0, lamps: 0, hall: false, loads: [], rings: 0, running: false, message: null, said: 0, sent: false, stars: 0, wrong: 0, prompt: null, note: null, seconds: 0,
 };
 export const detectiveHud = createStore<DetectiveHud>({ ...NEW_HUD, muted: false });
 

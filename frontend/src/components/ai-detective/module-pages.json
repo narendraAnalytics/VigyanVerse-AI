@@ -12,5 +12,10 @@
   "aiInvents": 47,
   "trainingData": 21,
   "feedLearns": 35,
-  "newImages": 44
+  "newImages": 44,
+  "rereadFirst": 48,
+  "myName": 48,
+  "sayHowSure": 48,
+  "letJudge": 48,
+  "soundSurer": 48
 }

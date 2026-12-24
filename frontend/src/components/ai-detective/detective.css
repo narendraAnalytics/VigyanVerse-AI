@@ -29,7 +29,6 @@
   .ad-got { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 0 14px 12px; font-size: 0.88rem; color: #41545a; }
   .ad-got b { font-size: 1.12rem; line-height: 1.2; color: #a3251f; font-variant-numeric: tabular-nums; text-align: right; }
   .ad-verdict { margin: 0 10px 11px; padding: 5px 10px; border-radius: 9px; background: #ffe0d2; color: #9a2f12; font-weight: 700; font-size: 0.9rem; text-align: center; } .ad-verdict.is-first { background: #d3f3e4; color: #0f6047; }
-  .ad-soon { margin-top: 8px; padding: 8px 14px; border-radius: 10px; background: #0f5b66; color: #eafffb; font-weight: 600; }
 
   /* the school corridor: the video beside it, the tool's keys, the dark moment on the way in */
   .ad-phone.is-video { margin-top: -120px; }
@@ -50,8 +49,23 @@
   .is-detective .cr-hold { background: rgba(6, 34, 44, 0.84); }
   .cr-hold.ad-words { grid-template-columns: repeat(2, 74px); } .ad-words .cr-slot { width: 74px; font-size: 0.92rem; } .ad-words .cr-slot.is-word { background: #fff3dc; color: #0f4a55; font-weight: 700; }
 
+  /* job 5: the message to the town */
+  .ad-phone.is-message { width: 330px; margin-top: -214px; pointer-events: auto; } .is-message .ad-bar i { font-size: 0.8rem; } .is-message .ad-bar svg { width: 15px; height: 15px; }
+  .ad-dear { margin: 10px 14px 0; font-weight: 600; color: #41545a; }
+  .ad-lines { display: grid; gap: 7px; margin: 10px; }
+  .ad-lines li { padding: 8px 11px 9px; border-radius: 11px; border: 2px solid transparent; background: #fffdf6; box-shadow: 0 1px 3px rgba(20, 30, 30, 0.22); color: #1f2a2a; transition: border-color 0.2s; }
+  .ad-lines li > p { font-size: 1rem; line-height: 1.28; font-weight: 700; } .ad-lines li.is-now { border-color: #dc9a26; } .is-read .ad-lines li { cursor: pointer; }
+  .ad-lines small { display: block; margin-top: 5px; font-size: 0.85rem; line-height: 1.32; color: #41545a; } .ad-lines .ad-means { min-height: 1.32em; text-align: center; font-weight: 600; }
+  .ad-sure { display: inline-block; margin-top: 5px; padding: 2px 10px; border-radius: 99px; font-size: 0.86rem; background: #dde6e0; color: #29403f; }
+  .is-sure0 > .ad-sure, .ad-dial .is-sure0.is-on { background: #e2dcf6; color: #43307d; } .is-sure1 > .ad-sure, .ad-dial .is-sure1.is-on { background: #fbe0a0; color: #6d4700; } .is-sure2 > .ad-sure, .ad-dial .is-sure2.is-on { background: #c6efdc; color: #0f6047; }
+  .ad-dial { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 8px; }
+  .ad-dial button { padding: 7px 4px; border-radius: 9px; border: 2px solid #cfd9d2; background: #f3f6f1; color: #41545a; font-size: 0.84rem; line-height: 1.15; font-weight: 700; cursor: pointer; } .ad-dial .is-on { border-color: currentColor; transform: scale(1.04); } .ad-dial .is-out { opacity: 0.5; text-decoration: line-through; }
+  .ad-send { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 20px); margin: 0 10px 11px; padding: 9px; border-radius: 11px; border: 2px solid transparent; background: #12636a; color: #f4fffb; font-weight: 700; cursor: pointer; } .ad-send svg { width: 17px; height: 17px; } .ad-send.is-now { border-color: #ffc85a; box-shadow: 0 0 0 3px rgba(220, 154, 38, 0.35); }
+  .ad-updown .cr-w, .ad-updown .cr-s { background: #ffe3a0; } .ad-updown .cr-a, .ad-updown .cr-d { opacity: 0.45; }
+  .ad-told { margin-top: 10px; padding: 11px 16px; border-radius: 8px; background: #fff9ea; border: 1px solid #e0cc9c; font-size: 1.04rem; line-height: 1.5; } .ad-told b { color: #0f5b66; }
+
   /* localhost only */
-  .ad-skip { position: absolute; left: 16px; bottom: 74px; padding: 8px 14px; border-radius: 10px; border: 1.5px dashed #ffd98a; background: rgba(6, 34, 44, 0.9); color: #ffe9b5; font-weight: 700; font-size: 0.88rem; cursor: pointer; } .ad-skip:hover, .ad-skip:focus-visible { background: #14606c; }
+  .ad-skip { position: absolute; left: 16px; bottom: 74px; padding: 8px 14px; border-radius: 10px; border: 1.5px dashed #ffd98a; background: rgba(6, 34, 44, 0.9); color: #ffe9b5; font-weight: 700; font-size: 0.88rem; cursor: pointer; } .ad-skip.is-last { bottom: 120px; } .ad-skip:hover, .ad-skip:focus-visible { background: #14606c; }
 
   /* job 4: the sets of pictures in the machine */
   .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 88px); } .is-sets .cr-slot { width: 88px; }
@@ -59,5 +73,5 @@
   .is-follow { --cr-step: #b0282f; } .is-corridor { --cr-step: #8f5b00; } .is-sources { --cr-step: #0f6b80; } .is-machine { --cr-step: #8a2f7d; } .is-tell { --cr-step: #2c7a36; }
 
   @media (max-width: 1080px) { .ad-phone { right: 14px; width: 188px; margin-top: -120px; } }
-  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .ad-phone.is-place { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; } .is-place .ad-word { margin: 10px 14px 9px; } .is-detective:has(.is-place) .cr-say { display: none; } .cr-hold.ad-words { grid-template-columns: repeat(2, 54px); } .ad-words .cr-slot { width: 54px; font-size: 0.8rem; } .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 66px); } .is-sets .cr-slot { width: 66px; font-size: 0.74rem; } .is-video .ad-msg canvas { display: block; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
+  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .ad-phone.is-place { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; } .is-place .ad-word { margin: 10px 14px 9px; } .ad-phone.is-message { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; padding: 6px; } .is-detective:has(.is-message) .cr-say { display: none; } .ad-lines { gap: 5px; margin: 7px; } .ad-lines li { padding: 5px 10px 6px; } .is-detective:has(.is-place) .cr-say { display: none; } .cr-hold.ad-words { grid-template-columns: repeat(2, 54px); } .ad-words .cr-slot { width: 54px; font-size: 0.8rem; } .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 66px); } .is-sets .cr-slot { width: 66px; font-size: 0.74rem; } .is-video .ad-msg canvas { display: block; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
 }

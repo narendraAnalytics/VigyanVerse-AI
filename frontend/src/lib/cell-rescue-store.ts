@@ -19,8 +19,7 @@ export const MISSIONS: Mission[] = [
   { id: 1, game: 'Cell Rescue', subject: 'Biology', title: 'First light', where: 'Leaf cell, end of the night', goal: 'Open the pore, bring in the raw materials and light, make glucose.', open: true },
   { id: 2, game: 'Oxygen Zero', subject: 'Chemistry', title: 'Oxygen Zero', where: 'Space station, the air is leaking out', goal: 'Collect ice, split the water, make oxygen for the crew.', open: true },
   { id: 3, game: 'The Race', subject: 'Biology', title: 'The Race', where: 'Muscle cell, the race starts', goal: 'Turn the food in the blood into energy, and win the race.', open: true },
-  // mission 4 is shown to students only when all five jobs are built
-  { id: 4, game: 'The AI Detective', subject: 'Artificial Intelligence', title: 'The AI Detective', where: 'A town at night, a video spreads', goal: 'Find out if the leopard video is true, before the whole town believes it.', open: process.env.NODE_ENV !== 'production' },
+  { id: 4, game: 'The AI Detective', subject: 'Artificial Intelligence', title: 'The AI Detective', where: 'A town at night, a video spreads', goal: 'Find out if the leopard video is true, before the whole town believes it.', open: true },
   { id: 5, game: 'Superbug Survival', subject: 'Biology', title: 'Superbug Survival', where: 'Inside a dish of bacteria', goal: 'Find out why some bacteria live on after the medicine.', open: false },
 ];
 

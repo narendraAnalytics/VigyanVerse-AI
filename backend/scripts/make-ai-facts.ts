@@ -32,6 +32,12 @@ const FACTS: Record<string, string> = {
   trainingData: 'Training data are the examples a learning system is shown',
   feedLearns: 'what you feed a system determines what it learns',
   newImages: 'it learns patterns that can be used to produce new images',
+  // job 5: tell the town
+  rereadFirst: 'pause and re-read what you are about to send',
+  myName: 'am I confident enough in this to put my name to it',
+  sayHowSure: 'If you do pass an output on, say how sure you are',
+  letJudge: 'is a perfectly good thing to say, and it lets the next person judge for themselves',
+  soundSurer: 'If you sound more confident than you really are, uncertain information starts to look certain',
 };
 
 const file = process.argv.slice(2).find((a) => !a.startsWith('--'));

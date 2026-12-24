@@ -70,6 +70,8 @@ function sheet(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
 export function sizeTag(s: THREE.Sprite, eye: THREE.Vector3, k: number): void { const wide = s.scale.x / s.scale.y, h = eye.distanceTo(s.position) * k; s.scale.set(h * wide, h, 1); }
 
 export class SourcesJob {
+  /** job 5: the message was not sure enough, and the calm streets turn red again */
+  afraid = false;
   /** the job runs (and its lights and names are shown) */
   on = false;
   private readonly c: AskContext;
@@ -78,12 +80,17 @@ export class SourcesJob {
   private readonly glow: THREE.Points;
   private readonly bubbles: THREE.Sprite[];
   private readonly orb = new THREE.Group();
+  /** The AI helper; job 5 calls it to the tower. */
+  get helper(): THREE.Object3D { return this.orb; }
   /** the name of the phone where every thread begins */
   private readonly start: THREE.Sprite;
-  private readonly ticker: THREE.CanvasTexture;
+  private ticker: THREE.CanvasTexture;
+  /** the news screen, its running line and the town web page; at the end they take their words back */
+  private readonly panels: THREE.MeshBasicMaterial[] = [];
+  private corrected = false;
   private readonly steam: THREE.Sprite[];
   private readonly lit = new Float32Array(18).fill(-1);
-  private readonly lu = { uTime: u.uTime, uCalm: { value: 0 }, uSpread: { value: 1 }, uWide: { value: 2.3 }, uGain: { value: 1.5 }, uLit: { value: this.lit } };
+  private readonly lu = { uTime: u.uTime, uTold: u.uTold, uCalm: { value: 0 }, uSpread: { value: 1 }, uWide: { value: 2.3 }, uGain: { value: 1.5 }, uLit: { value: this.lit } };
   private near: Spot | 'gate' | null = null;
   private hold: Spot[] = [];
   private lamps = 0;
@@ -151,7 +158,7 @@ export class SourcesJob {
   /** The big news screen with its running line, and the board of the town web page. */
   private boards(add: <T extends THREE.Object3D>(o: T) => T): THREE.CanvasTexture {
     const font = (g: CanvasRenderingContext2D, size: number, text: string, x: number, y: number, color: string) => { g.fillStyle = color; g.font = `700 ${size}px Georgia, serif`; g.fillText(text, x, y); };
-    const plane = (map: THREE.Texture, w: number, h: number, x: number, y: number, z: number, gain: number) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(gain, gain, gain) }))); m.position.set(x, y, z); };
+    const plane = (map: THREE.Texture, w: number, h: number, x: number, y: number, z: number, gain: number) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(gain, gain, gain) }))); m.position.set(x, y, z); this.panels.push(m.material); };
     const news = sheet(720, 376, (g) => { playVideo(g, 0, 0, 720, 376); g.fillStyle = '#c4202a'; g.fillRect(0, 22, 250, 62); font(g, 40, 'BREAKING', 20, 67, '#fff'); });
     const line = sheet(1400, 72, (g) => { g.fillStyle = '#c4202a'; g.fillRect(0, 0, 1400, 72); font(g, 46, 'LEOPARD IN SCHOOL!   •   STAY AT HOME!   •   SHARE THIS NOW!   •', 14, 52, '#fff'); });
     line.wrapS = THREE.RepeatWrapping; line.repeat.x = 0.55;
@@ -163,6 +170,15 @@ export class SourcesJob {
     const s = PLACES[2], w = PLACES[4];
     plane(news, 2.94, 1.5, s.x, 3.40, s.z + 0.29, 1.15); plane(line, 2.94, 0.28, s.x, 2.50, s.z + 0.29, 1.3); plane(page, 2.2, 1.42, w.x, 3.5, w.z + 0.37, 0.95);
     return line;
+  }
+
+  /** Job 5: the message has reached the screens. */
+  private correct(): void {
+    this.corrected = true;
+    const say = (w: number, h: number, paper: string, rows: [string, number, number, number, string][]) => sheet(w, h, (g) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); for (const [text, size, x, y, color] of rows) { g.fillStyle = color; g.font = `700 ${size}px Georgia, serif`; g.fillText(text, x, y); } });
+    const line = say(1400, 72, '#0f6b66', [['NO LEOPARD IN THE SCHOOL   •   WE CHECKED IT   •   SLEEP WELL   •', 46, 14, 52, '#fff']]); line.wrapS = THREE.RepeatWrapping; line.repeat.x = 0.55; this.ticker = line;
+    const maps = [say(720, 376, '#0f4a55', [['We are sorry', 84, 60, 150, '#fff3dc'], ['We did not check', 54, 60, 232, '#bfe9df'], ['the video.', 54, 60, 298, '#bfe9df']]), line, say(600, 390, '#f4f1e6', [['Town Today', 46, 22, 62, '#12636a'], ['Leopard in school:', 50, 22, 180, '#1f2a2a'], ['NOT TRUE', 62, 22, 256, '#1d7a5c']])];
+    this.panels.forEach((m, i) => { m.map?.dispose(); m.map = maps[i]; });
   }
 
   /** The student comes out of the school. */
@@ -286,10 +302,10 @@ export class SourcesJob {
       const near = playing && this.party < 0 ? this.find(pos) : this.party < 0 ? this.near : null;
       if (near !== this.near) { this.near = near; this.card(); }
       if (playing && !near) this.idle += dt;
-      if (playing && !this.hinted && this.idle > 24) { this.hinted = true; this.c.say('info', 'Ask every place the same thing: “How do you know?” Who looked, and who only heard?'); }
+      if (playing && this.party < 0 && !this.hinted && this.idle > 24) { this.hinted = true; this.c.say('info', 'Ask every place the same thing: “How do you know?” Who looked, and who only heard?'); }
       if (this.party >= 0) {
         const was = this.party; this.party += dt;
-        u.uSafe.value = damp(u.uSafe.value, 17, 1.3, dt);
+        u.uSafe.value = damp(u.uSafe.value, this.afraid ? 0 : 17, this.afraid ? 2.6 : 1.3, dt);
         if (was < 6.5 && this.party >= 6.5) this.c.say('good', 'And the guard saw only the school dog. That fits the 7 cm paw print from the corridor.');
         if (was < 12 && this.party >= 12) this.c.done();
       }
@@ -315,6 +331,7 @@ export class SourcesJob {
     col.needsUpdate = true;
     this.bubbles.forEach((b, i) => { b.visible = i < this.hold.length; b.position.set(pos.x + (i ? 0.62 : -0.62), pos.y + 1.0 + 0.07 * Math.sin(time * 2.6 + i * 2), pos.z + 0.1); b.scale.setScalar(0.72); });
     this.orb.position.y = 2.1 + 0.08 * Math.sin(time * 1.7); this.orb.children[1].rotation.y = time * 1.1; this.orb.children[2].rotation.y = -time * 0.8;
+    if (!this.corrected && u.uTold.value > 8.5) this.correct();
     this.ticker.offset.x = (time * 0.05) % 1;
     const tea = this.spot('stall').at;
     this.steam.forEach((s, i) => { const t = (time * 0.32 + i / 3) % 1; s.position.set(tea.x + 0.42 + Math.sin(time + i * 2) * 0.07 * t, 1.02 + t * 0.6, tea.z + 0.45); s.scale.setScalar(0.18 + t * 0.4); s.material.opacity = 0.22 * Math.sin(t * Math.PI); });
