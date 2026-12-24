@@ -64,9 +64,6 @@
   .ad-updown .cr-w, .ad-updown .cr-s { background: #ffe3a0; } .ad-updown .cr-a, .ad-updown .cr-d { opacity: 0.45; }
   .ad-told { margin-top: 10px; padding: 11px 16px; border-radius: 8px; background: #fff9ea; border: 1px solid #e0cc9c; font-size: 1.04rem; line-height: 1.5; } .ad-told b { color: #0f5b66; }
 
-  /* localhost only */
-  .ad-skip { position: absolute; left: 16px; bottom: 74px; padding: 8px 14px; border-radius: 10px; border: 1.5px dashed #ffd98a; background: rgba(6, 34, 44, 0.9); color: #ffe9b5; font-weight: 700; font-size: 0.88rem; cursor: pointer; } .ad-skip.is-last { bottom: 120px; } .ad-skip:hover, .ad-skip:focus-visible { background: #14606c; }
-
   /* job 4: the sets of pictures in the machine */
   .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 88px); } .is-sets .cr-slot { width: 88px; }
 

@@ -106,9 +106,6 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
       {inPlay && hud.place && !hud.inside && <PlaceCard key={hud.place.id} place={hud.place} />}
       {inPlay && hud.message && <MessageCard m={hud.message} choose={(i) => engine.current?.choose(i)} />}
       <div className={clsx('ad-dark', hud.dark && 'is-on')} aria-hidden />
-      {/* localhost only, to test jobs 4 and 5 without playing the others */}
-      {process.env.NODE_ENV !== 'production' && hud.phase === 'play' && !hud.inside && !hud.dark && ['follow', 'corridor', 'sources'].includes(hud.step) && <button type="button" className="ad-skip" onClick={() => engine.current?.skipToMachine()}>Skip to job 4 (localhost only)</button>}
-      {process.env.NODE_ENV !== 'production' && hud.phase === 'play' && !hud.inside && !hud.hall && !hud.dark && hud.step !== 'tell' && <button type="button" className="ad-skip is-last" onClick={() => engine.current?.skipToTell()}>Skip to job 5 (localhost only)</button>}
       {inPlay && !hud.sent && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
 
       {hud.phase !== 'broken' && hud.phase !== 'lost' && hud.phase !== 'won' && (

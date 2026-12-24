@@ -271,14 +271,6 @@ export class DetectiveEngine {
     this.sound.win(); saveResult(4, { stars, seconds }); this.keys.clear(); this.pointer = null; this.noteOff = 0;
     detectiveHud.set({ phase: 'won', stars, seconds, red: 0, note: null, prompt: null });
   }
-  /** Localhost only, to test job 5. */
-  skipToTell(): void { this.skipToMachine(); if (detectiveHud.get().step === 'machine' && this.where === 'town' && !this.way) this.last5(); }
-  /** Localhost only, to test job 4: jobs 1 to 3 count as done, and the drone is near the first phone. */
-  skipToMachine(): void {
-    if (process.env.NODE_ENV === 'production' || this.where !== 'town' || this.way || detectiveHud.get().phase !== 'play') return;
-    const h = this.job.home; this.keys.clear(); this.pointer = null; this.job.quiet = true; this.noteOff = 0;
-    this.pos.set(h.x - 7, CRUISE, h.z + 4); this.vel.set(0, 0, 0); this.focus.set(this.pos.x, 0, this.pos.z); detectiveHud.set({ note: null, phone: null }); if (detectiveHud.get().step !== 'machine') this.ask.skip();
-  }
   /** The world that is shown now, and how large the drone is in it. */
   private get stage(): THREE.Scene { return this.inside ? this.school.scene : this.hall ? this.machine!.scene : this.scene; }
   private get size(): number { return this.inside ? SMALL : this.hall ? MIDDLE : SCALE; }
