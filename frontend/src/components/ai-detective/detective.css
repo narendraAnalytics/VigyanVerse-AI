@@ -50,8 +50,14 @@
   .is-detective .cr-hold { background: rgba(6, 34, 44, 0.84); }
   .cr-hold.ad-words { grid-template-columns: repeat(2, 74px); } .ad-words .cr-slot { width: 74px; font-size: 0.92rem; } .ad-words .cr-slot.is-word { background: #fff3dc; color: #0f4a55; font-weight: 700; }
 
+  /* localhost only */
+  .ad-skip { position: absolute; left: 16px; bottom: 74px; padding: 8px 14px; border-radius: 10px; border: 1.5px dashed #ffd98a; background: rgba(6, 34, 44, 0.9); color: #ffe9b5; font-weight: 700; font-size: 0.88rem; cursor: pointer; } .ad-skip:hover, .ad-skip:focus-visible { background: #14606c; }
+
+  /* job 4: the sets of pictures in the machine */
+  .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 88px); } .is-sets .cr-slot { width: 88px; }
+
   .is-follow { --cr-step: #b0282f; } .is-corridor { --cr-step: #8f5b00; } .is-sources { --cr-step: #0f6b80; } .is-machine { --cr-step: #8a2f7d; } .is-tell { --cr-step: #2c7a36; }
 
   @media (max-width: 1080px) { .ad-phone { right: 14px; width: 188px; margin-top: -120px; } }
-  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .ad-phone.is-place { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; } .is-place .ad-word { margin: 10px 14px 9px; } .is-detective:has(.is-place) .cr-say { display: none; } .cr-hold.ad-words { grid-template-columns: repeat(2, 54px); } .ad-words .cr-slot { width: 54px; font-size: 0.8rem; } .is-video .ad-msg canvas { display: block; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
+  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .ad-phone.is-place { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; } .is-place .ad-word { margin: 10px 14px 9px; } .is-detective:has(.is-place) .cr-say { display: none; } .cr-hold.ad-words { grid-template-columns: repeat(2, 54px); } .ad-words .cr-slot { width: 54px; font-size: 0.8rem; } .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 66px); } .is-sets .cr-slot { width: 66px; font-size: 0.74rem; } .is-video .ad-msg canvas { display: block; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
 }

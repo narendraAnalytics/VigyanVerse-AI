@@ -273,6 +273,8 @@ export class SourcesJob {
     this.party = 0; this.c.sound.step(); this.card();
     this.c.say('good', 'Both looked for themselves, and neither copied the other. Both say: no leopard. Now the word is strong.', 'twoSources');
   }
+  /** Localhost only: this job counts as done. */
+  skip(): void { this.on = true; this.party = 12; this.lamps = 2; this.hold = []; this.near = null; this.card(); this.c.done(); }
   /** Wrong moves of the jobs before are counted on from here. */
   count(n: number): void { this.wrongs = n; }
 

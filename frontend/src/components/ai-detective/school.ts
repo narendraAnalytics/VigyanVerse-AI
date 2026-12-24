@@ -19,7 +19,7 @@ export const CHART = { w: 1.02, h: 0.56, step: 0.325, y: 0.035 };
 export const ODD: Record<number, string> = { 4: '6', 10: '11' };
 
 /** The video, for the phones and for the card beside the game. */
-export const video: { still: HTMLCanvasElement | null; clock: HTMLCanvasElement | null } = { still: null, clock: null };
+export const video: { still: HTMLCanvasElement | null; clock: HTMLCanvasElement | null; /** the corridor alone, for the picture wall of job 4 */ empty: HTMLCanvasElement | null } = { still: null, clock: null, empty: null };
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
 const texture = (c: HTMLCanvasElement): THREE.CanvasTexture => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -95,18 +95,25 @@ export class School {
   /** the leopard's outline on the floor, where it stood in the video: the way to the shadow clue */
   readonly outline: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly clock: THREE.MeshBasicMaterial;
+  private readonly face: THREE.Texture;
+  /** the clock as an AI machine draws it, and the leopard with fur: both only for the video */
+  private readonly odd: THREE.Texture;
+  private readonly fur: THREE.Points;
+  private dog: { fur: THREE.Points; shade: THREE.Points } | null = null;
+  private readonly dark = new THREE.Scene();
+  private readonly cam = new THREE.PerspectiveCamera(50, 376 / 236, 0.1, 80);
   private readonly maps: THREE.Texture[] = [];
 
   constructor(leopard: Leopard, glow: THREE.Texture, renderer: THREE.WebGLRenderer, low: boolean) {
-    this.build(glow, low);
-    const face = texture(drawClock(512, 9, 48, {})), chart = texture(drawChart()); this.maps.push(face, chart);
+    this.build(glow, low); this.dark.background = new THREE.Color(0.006, 0.008, 0.012);
+    const face = texture(drawClock(512, 9, 48, {})), chart = texture(drawChart()); this.maps.push(face, chart); this.face = face;
     this.clock = new THREE.MeshBasicMaterial({ map: face, color: new THREE.Color(0.62, 0.60, 0.56) });
     this.wall(new THREE.CircleGeometry(0.55, 48), this.clock, PLACE.clock); this.wall(new THREE.PlaneGeometry(CHART.w, CHART.h), new THREE.MeshBasicMaterial({ map: chart, color: new THREE.Color(0.66, 0.64, 0.6) }), PLACE.chart);
     this.trail();
 
     this.cat = new THREE.Points(leopard.points.geometry, leopard.points.material); this.cat.frustumCulled = false;
     this.shade = leopard.shadow(this.turned, this.tint);
-    const fur = leopard.withFur(this.u.uLamp);
+    const fur = (this.fur = leopard.withFur(this.u.uLamp));
     for (const p of [this.cat, this.shade, fur]) { p.position.copy(PLACE.leopard); p.scale.setScalar(0.74); p.rotation.y = -0.42; this.scene.add(p); }
     this.shade.renderOrder = 2; this.cat.renderOrder = 4;
 
@@ -122,26 +129,44 @@ export class School {
     this.outline.position.copy(PLACE.leopard).setY(0.012); this.outline.scale.setScalar(0.74); this.outline.rotation.y = -0.42; this.scene.add(this.outline);
     this.scene.add(this.ring, this.rays, this.ruler);
 
-    this.film(renderer, fur, face);
-    this.scene.remove(fur); (fur.material as THREE.Material).dispose();
+    const odd = drawClock(512, 7, 40, ODD); this.odd = texture(odd); this.maps.push(this.odd);
+    this.film(renderer, odd);
+    fur.visible = false;
     this.cat.visible = this.shade.visible = this.ring.visible = this.ruler.visible = false;
   }
 
+  /** The corridor as the video has it: a wrong clock, a wrong shadow, nothing of the game in it. false = as it really is. */
+  private staged(on: boolean): void {
+    for (const x of [this.cat, this.ring, this.ruler, this.outline, ...Object.values(this.marks)]) x.visible = !on;
+    this.clock.map = on ? this.odd : this.face; if (on) this.clock.color.setRGB(0.7, 0.67, 0.6); else this.clock.color.setRGB(0.62, 0.60, 0.56);
+    this.turned.value.set(on ? 2 * PLACE.leopard.x - LAMP.x : LAMP.x, LAMP.y, LAMP.z); // as if the lamp hung on the other side
+    if (on) this.u.uSpot.value.set(0, -50, 0, 1);
+  }
   /** The video: this corridor, seen once from where the camera stood, with a leopard, a wrong clock and a wrong shadow. */
-  private film(r: THREE.WebGLRenderer, fur: THREE.Points, face: THREE.Texture): void {
-    const odd = drawClock(512, 7, 40, ODD), map = texture(odd), cam = new THREE.PerspectiveCamera(50, 376 / 236, 0.1, 80), hide = [this.cat, this.ring, this.ruler, this.outline, ...Object.values(this.marks)];
-    hide.forEach((x) => { x.visible = false; });
-    this.clock.map = map; this.clock.color.setRGB(0.7, 0.67, 0.6);
-    this.turned.value.set(2 * PLACE.leopard.x - LAMP.x, LAMP.y, LAMP.z); // as if the lamp hung on the other side
-    this.u.uSpot.value.set(0, -50, 0, 1);
-    cam.position.copy(FILMED.eye); cam.lookAt(FILMED.look);
-    r.setPixelRatio(1); r.setSize(752, 472, false); r.render(this.scene, cam);
-    const [c, g] = canvas(752, 472); g.filter = 'brightness(1.15) saturate(0.9)'; g.drawImage(r.domElement, 0, 0, 752, 472); g.filter = 'none';
-    const v = g.createRadialGradient(376, 236, 170, 376, 236, 470); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,8,14,.6)'); g.fillStyle = v; g.fillRect(0, 0, 752, 472);
-    video.still = c;
+  private film(r: THREE.WebGLRenderer, odd: HTMLCanvasElement): void {
+    this.staged(true); this.cam.position.copy(FILMED.eye); this.cam.lookAt(FILMED.look);
+    r.setPixelRatio(1); r.setSize(752, 472, false);
+    const shot = (cat: boolean) => {
+      this.fur.visible = this.shade.visible = cat; r.render(this.scene, this.cam);
+      const [c, g] = canvas(752, 472); g.filter = 'brightness(1.15) saturate(0.9)'; g.drawImage(r.domElement, 0, 0, 752, 472); g.filter = 'none';
+      const v = g.createRadialGradient(376, 236, 170, 376, 236, 470); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,8,14,.6)'); g.fillStyle = v; g.fillRect(0, 0, 752, 472);
+      return c;
+    };
+    video.empty = shot(false); video.still = shot(true);
     const [k, h] = canvas(376, 376); h.fillStyle = '#c9b48c'; h.fillRect(0, 0, 376, 376); h.filter = 'blur(0.7px) saturate(0.85)'; h.drawImage(odd, 14, 14, 348, 348); video.clock = k;
-    this.clock.map = face; this.clock.color.setRGB(0.62, 0.60, 0.56); map.dispose();
-    this.turned.value.copy(LAMP); hide.forEach((x) => { x.visible = true; });
+    this.staged(false);
+  }
+  /** Job 4: what the student's machine has made, as it moves. room = false: it was never shown a corridor, so all round is dark. */
+  make(r: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget, dog: Leopard | null, room: boolean, high: { value: number }): void {
+    if (dog && !this.dog) {
+      this.dog = { fur: dog.withFur(this.u.uLamp), shade: dog.shadow(this.turned, this.tint) }; this.dog.shade.renderOrder = 2;
+      for (const p of [this.dog.fur, this.dog.shade]) { p.position.copy(PLACE.leopard); p.scale.setScalar(0.62); p.rotation.y = -0.42; }
+    }
+    const fur = dog ? this.dog!.fur : this.fur, shade = dog ? this.dog!.shade : this.shade, scene = room ? this.scene : this.dark, was = high.value, home = r.getRenderTarget();
+    this.staged(true); fur.visible = true; shade.visible = room; scene.add(fur); if (room) scene.add(shade);
+    high.value = 760; r.setRenderTarget(to); r.render(scene, this.cam); r.setRenderTarget(home); high.value = was;
+    this.scene.add(this.fur); this.fur.visible = shade.visible = false; if (dog) scene.remove(fur, shade);
+    this.staged(false); this.cat.visible = this.ring.visible = this.ruler.visible = false;
   }
 
   private wall(geo: THREE.BufferGeometry, m: THREE.Material, at: THREE.Vector3): THREE.Mesh { const k = new THREE.Mesh(geo, m); k.rotation.y = Math.PI / 2; k.position.copy(at); this.scene.add(k); return k; }
@@ -243,5 +268,5 @@ export class School {
     const at = [[0.9, 1.25], [0.1, 1.2], [-0.8, 1.15], [1.5, 1.2]].flatMap(([x, y]) => { const p = this.cat.localToWorld(new THREE.Vector3(x, y, 0)); return [LAMP, through ? LAMP.clone().lerp(p, LAMP.y / (LAMP.y - p.y)) : p]; });
     this.rays.geometry.setFromPoints(at); (this.rays.material as THREE.LineBasicMaterial).opacity = 1;
   }
-  dispose(): void { this.maps.forEach((t) => t.dispose()); }
+  dispose(): void { this.maps.forEach((t) => t.dispose()); for (const p of this.dog ? [this.dog.fur, this.dog.shade] : []) (p.material as THREE.Material).dispose(); }
 }

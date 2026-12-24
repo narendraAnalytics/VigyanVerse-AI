@@ -99,13 +99,15 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
             <p><small>Arjun Sir, your AI teacher</small>{hud.line}</p>
           </div>
           {hud.note && <div key={hud.note.id} className={clsx('cr-note', `is-${hud.note.tone}`)}><p>{hud.note.text}</p>{hud.note.fact && <span className="cr-badge">{badgeOf(hud.note.fact)}</span>}</div>}
-          {hud.step === 'machine' && <p className="ad-soon">Jobs 1 to 3 are done! Job 4 is not built yet, so the clock has stopped.</p>}
+          {hud.step === 'tell' && <p className="ad-soon">Jobs 1 to 4 are done! Job 5 is not built yet, so the clock has stopped.</p>}
         </div>
       )}
       {inPlay && hud.phone && !hud.inside && <Phone key={hud.phone.id} phone={hud.phone} />}
       {inPlay && hud.inside && <TheVideo tool={hud.tool} />}
       {inPlay && hud.place && !hud.inside && <PlaceCard key={hud.place.id} place={hud.place} />}
       <div className={clsx('ad-dark', hud.dark && 'is-on')} aria-hidden />
+      {/* localhost only, to test job 4 without playing jobs 1 to 3 */}
+      {process.env.NODE_ENV !== 'production' && hud.phase === 'play' && !hud.inside && !hud.dark && ['follow', 'corridor', 'sources'].includes(hud.step) && <button type="button" className="ad-skip" onClick={() => engine.current?.skipToMachine()}>Skip to job 4 (localhost only)</button>}
       {inPlay && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
 
       {hud.phase !== 'broken' && hud.phase !== 'lost' && hud.phase !== 'won' && (
@@ -222,6 +224,8 @@ function MissionCard({ hud }: { hud: DetectiveHud }) {
       </ol>
       {hud.step === 'corridor' && hud.inside ? (
         <p className="ad-case">{CLUES.map(([id, name]) => <Fragment key={id}><span>{name}</span><b className={clsx(hud.clues[id] && 'is-found')}>{hud.clues[id] ?? (id === 'print' && hud.cm ? `${hud.cm} cm, whose?` : '–')}</b></Fragment>)}</p>
+      ) : hud.hall ? (
+        <p className="ad-case"><span>Sets in the machine</span><b className={clsx(hud.loads.length > 1 && 'is-found')}>{hud.loads.length} of 2</b><span>Rings</span><b className={clsx(hud.rings > 4 && 'is-found')}>{hud.rings} of 5</b></p>
       ) : at >= 2 ? (
         <p className="ad-case"><span>Places asked</span><b>{hud.heard} of 6</b><span>Lamps lit</span><b className={clsx(hud.lamps > 0 && 'is-found')}>{hud.lamps} of 2</b></p>
       ) : <p className="ad-case">
@@ -247,13 +251,13 @@ function TimeUp({ hud, again }: { hud: DetectiveHud; again: () => void }) {
         {STEPS.map((s, i) => (
           <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
             <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
-            <span>{s.text}{i === at && s.id === 'follow' && <small>{hud.earliest ? `earliest time found: ${hud.earliest}` : 'no phone opened'}</small>}{i === at && s.id === 'corridor' && <small>{CLUES.filter(([id]) => hud.clues[id]).length} of 3 clues found</small>}{i === at && s.id === 'sources' && <small>{hud.lamps} of 2 lamps lit</small>}</span>
+            <span>{s.text}{i === at && s.id === 'follow' && <small>{hud.earliest ? `earliest time found: ${hud.earliest}` : 'no phone opened'}</small>}{i === at && s.id === 'corridor' && <small>{CLUES.filter(([id]) => hud.clues[id]).length} of 3 clues found</small>}{i === at && s.id === 'sources' && <small>{hud.lamps} of 2 lamps lit</small>}{i === at && s.id === 'machine' && <small>{hud.hall ? `${hud.rings} of 5 rings` : 'on the way to the first phone'}</small>}</span>
             <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
           </li>
         ))}
       </ol>
       <p className="cr-lost-line">Wrong moves: {hud.wrong}</p>
-      <p className="cr-lost-tip"><b>Next time:</b> {at === 0 ? 'Watch which way the lights run along the red lines. Fly against them, and the times get earlier.' : at === 2 ? 'Ask each place how it knows. Take the word of a place that looked for itself, not of one that only got the video.' : 'In the corridor, look down first and measure a paw print. Then look at the walls: the chart, the lamp and the clock.'}</p>
+      <p className="cr-lost-tip"><b>Next time:</b> {at === 0 ? 'Watch which way the lights run along the red lines. Fly against them, and the times get earlier.' : at === 3 ? 'Read the order on the board and load just the two sets it names. Then go to every ring, from 1 to 5, and press Space.' : at === 2 ? 'Ask each place how it knows. Take the word of a place that looked for itself, not of one that only got the video.' : 'In the corridor, look down first and measure a paw print. Then look at the walls: the chart, the lamp and the clock.'}</p>
       <p className="cr-cheer">Good try! You know the way now, so you will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
@@ -266,7 +270,7 @@ function TimeUp({ hud, again }: { hud: DetectiveHud; again: () => void }) {
 const MOVE: [string, string, string][] = [['W', 'KeyW', 'ArrowUp'], ['A', 'KeyA', 'ArrowLeft'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']];
 
 function Keys({ hud, down, press }: { hud: DetectiveHud; down: ReadonlySet<string>; press: (what: 'act' | 'dash' | 'drop') => void }) {
-  const on = (...codes: string[]) => codes.some((c) => down.has(c));
+  const on = (...codes: string[]) => codes.some((c) => down.has(c)), held = hud.hall ? hud.loads : hud.carry;
   const key = (what: 'act' | 'dash' | 'drop', cap: string, name: string, cls: string, ...codes: string[]) => (
     <button type="button" tabIndex={-1} className="cr-key" onPointerDown={(e) => { e.preventDefault(); press(what); }}>
       <kbd className={clsx('cr-cap', cls, on(...codes) && 'is-down', what === 'act' && (hud.prompt || hud.tool) && 'is-ready')}>{cap}</kbd><span>{name}</span>
@@ -279,14 +283,14 @@ function Keys({ hud, down, press }: { hud: DetectiveHud; down: ReadonlySet<strin
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
         <span className="cr-key-name">{hud.tool ? <>{hud.tool.turn}<br /><small>S: step back</small></> : 'Fly'}</span>
-        {key('act', 'Space', hud.tool?.act ?? (hud.inside ? 'Take a look' : hud.step === 'sources' ? 'Listen / ask' : 'Open / say'), 'cr-cap-wide', 'Space')}
+        {key('act', 'Space', hud.tool?.act ?? (hud.running ? 'Through the ring' : hud.hall ? (hud.rings > 4 ? 'Say it' : 'Load / start') : hud.inside ? 'Take a look' : hud.step === 'sources' ? 'Listen / ask' : 'Open / say'), 'cr-cap-wide', 'Space')}
         {!hud.tool && key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
-        {hud.step === 'sources' && key('drop', 'X', 'Drop', '', 'KeyX')}
+        {(hud.step === 'sources' || (hud.hall && !hud.running && hud.rings < 5)) && key('drop', 'X', hud.hall ? 'Take out' : 'Drop', '', 'KeyX')}
       </div>
-      {hud.step === 'sources' && (
-        <div className="cr-hold ad-words" aria-label={`Words you carry: ${hud.carry.join(', ') || 'none'}`}>
-          {[0, 1].map((i) => <span key={i} className={clsx('cr-slot', hud.carry[i] && 'is-word')}>{hud.carry[i] ?? ''}</span>)}
-          <small>Words you carry</small>
+      {(hud.step === 'sources' || hud.hall) && (
+        <div className={clsx('cr-hold ad-words', hud.hall && 'is-sets')} aria-label={`${hud.hall ? 'Pictures in the machine' : 'Words you carry'}: ${held.join(', ') || 'none'}`}>
+          {[0, 1].map((i) => <span key={i} className={clsx('cr-slot', held[i] && 'is-word')}>{held[i] ?? ''}</span>)}
+          <small>{hud.hall ? 'Pictures in the machine' : 'Words you carry'}</small>
         </div>
       )}
     </div>

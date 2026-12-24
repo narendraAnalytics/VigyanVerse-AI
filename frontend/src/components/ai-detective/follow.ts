@@ -115,6 +115,7 @@ export class FollowJob {
   private seenHub = false;
   /** the job is over: the phones and their lines only glow */ quiet = false;
   /** other lines are shown now (job 3): these ones step back */ hush = false;
+  /** job 4: the first phone shines again, it is the way into the AI machine */ call = false;
 
   constructor(c: JobContext) {
     this.c = c;
@@ -225,7 +226,7 @@ export class FollowJob {
     this.time = time;
     const near = this.quiet ? null : playing ? this.find(pos) : this.near;
     if (near !== this.near) { this.near = near; this.c.show({ phone: this.card(near) }); }
-    if (playing && this.early && !near && this.party < 0) {
+    if (playing && this.early && !near && this.party < 0 && !this.quiet) {
       const was = this.idle; this.idle += dt;
       if (was < 22 && this.idle >= 22) this.c.say('info', 'Watch the lights on the red lines. They run the way the video was sent. Fly against them.');
     }
@@ -251,6 +252,7 @@ export class FollowJob {
       s.g.rotation.y = Math.atan2(eye.x - s.at.x, eye.z - s.at.z) * 0.8 + Math.sin(time * 38) * 0.16 * s.shake;
       if (!s.open) s.screen.material.color.setRGB(2.0 + 0.5 * Math.sin(time * 3.2 + i), 0.42, 0.46).multiplyScalar(soft); else if (this.quiet) s.screen.material.color.setRGB(0.3, 0.29, 0.27);
       const col = this.glow.geometry.attributes.aColor as THREE.BufferAttribute, k = up * soft * (0.75 + 0.2 * Math.sin(time * 3.2 + i));
+      if (this.call && !s.p.from) { const w = 0.85 + 0.2 * Math.sin(time * 4); s.screen.material.color.setRGB(1.5 * w, 1.25 * w, 0.8 * w); for (const j of [0, 1]) col.setXYZ(i * 2 + j, 1.5 * w, 0.95 * w, 0.4 * w); return; }
       const [r, g, b] = s.first ? [0.2, 1.1, 0.95] : s.open ? [0.75, 0.42, 0.13] : [1.05, 0.03, 0.08];
       for (const j of [0, 1]) col.setXYZ(i * 2 + j, r * k, g * k, b * k);
       col.needsUpdate = true;

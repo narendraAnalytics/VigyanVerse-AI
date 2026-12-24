@@ -53,6 +53,8 @@ export interface DetectiveHud {
   clues: Clues;
   /** job 3: the place beside the drone, the words on board, the places asked, the lamps that burn */
   place: AskedPlace | null; carry: string[]; heard: number; lamps: number;
+  /** job 4: in the hall of the AI machine; the sets of pictures in it, the rings that are done, the dots are on their way */
+  hall: boolean; loads: string[]; rings: number; running: boolean;
   wrong: number;
   prompt: string | null;
   note: { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: AnyFact } | null;
@@ -61,7 +63,7 @@ export interface DetectiveHud {
 }
 
 export const NEW_HUD: Omit<DetectiveHud, 'muted'> = {
-  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, place: null, carry: [], heard: 0, lamps: 0, wrong: 0, prompt: null, note: null, seconds: 0,
+  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, place: null, carry: [], heard: 0, lamps: 0, hall: false, loads: [], rings: 0, running: false, wrong: 0, prompt: null, note: null, seconds: 0,
 };
 export const detectiveHud = createStore<DetectiveHud>({ ...NEW_HUD, muted: false });
 

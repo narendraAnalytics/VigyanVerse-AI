@@ -106,8 +106,8 @@ const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
   { id: 'drop', keys: ['X'], name: 'Drop', what: 'Let go of the last thing you picked up.' },
   { id: 'pause', keys: ['Esc'], name: 'Pause', what: 'Stop the clock and read the steps.' },
 ];
-/** The drone opens, looks and says; in job 3 it carries words. */
-const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 3: let go of the last word you took.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
+/** The drone opens, looks and says; in job 3 it carries words, in job 4 it loads pictures. */
+const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 3: let go of the last word you took. Job 4: take the last pictures out of the machine.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
 export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: number }) {
   return (
     <ul className={clsx('cr-panel', small && 'is-small')}>
@@ -151,6 +151,7 @@ export function Tips({ mission = 1 }: { mission?: number }) {
       <li><b>Think before you say it.</b> Opening a phone is free. A wrong “this is the first phone” counts as a wrong move.</li>
       <li><b>In the school,</b> A and D work your tool: the ruler of light, the clock or the shadow. S steps back.</li>
       <li><b>Whose word?</b> Listen, then ask “How do you know?” Take two words to the lamps at the school gate.</li>
+      <li><b>In the AI machine,</b> read the order on the board first, then load two sets of pictures. Fly to each ring, from 1 to 5, and press Space.</li>
       <li><b>You have 6 minutes.</b> The town turns red as more people believe the video. When the time is over, the game stops, and you can try again.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the page in NCERT’s AI module.</li>
     </ul>

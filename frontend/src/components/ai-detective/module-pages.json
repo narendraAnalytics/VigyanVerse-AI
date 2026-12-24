@@ -9,5 +9,8 @@
   "twoSources": 47,
   "notSamePage": 47,
   "goToSource": 47,
-  "aiInvents": 47
+  "aiInvents": 47,
+  "trainingData": 21,
+  "feedLearns": 35,
+  "newImages": 44
 }

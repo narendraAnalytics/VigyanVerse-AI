@@ -28,6 +28,10 @@ const FACTS: Record<string, string> = {
   notSamePage: 'Look for a different source, not just another page on the same site',
   goToSource: 'go to that source and check whether it really says what the AI claims',
   aiInvents: 'AI assistants sometimes invent references or attribute them wrongly',
+  // job 4: enter the AI machine
+  trainingData: 'Training data are the examples a learning system is shown',
+  feedLearns: 'what you feed a system determines what it learns',
+  newImages: 'it learns patterns that can be used to produce new images',
 };
 
 const file = process.argv.slice(2).find((a) => !a.startsWith('--'));
