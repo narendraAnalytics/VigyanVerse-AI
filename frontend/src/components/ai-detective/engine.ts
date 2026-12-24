@@ -1,0 +1,381 @@
+// The AI Detective, mission 4: the game itself (three.js, one class, no React inside the loop). So far: the opening (a leopard of
+// light walks over the town while its video jumps from phone to phone), flying the drone over the roofs, the town that turns red
+// with the clock, and job 1 (follow.ts). Jobs 2 to 5 are not built yet.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { NEW_HUD, TOWN_TIME, detectiveHud, type DetectiveHud, type ModuleFact } from '@/lib/detective-store';
+import { gameDrawn } from '@/lib/cell-rescue-store';
+import { Sound } from '../cell-rescue/sound';
+import { nameTag } from '../cell-rescue/world';
+import { makeDrone } from './drone';
+import { FollowJob, PHONES } from './follow';
+import { Leopard } from './leopard';
+import { FOG, SCHOOL, Town, u } from './town';
+
+const LINE = {
+  follow: 'A video says that a leopard is walking in the school. Is it true? First find out where it came from: follow the red lines back to the first phone.',
+  corridor: 'Now we know where the video started. Next, we look at the place it shows: the school corridor.',
+};
+/** The opening in seconds: the leopard and the title, the video on its way, down to the drone. */
+const SHOTS = [3.8, 6.9, 8.4];
+const CRUISE = 5.5, SCALE = 0.6;
+/** Where the drone may fly. */
+const FIELD = { x: 25, back: 5, front: -36 };
+
+export interface DetectiveOptions { host: HTMLElement; promptEl: HTMLElement; low: boolean; reduced: boolean; opening: boolean; onKey: (code: string, down: boolean) => void }
+const { clamp, damp, lerp } = THREE.MathUtils;
+const smooth = (t: number) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
+
+export class DetectiveEngine {
+  readonly sound = new Sound();
+  private readonly o: DetectiveOptions;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(44, 1, 0.3, 260);
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private readonly ro: ResizeObserver;
+  private raf = 0;
+  private last = 0;
+  private dead = false;
+  private ratio = 1;
+  private slow = 0;
+
+  private readonly keys = new Set<string>();
+  private pointer: { x: number; y: number } | null = null;
+
+  private readonly town: Town;
+  private readonly leopard: Leopard;
+  private readonly aura: THREE.Sprite;
+  private readonly drone = makeDrone();
+  private readonly lamp = new THREE.PointLight('#ffb877', 9, 9);
+  private readonly job: FollowJob;
+  private readonly ring: THREE.Mesh;
+  private readonly arrow: THREE.Mesh;
+  private readonly school: THREE.Sprite;
+  private readonly sparks: { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; c: THREE.Color }[] = [];
+  private readonly sparkGeo = new THREE.BufferGeometry();
+
+  private readonly pos = new THREE.Vector3(2, CRUISE, 4.4);
+  private readonly vel = new THREE.Vector3();
+  private readonly aim = new THREE.Vector3(0, 3, -4);
+  private yaw = Math.PI;
+  private dashWait = 0;
+  private time = 0;
+  private show = 0;
+  private clock = 0;
+  private clockOn = false;
+  private noteId = 0;
+  private noteOff = 0;
+  private pings = 0;
+  private readonly focus = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
+  private readonly tmp = new THREE.Vector3();
+
+  constructor(o: DetectiveOptions) {
+    this.o = o;
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: o.low, powerPreference: 'high-performance' }));
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.98;
+    r.setClearColor(FOG); r.domElement.className = 'cr-canvas';
+    this.ratio = Math.min(window.devicePixelRatio || 1, o.low ? 1 : 1.5);
+    o.host.appendChild(r.domElement);
+
+    u.uCalm.value = 0; u.uRed.value = 0;
+    this.town = new Town(o.low, PHONES);
+    this.leopard = new Leopard(o.low ? 14000 : 32000);
+    this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.town.glow, color: '#ff6a12', transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.drone.group.scale.setScalar(SCALE);
+    const moon = new THREE.DirectionalLight('#9cc8ff', 1.1); moon.position.set(-8, 12, 6);
+    this.scene.add(moon, new THREE.HemisphereLight('#5b88c8', '#3a1a18', 0.75), this.lamp, this.town.group, this.aura, this.leopard.points, this.drone.group, this.drone.beam);
+
+    const flat = (geo: THREE.BufferGeometry, color: THREE.Color, opacity: number) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 15; m.visible = false; this.scene.add(m); return m; };
+    this.ring = flat(new THREE.RingGeometry(1.25, 1.38, 56).rotateX(-Math.PI / 2), new THREE.Color(1.7, 1.2, 0.4), 0.85);
+    const tri = new THREE.Shape(); tri.moveTo(0, 0.62); tri.lineTo(0.44, -0.3); tri.lineTo(0, -0.08); tri.lineTo(-0.44, -0.3); tri.closePath();
+    this.arrow = flat(new THREE.ShapeGeometry(tri).rotateX(-Math.PI / 2), new THREE.Color(1.8, 1.35, 0.45), 1);
+    this.school = nameTag('School', '#fff3dcf2', '#45141d', 0.95); this.school.position.set(SCHOOL.x, 5.5, SCHOOL.z + 1.5); this.school.material.opacity = 0; this.scene.add(this.school);
+
+    const max = 300;
+    this.sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3)); this.sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3)); this.sparkGeo.setDrawRange(0, 0);
+    const pts = new THREE.Points(this.sparkGeo, new THREE.PointsMaterial({ map: this.town.glow, size: 0.42, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pts.frustumCulled = false; this.scene.add(pts);
+
+    this.job = new FollowJob({
+      scene: this.scene, town: this.town, sound: this.sound, low: o.low, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
+      done: () => { this.clockOn = false; this.sound.step(); detectiveHud.set({ step: 'corridor', line: LINE.corridor }); }, // jobs 2 to 5 are not built yet
+    });
+
+    if (!o.low) {
+      this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 2 }));
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.5, 0.95);
+      this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
+    }
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(o.host); this.resize();
+    window.addEventListener('keydown', this.onKeyDown, true); window.addEventListener('keyup', this.onKeyUp, true);
+    window.addEventListener('blur', this.onBlur); document.addEventListener('visibilitychange', this.onHide);
+    window.addEventListener('pointerup', this.onPointerUp); window.addEventListener('pointercancel', this.onPointerUp);
+    r.domElement.addEventListener('pointerdown', this.onPointer); r.domElement.addEventListener('pointermove', this.onPointerMove); r.domElement.addEventListener('webglcontextlost', this.onLost);
+
+    const opening = o.opening && !o.reduced;
+    detectiveHud.set({ ...NEW_HUD, phase: opening ? 'opening' : 'intro', line: LINE.follow });
+    if (!opening) this.show = o.reduced ? 99 : SHOTS[1];
+    this.sound.muted = detectiveHud.get().muted; this.sound.start(); // the student has just pressed Play
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  /* ---------------------------------------------------------------- input */
+
+  private readonly onKeyDown = (e: KeyboardEvent) => {
+    const { phase, muted } = detectiveHud.get(), code = e.code;
+    if (!/^(Key[WASDXPM]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Escape)$/.test(code) || e.ctrlKey || e.metaKey || e.altKey) return;
+    // in a box Space must still press the focused button
+    if (code === 'Space' && (phase === 'paused' || phase === 'lost' || phase === 'won') && e.target instanceof HTMLButtonElement) return;
+    e.preventDefault(); e.stopPropagation(); // the book behind must not turn its pages with the arrow keys
+    if (e.repeat) return;
+    this.o.onKey(code, true); this.sound.start();
+    if (phase === 'lost' || phase === 'won') return;
+    if (code === 'Escape' || code === 'KeyP') { this.pause(phase !== 'paused'); return; }
+    if (code === 'KeyM') { this.setMuted(!muted); return; }
+    if (phase === 'opening' || phase === 'intro') this.skip();
+    if (phase !== 'play' && phase !== 'intro') return;
+    this.keys.add(code);
+    if (phase !== 'play') return;
+    if (code === 'Space') this.job.act();
+    if (code.startsWith('Shift')) this.dash();
+  };
+  private readonly onKeyUp = (e: KeyboardEvent) => { this.keys.delete(e.code); this.o.onKey(e.code, false); };
+  private readonly onBlur = () => { this.keys.clear(); this.pointer = null; };
+  private readonly onHide = () => { if (document.hidden) this.pause(true); };
+  private readonly onPointer = (e: PointerEvent) => { this.sound.start(); if (detectiveHud.get().phase !== 'play') { this.skip(); return; } this.pointer = { x: e.clientX, y: e.clientY }; };
+  private readonly onPointerMove = (e: PointerEvent) => { if (this.pointer) this.pointer = { x: e.clientX, y: e.clientY }; };
+  private readonly onPointerUp = () => { this.pointer = null; };
+  private readonly onLost = (e: Event) => { e.preventDefault(); detectiveHud.set({ phase: 'broken' }); };
+  private skip(): void { if (detectiveHud.get().phase === 'opening' || detectiveHud.get().phase === 'intro') this.show = Math.max(this.show, this.show < SHOTS[1] ? SHOTS[1] : SHOTS[2]); }
+
+  /** On-screen buttons (touch, mouse). */
+  press(what: 'act' | 'dash'): void { if (detectiveHud.get().phase !== 'play') return; if (what === 'act') this.job.act(); else this.dash(); }
+  pause(on: boolean): void {
+    const { phase } = detectiveHud.get();
+    if (on && (phase === 'play' || phase === 'intro' || phase === 'opening')) { this.keys.clear(); this.pointer = null; this.sound.suspend(); detectiveHud.set({ phase: 'paused' }); }
+    if (!on && phase === 'paused') { this.sound.resume(); detectiveHud.set({ phase: this.show < SHOTS[2] ? 'opening' : 'play' }); }
+  }
+  setMuted(m: boolean): void { this.sound.setMuted(m); detectiveHud.set({ muted: m }); }
+
+  private say(tone: 'good' | 'wrong' | 'info', text: string, fact?: ModuleFact): void {
+    this.noteOff = this.time + clamp(text.length * 0.075, 5, 9.5);
+    detectiveHud.set({ note: { id: ++this.noteId, tone, text, fact } });
+  }
+  private burst(at: THREE.Vector3, color: string, n: number, speed = 4): void {
+    for (let i = 0; i < (this.o.low ? n / 2 : n) && this.sparks.length < 290; i++) {
+      const max = 0.5 + Math.random() * 0.8;
+      this.sparks.push({ p: at.clone(), v: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.3 + Math.random() * 0.8)), life: max, max, c: new THREE.Color(color) });
+    }
+  }
+  private dash(): void {
+    if (this.dashWait > 0) return;
+    this.dashWait = 1.1;
+    const dir = this.vel.lengthSq() > 1 ? this.vel.clone().normalize() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    this.vel.addScaledVector(dir, 17); this.sound.dash(); this.burst(this.pos, '#8ff5e4', 12, 3);
+  }
+
+  /* ---------------------------------------------------------------- one frame */
+
+  private readonly frame = (now: number) => {
+    if (this.dead) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const raw = this.last ? (now - this.last) / 1000 : 0.016;
+    this.last = now;
+    const { phase } = detectiveHud.get();
+    if (phase === 'paused' || phase === 'broken') return;
+    this.tick(Math.min(raw, 0.05));
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    gameDrawn();
+    this.adapt(raw);
+  };
+
+  /** Slow computer: fewer pixels first, then no glow. Never touches the game's speed. */
+  private adapt(dt: number): void {
+    this.slow = dt > 0.2 ? this.slow : this.slow * 0.98 + (dt > 0.036 ? 0.02 : 0);
+    if (this.time < 5) this.slow = 0;
+    if (this.slow < 0.7) return;
+    this.slow = 0;
+    if (this.ratio > 1) { this.ratio = 1; this.resize(); }
+    else if (this.ratio > 0.85) { this.ratio = 0.85; this.resize(); }
+    else if (this.bloom?.enabled) this.bloom.enabled = false;
+    else if (this.composer) { this.composer.dispose(); this.bloom?.dispose(); this.composer = this.bloom = null; }
+  }
+
+  private tick(dt: number): void {
+    this.time += dt; u.uTime.value = this.time;
+    const h = detectiveHud.get();
+    if (h.phase === 'opening' || h.phase === 'intro') {
+      this.show += dt;
+      const shot = this.show < SHOTS[0] ? 0 : this.show < SHOTS[1] ? 1 : 2;
+      if (shot !== h.shot) detectiveHud.set({ shot });
+      if (this.show >= SHOTS[2]) detectiveHud.set({ phase: 'play' });
+    }
+    const playing = detectiveHud.get().phase === 'play';
+    // 7:52 to 9:40 pm in the opening, then on with the clock
+    const told = smooth((this.show - 1.6) / (SHOTS[1] - 2.0)), run = this.clock / TOWN_TIME;
+    this.job.spread(told + run);
+    u.uRed.value = told * 17 + run * 86;
+    if (h.phase === 'opening' && told > 0.06 && told < 1 && Math.floor(told * 11) > this.pings) { this.pings = Math.floor(told * 11); this.sound.give(this.pings); }
+    if (playing) this.runClock(dt);
+    this.moveDrone(dt, playing);
+    this.job.update(dt, this.time, this.pos, this.camera.position, playing);
+    this.moveLeopard();
+    this.moveSparks(dt);
+    this.moveCamera(dt);
+    this.town.update(this.camera.position);
+    this.guide(playing);
+    if (this.noteOff && this.time > this.noteOff) { this.noteOff = 0; detectiveHud.set({ note: null }); }
+    const patch: Partial<DetectiveHud> = {}, sec = Math.floor(this.clock), red = Math.round(14 + 86 * run);
+    if (sec !== h.seconds) patch.seconds = sec;
+    if (red !== h.red) patch.red = red;
+    if (Object.keys(patch).length) detectiveHud.set(patch);
+  }
+
+  private runClock(dt: number): void {
+    if (!this.clockOn) return;
+    const before = TOWN_TIME - this.clock;
+    this.clock = Math.min(TOWN_TIME, this.clock + dt);
+    const left = TOWN_TIME - this.clock;
+    if (before > 60 && left <= 60) this.say('info', 'One minute left! Soon the whole town will believe the video.');
+    if (left < 10 && left > 0 && Math.ceil(before) !== Math.ceil(left)) this.sound.tick();
+    if (left > 0) return;
+    this.clockOn = false; this.keys.clear(); this.pointer = null; this.noteOff = 0; this.sound.timeUp();
+    detectiveHud.set({ phase: 'lost', seconds: TOWN_TIME, red: 100, note: null, prompt: null });
+  }
+
+  /** The leopard of light: near in the opening; then far behind the town, always walking, as long as the town believes in it. */
+  private moveLeopard(): void {
+    const { points, u: k } = this.leopard, near = this.show < SHOTS[0] + 1.3;
+    let glow: number;
+    if (near) {
+      const t = this.show;
+      k.uStep.value = t * 0.42; points.scale.setScalar(2.15); points.position.set(-3.4 + t * 1.75, 3.55, -14.3 + t * 0.5); points.rotation.y = -0.30;
+      k.uGone.value = Math.max(1 - smooth(t / 1.5), smooth((t - SHOTS[0]) / 1.2)); k.uSize.value = 0.036; glow = 1 - k.uGone.value * 0.75;
+    } else {
+      const wide = 104, t = this.time * 3.7, x = (t % wide) - wide / 2, edge = 1 - smooth((Math.abs(x) - 40) / 10);
+      k.uStep.value = this.time * 0.40; points.scale.setScalar(4.6); points.position.set(x + this.focus.x * 0.5, 4.2, this.focus.z - 54); points.rotation.y = -0.12;
+      k.uGone.value = 1 - edge; k.uSize.value = 0.040; glow = edge * smooth((this.show - SHOTS[1] + 0.8) / 1.2) * 0.95;
+    }
+    k.uAlpha.value = glow * 0.62;
+    this.aura.position.copy(points.position).add(this.tmp.set(0, 1.25 * points.scale.x, -2)); this.aura.scale.setScalar(points.scale.x * 7); this.aura.material.opacity = 0.11 * glow;
+  }
+
+  private moveDrone(dt: number, playing: boolean): void {
+    const k = this.keys, dir = this.tmp.set(0, 0, 0);
+    if (playing) {
+      if (k.has('KeyA') || k.has('ArrowLeft')) dir.x -= 1;
+      if (k.has('KeyD') || k.has('ArrowRight')) dir.x += 1;
+      if (k.has('KeyW') || k.has('ArrowUp')) dir.z -= 1;
+      if (k.has('KeyS') || k.has('ArrowDown')) dir.z += 1;
+      if (!dir.lengthSq() && this.pointer) { const p = this.toWorld(this.pointer.x, this.pointer.y); if (p && p.sub(this.pos).setY(0).length() > 0.9) dir.copy(p); }
+    }
+    if (dir.lengthSq()) { dir.normalize(); if (!this.clockOn && !this.clock) this.clockOn = true; }
+    this.vel.addScaledVector(dir, 44 * dt); this.vel.multiplyScalar(Math.exp(-3.7 * dt));
+    this.pos.x = clamp(this.pos.x + this.vel.x * dt, -FIELD.x, FIELD.x); this.pos.z = clamp(this.pos.z + this.vel.z * dt, FIELD.front, FIELD.back);
+    this.dashWait = Math.max(0, this.dashWait - dt);
+    // the drone stands beside a phone, never on it
+    const at = this.job.focus;
+    if (at) { const dx = this.pos.x - at.x, dz = this.pos.z - at.z, d = Math.hypot(dx, dz) || 0.01, over = 1.75 - d; if (over > 0) { this.pos.x += (dx / d) * over; this.pos.z += (dz / d) * over; } }
+    this.pos.y = damp(this.pos.y, at ? at.y + 0.5 : CRUISE, 3.2, dt);
+
+    const speed = Math.hypot(this.vel.x, this.vel.z), { group, hull, rotors, beam, light, glass } = this.drone;
+    const want = speed > 0.8 ? Math.atan2(this.vel.x, this.vel.z) : at ? Math.atan2(at.x - this.pos.x, at.z - this.pos.z) : this.yaw, turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+    this.yaw += turn * Math.min(1, dt * 7);
+    hull.rotation.z = damp(hull.rotation.z, clamp(-turn * 0.8, -0.55, 0.55), 5, dt); hull.rotation.x = damp(hull.rotation.x, speed * 0.026, 5, dt);
+    group.position.set(this.pos.x, this.pos.y + Math.sin(this.time * 2.1) * 0.08, this.pos.z); group.rotation.y = this.yaw;
+    group.visible = beam.visible = this.show > SHOTS[0];
+    rotors.forEach((r, i) => { r.rotation.y += dt * (26 + speed) * (i ? 1 : -1); });
+    // the search light finds the nearest phone by itself
+    beam.position.set(Math.sin(this.yaw) * 0.52, 0.02, Math.cos(this.yaw) * 0.52).add(group.position);
+    const goal = at ?? this.tmp.set(this.pos.x + Math.sin(this.yaw) * 6, 2.2, this.pos.z + Math.cos(this.yaw) * 6);
+    this.aim.x = damp(this.aim.x, goal.x, 7, dt); this.aim.y = damp(this.aim.y, goal.y, 7, dt); this.aim.z = damp(this.aim.z, goal.z, 7, dt);
+    const long = Math.max(1.2, beam.position.distanceTo(this.aim) + 0.5), fat = at ? Math.max(long, 3) : long;
+    beam.lookAt(this.aim); beam.scale.set(fat, fat, long);
+    light.value = damp(light.value, at ? 0.55 : 0.17, 5, dt); glass.color.setRGB(0.5, 1.7, 1.6).multiplyScalar(at ? 1.35 : 0.9);
+    this.lamp.position.set(this.pos.x - 1.2, this.pos.y + 1.6, this.pos.z + 2.6);
+  }
+
+  private moveSparks(dt: number): void {
+    const pos = this.sparkGeo.attributes.position as THREE.BufferAttribute, col = this.sparkGeo.attributes.color as THREE.BufferAttribute;
+    let n = 0;
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.life -= dt;
+      if (s.life <= 0) { this.sparks.splice(i, 1); continue; }
+      s.v.multiplyScalar(Math.exp(-2.4 * dt)); s.p.addScaledVector(s.v, dt);
+      const k = s.life / s.max;
+      pos.setXYZ(n, s.p.x, s.p.y, s.p.z); col.setXYZ(n, s.c.r * k, s.c.g * k, s.c.b * k); n += 1;
+    }
+    this.sparkGeo.setDrawRange(0, n); pos.needsUpdate = col.needsUpdate = true;
+  }
+
+  private guide(playing: boolean): void {
+    const goal = playing ? this.job.goal(this.pos) : null, m = this.school.material;
+    m.opacity = damp(m.opacity, playing && Math.hypot(this.pos.x - SCHOOL.x, this.pos.z - SCHOOL.z) < 13 && !this.job.focus ? 1 : 0, 5, 0.016); this.school.visible = m.opacity > 0.02;
+    this.ring.visible = !!goal; this.arrow.visible = false;
+    if (goal) {
+      const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
+      this.ring.position.set(goal.x, goal.y - 0.7, goal.z); this.ring.scale.setScalar(1 + 0.08 * Math.sin(this.time * 4));
+      this.arrow.visible = d > 3.4; this.arrow.position.set(this.pos.x + (dx / d) * 1.9, this.pos.y + 0.1, this.pos.z + (dz / d) * 1.9); this.arrow.rotation.y = Math.atan2(-dx, -dz); this.arrow.scale.setScalar(0.95 + 0.1 * Math.sin(this.time * 6));
+    }
+    const p = playing ? this.job.prompt() : null, text = p?.text ?? null;
+    if (detectiveHud.get().prompt !== text) detectiveHud.set({ prompt: text });
+    if (p) {
+      const s = this.tmp.set(p.at.x, p.at.y - 1.0, p.at.z).project(this.camera), c = this.renderer.domElement;
+      this.o.promptEl.style.transform = `translate(${((s.x + 1) / 2) * c.clientWidth}px, ${Math.min(((1 - s.y) / 2) * c.clientHeight, c.clientHeight - 162)}px) translate(-50%, 0)`;
+    }
+  }
+
+  private moveCamera(dt: number): void {
+    const wide = this.camera.aspect < 1.2 ? 1.2 / this.camera.aspect : 1, at = this.job.focus;
+    // near a phone: a little closer, and a look at both, the drone and the phone
+    const x = clamp(at ? (this.pos.x + at.x) / 2 : this.pos.x + this.vel.x * 0.22, -21, 21), z = (at ? (this.pos.z + at.z) / 2 : this.pos.z + this.vel.z * 0.16);
+    this.focus.x = damp(this.focus.x, x, 3, dt); this.focus.z = damp(this.focus.z, z, 3, dt); this.focus.y = damp(this.focus.y, at ? 1 : 0, 2.4, dt);
+    const f = this.focus, back = lerp(12.2, 10.2, f.y) * wide, up = lerp(10.6, 9.0, f.y) * (0.6 + 0.4 * wide);
+    this.eye.set(f.x + Math.sin(this.time * 0.17) * 0.25, up, f.z + back); this.look.set(f.x, up - 4.6 - 1.7 * f.y, f.z + back - 18);
+    if (this.show < SHOTS[2]) {
+      const s = this.show, a = smooth((s - SHOTS[0] + 0.5) / 1.9), b = smooth((s - SHOTS[1] + 0.3) / (SHOTS[2] - SHOTS[1] + 0.3));
+      const e = new THREE.Vector3(-1.4 + s * 0.22, 5.2, 9.4 - s * 0.35).lerp(this.tmp.set(-6 + s * 0.5, 17, 6 - s * 0.7), a), l = new THREE.Vector3(0.6, 5.05, -10).lerp(this.tmp.set(-1, 3, -17), a);
+      this.eye.lerpVectors(e, this.eye, b); this.look.lerpVectors(l, this.look, b);
+    }
+    this.camera.position.copy(this.eye); this.camera.lookAt(this.look);
+  }
+
+  private toWorld(x: number, y: number): THREE.Vector3 | null {
+    const r = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), this.camera);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -CRUISE), new THREE.Vector3());
+  }
+  private resize(): void {
+    const w = Math.max(1, this.o.host.clientWidth), h = Math.max(1, this.o.host.clientHeight);
+    this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h);
+    if (this.composer) { this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); }
+    u.uHigh.value = this.leopard.u.uHigh.value = h * this.ratio;
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+
+  dispose(): void {
+    this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect();
+    window.removeEventListener('keydown', this.onKeyDown, true); window.removeEventListener('keyup', this.onKeyUp, true);
+    window.removeEventListener('blur', this.onBlur); document.removeEventListener('visibilitychange', this.onHide);
+    window.removeEventListener('pointerup', this.onPointerUp); window.removeEventListener('pointercancel', this.onPointerUp);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost);
+    this.sound.close();
+    this.scene.traverse((x) => {
+      const m = x as THREE.Mesh;
+      m.geometry?.dispose();
+      if (m instanceof THREE.InstancedMesh) m.dispose();
+      for (const mat of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) { (mat as THREE.SpriteMaterial).map?.dispose(); mat.dispose(); }
+    });
+    this.town.glow.dispose(); this.composer?.dispose(); this.bloom?.dispose();
+    this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
+  }
+}

@@ -20,9 +20,10 @@ import './cell-rescue.css';
 const GameScreen = dynamic(() => import('./GameScreen'), { ssr: false });
 const OxygenScreen = dynamic(() => import('../oxygen-zero/OxygenScreen'), { ssr: false });
 const RaceScreen = dynamic(() => import('../the-race/RaceScreen'), { ssr: false });
+const DetectiveScreen = dynamic(() => import('../ai-detective/DetectiveScreen'), { ssr: false });
 
 /** Minutes per game. */
-const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5 };
+const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 6 };
 
 /** What the pages say about each open mission. */
 const PAGES: Record<number, { intro: string; story: string; /** the words on the cover, when the mission has the same name as its game */ tag?: string; cover: string; alt: string }> = {
@@ -40,6 +41,11 @@ const PAGES: Record<number, { intro: string; story: string; /** the words on the
     intro: 'Go inside a leg muscle while the race is on. You learn how food becomes energy by doing it.',
     story: 'A runner is in a school race, and you are inside one cell of a leg muscle. It needs energy for every step. Can you keep it going to the finish line?',
     tag: 'Power the runner', cover: '/games/the-race.webp', alt: 'The probe inside a muscle cell, above long striped fibres and a glowing mitochondrion',
+  },
+  4: {
+    intro: 'A video is frightening a whole town. Fly a small detective drone and find out what is true. You learn how to check what you see online by doing it.',
+    story: 'It is night. A video of a leopard in the school jumps from phone to phone, and people are locking their doors. Nobody has checked it. Can you?',
+    tag: 'True or not?', cover: '/games/ai-detective.webp', alt: 'A leopard made of points of light walks over a town at night, and a small drone flies above the roofs between red lines',
   },
 };
 
@@ -80,7 +86,7 @@ export function CellRescueLeft() {
           {b && <span className="font-semibold text-[var(--game)]">Your best: {b.stars} of 3 stars in {clock(b.seconds)}</span>}
         </p>
       ) : <StudentGate what={`the game ${m.game}`}>{null}</StudentGate>}
-      {!preview && ready && playing && (chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
+      {!preview && ready && playing && (chosen === 4 ? <DetectiveScreen /> : chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
       {!preview && ready && door && <Doorway door={door} mission={chosen} picture={page.cover} />}
     </div>
   );
@@ -117,7 +123,7 @@ export function CellRescueRight() {
       </section>
       <section>
         <h2 className="font-display text-2xl text-[#0f6b66]">The keys</h2>
-        <KeyPanel />
+        <KeyPanel mission={chosen} />
       </section>
       <p className="text-sm text-ink-faint">Stars are for fun. They never change your marks in My Learning.</p>
     </div>

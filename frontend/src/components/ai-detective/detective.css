@@ -1,0 +1,38 @@
+/* The AI Detective: only what missions 1 to 3 do not have (cell-rescue.css holds the rest). No Tailwind layer: see frontend/CLAUDE.md. */
+@media all {
+  .cr-root.is-detective { --cr-plum: #0f4a55; background: #04081a; }
+  .is-detective .cr-vignette { background: radial-gradient(ellipse at 50% 52%, transparent 56%, rgba(2, 6, 20, 0.6) 100%); }
+  .is-detective .cr-face { background: #ffe9b5; border-color: #dc9a26; } .is-detective .cr-say small { color: #8a5a08; }
+  .is-detective .cr-tool { background: rgba(6, 34, 44, 0.84); } .is-detective .cr-tool:hover, .is-detective .cr-tool:focus-visible { background: #14606c; }
+  .is-detective .cr-keys, .is-detective .cr-prompt { background: rgba(6, 34, 44, 0.84); }
+  .is-detective .cr-badge { background: #0f5b66; color: #eafffb; }
+  .ad-title h2 { text-shadow: 0 4px 34px rgba(2, 6, 26, 0.95); }
+  .cr-door.is-detective { --door: #04081a; }
+
+  /* how much of the town believes it: a row of roofs that turns red from left to right */
+  .ad-town { display: flex; align-items: center; gap: 12px; padding: 5px 14px 6px; border-radius: 12px; background: rgba(6, 34, 44, 0.84); color: #ffe9cf; font-size: 0.84rem; font-weight: 600; }
+  .ad-town svg { width: 210px; height: 26px; } .ad-town b { color: #ff9a8f; font-variant-numeric: tabular-nums; }
+
+  /* the case: what is found so far */
+  .ad-case { margin-top: 9px; padding-top: 7px; border-top: 1px dashed #d5c193; display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font-size: 0.86rem; color: var(--cr-soft); }
+  .ad-case b { color: var(--cr-ink); font-variant-numeric: tabular-nums; } .ad-case .is-found { color: #1d7a5c; }
+
+  /* the opened phone */
+  .ad-phone { position: absolute; right: 26px; top: 50%; width: 226px; margin-top: -172px; padding: 9px; border-radius: 26px; background: linear-gradient(150deg, #2a3448, #0e1420); box-shadow: 0 24px 60px rgba(2, 4, 18, 0.7), inset 0 0 0 1.5px rgba(255, 255, 255, 0.16); pointer-events: none; animation: ad-up 0.42s cubic-bezier(0.25, 1.35, 0.5, 1) both; transform-origin: 20% 60%; }
+  @keyframes ad-up { from { opacity: 0; transform: translateX(-60px) scale(0.6) rotate(-7deg); } }
+  .ad-glass { border-radius: 18px; overflow: hidden; background: #e6ede4; }
+  .ad-bar { display: flex; align-items: center; gap: 9px; padding: 9px 12px; background: #12636a; color: #f4fffb; font-weight: 700; font-size: 0.92rem; line-height: 1.15; }
+  .ad-bar i { flex: none; width: 28px; height: 28px; border-radius: 99px; background: #f3d9a0; display: grid; place-items: center; color: #12636a; font-style: normal; font-size: 0.95rem; }
+  .ad-msg { margin: 10px; padding: 7px 7px 8px; border-radius: 12px 12px 12px 3px; background: #fffdf6; box-shadow: 0 1px 3px rgba(20, 30, 30, 0.25); }
+  .ad-msg canvas { display: block; width: 100%; border-radius: 8px; }
+  .ad-msg p { margin-top: 6px; font-size: 0.98rem; line-height: 1.28; font-weight: 600; color: #1f2a2a; }
+  .ad-got { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 0 14px 12px; font-size: 0.88rem; color: #41545a; }
+  .ad-got b { font-size: 1.12rem; line-height: 1.2; color: #a3251f; font-variant-numeric: tabular-nums; text-align: right; }
+  .ad-verdict { margin: 0 10px 11px; padding: 5px 10px; border-radius: 9px; background: #ffe0d2; color: #9a2f12; font-weight: 700; font-size: 0.9rem; text-align: center; } .ad-verdict.is-first { background: #d3f3e4; color: #0f6047; }
+  .ad-soon { margin-top: 8px; padding: 8px 14px; border-radius: 10px; background: #0f5b66; color: #eafffb; font-weight: 600; }
+
+  .is-follow { --cr-step: #b0282f; } .is-corridor { --cr-step: #8f5b00; } .is-sources { --cr-step: #0f6b80; } .is-machine { --cr-step: #8a2f7d; } .is-tell { --cr-step: #2c7a36; }
+
+  @media (max-width: 1080px) { .ad-phone { right: 14px; width: 188px; margin-top: -120px; } }
+  @media (max-width: 720px) { .ad-phone { width: 150px; margin-top: -170px; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
+}

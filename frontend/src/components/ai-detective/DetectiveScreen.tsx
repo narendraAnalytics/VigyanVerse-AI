@@ -1,0 +1,240 @@
+'use client';
+
+// The AI Detective (mission 4): the full-window game. The 3D world is engine.ts; this file draws everything flat on top of it, in the
+// same style as missions 1 to 3 (cell-rescue.css), plus the opened phone and the red town at the top (detective.css).
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { clsx } from 'clsx';
+import { Check, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { clock, gameDrawn } from '@/lib/cell-rescue-store';
+import { TOWN_TIME, detectiveHud, moduleBadge, type DetectiveHud, type DetectiveStep, type OpenPhone } from '@/lib/detective-store';
+import { useStore } from '@/lib/store';
+import { isLowPower, useReducedMotion } from '@/lib/device';
+import { TeacherAvatar } from '@/components/mascot/Teachers';
+import { HowSteps, KeyPanel } from '../cell-rescue/HowToPlay';
+import { leave, Sheet, Tool } from '../cell-rescue/parts';
+import { DetectiveEngine } from './engine';
+import { drawVideo } from './leopard';
+import '../cell-rescue/cell-rescue.css';
+import './detective.css';
+
+const STEPS: { id: DetectiveStep; text: string }[] = [
+  { id: 'follow', text: 'Follow the video home' },
+  { id: 'corridor', text: 'Search the corridor' },
+  { id: 'sources', text: 'Ask two real sources' },
+  { id: 'machine', text: 'Enter the AI machine' },
+  { id: 'tell', text: 'Tell the town' },
+];
+
+export default function DetectiveScreen() {
+  const [round, setRound] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+  // the opening plays once per visit, not on "Start again"
+  return createPortal(<Round key={round} opening={round === 0} again={() => setRound((r) => r + 1)} />, document.body);
+}
+
+function Round({ again, opening }: { again: () => void; opening: boolean }) {
+  const host = useRef<HTMLDivElement>(null), prompt = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null);
+  const engine = useRef<DetectiveEngine | null>(null);
+  const [down, setDown] = useState<ReadonlySet<string>>(new Set());
+  const reduced = useReducedMotion();
+  const hud = useStore(detectiveHud);
+
+  const onKey = useCallback((code: string, on: boolean) => {
+    setDown((old) => {
+      if (old.has(code) === on) return old;
+      const next = new Set(old);
+      if (on) next.add(code); else next.delete(code);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!host.current || !prompt.current) return;
+    try {
+      engine.current = new DetectiveEngine({ host: host.current, promptEl: prompt.current, low: isLowPower(), reduced, opening, onKey });
+    } catch (e) {
+      console.error('[ai-detective] 3D could not start', e);
+      detectiveHud.set({ phase: 'broken' }); gameDrawn();
+    }
+    root.current?.focus({ preventScroll: true });
+    return () => { engine.current?.dispose(); engine.current = null; };
+  }, [onKey, reduced, opening]);
+
+  // dev only: read the state from the console, for screenshots
+  useEffect(() => { if (process.env.NODE_ENV !== 'production') (window as unknown as { __detective?: unknown }).__detective = engine; }, []);
+
+  const inPlay = hud.phase === 'play' || hud.phase === 'paused';
+  return (
+    <div ref={root} className="cr-root is-detective" role="dialog" aria-modal="true" aria-label="The AI Detective, mission 4" tabIndex={-1}>
+      <div ref={host} className="cr-host" />
+      <div className="cr-vignette" aria-hidden />
+
+      <div ref={prompt} className={clsx('cr-prompt', hud.prompt && hud.phase === 'play' && 'is-on')} aria-hidden>
+        <kbd className={clsx('cr-cap', down.has('Space') && 'is-down')}>Space</kbd>
+        <span>{hud.prompt}</span>
+      </div>
+
+      {(hud.phase === 'opening' || hud.phase === 'intro') && (
+        <div className="cr-opening">
+          <div className={clsx('cr-title is-leaf ad-title', hud.shot > 0 && 'is-gone')}>
+            <p className="cr-title-small">Mission 4</p>
+            <h2>The AI Detective</h2>
+          </div>
+          {hud.phase === 'opening' && hud.shot === 0 && <p className="cr-caption">A video says that a leopard is in the school.</p>}
+          {hud.phase === 'opening' && hud.shot === 1 && <p key="on" className="cr-caption">It jumps from phone to phone. Nobody has checked it.</p>}
+          {hud.phase === 'opening' && <p className="cr-skip">Press any game key to skip</p>}
+        </div>
+      )}
+
+      {inPlay && <MissionCard hud={hud} />}
+      {inPlay && (
+        <div className="cr-top">
+          <RedTown red={hud.red} />
+          <div className="cr-say">
+            <span className="cr-face"><TeacherAvatar teacher="arjun" size={38} mood={hud.note?.tone === 'wrong' ? 'thinking' : 'happy'} /></span>
+            <p><small>Arjun Sir, your AI teacher</small>{hud.line}</p>
+          </div>
+          {hud.note && <div key={hud.note.id} className={clsx('cr-note', `is-${hud.note.tone}`)}><p>{hud.note.text}</p>{hud.note.fact && <span className="cr-badge">{moduleBadge(hud.note.fact)}</span>}</div>}
+          {hud.step === 'corridor' && <p className="ad-soon">Job 1 is done! Job 2 is not built yet, so the clock has stopped.</p>}
+        </div>
+      )}
+      {inPlay && hud.phone && <Phone key={hud.phone.id} phone={hud.phone} />}
+      {inPlay && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
+
+      {hud.phase !== 'broken' && hud.phase !== 'lost' && hud.phase !== 'won' && (
+        <div className="cr-tools">
+          {inPlay && <TimeLeft seconds={hud.seconds} />}
+          <Tool label={hud.muted ? 'Sound on (M)' : 'Sound off (M)'} onClick={() => engine.current?.setMuted(!hud.muted)}>{hud.muted ? <VolumeX /> : <Volume2 />}</Tool>
+          <Tool label="Full screen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.().catch(() => {}); }}><Maximize /></Tool>
+          <Tool label="Pause (Esc)" onClick={() => engine.current?.pause(true)}><Pause /></Tool>
+          <Tool label="Leave the game" onClick={leave}><X /></Tool>
+        </div>
+      )}
+
+      {hud.phase === 'paused' && (
+        <Sheet title="Paused: how to play" wide>
+          <div className="cr-two"><HowSteps small mission={4} now={hud.step} /><KeyPanel small mission={4} /></div>
+          <div className="cr-row">
+            <button type="button" className="cr-btn cr-btn-main" onClick={() => engine.current?.pause(false)}><Play aria-hidden /> Keep playing</button>
+            <button type="button" className="cr-btn" onClick={again}><RotateCcw aria-hidden /> Start again</button>
+            <button type="button" className="cr-btn" onClick={leave}>Leave the game</button>
+          </div>
+        </Sheet>
+      )}
+      {hud.phase === 'lost' && <TimeUp hud={hud} again={again} />}
+      {hud.phase === 'broken' && (
+        <Sheet title="The 3D view could not start">
+          <p>This browser or computer cannot show the town right now. Close other tabs and try again, or open the game in Chrome on a laptop.</p>
+          <div className="cr-row">
+            <button type="button" className="cr-btn cr-btn-main" onClick={again}>Try again</button>
+            <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
+          </div>
+        </Sheet>
+      )}
+      <p className="sr-only" aria-live="polite">{hud.note?.text ?? hud.line}</p>
+      <p className="sr-only" aria-live="polite">{hud.phone ? `${hud.phone.name}. Got the video at ${hud.phone.time}. ${hud.phone.words}` : ''}</p>
+    </div>
+  );
+}
+
+const ROOFS = 'M0 26 V15 H14 V9 H27 V17 H36 V6 H41 V3 H49 V6 H55 V14 H70 V8 H84 V18 H93 V11 H110 V4 H122 V16 H134 V9 H141 V6 H149 V9 H156 V18 H170 V10 H186 V15 H196 V7 H210 V26 Z';
+function RedTown({ red }: { red: number }) {
+  return (
+    <div className="ad-town" role="img" aria-label={`${red}% of the town believes the video`}>
+      <svg viewBox="0 0 210 26" aria-hidden>
+        <defs><clipPath id="ad-red"><rect width={2.1 * red} height="26" /></clipPath></defs>
+        <path d={ROOFS} fill="#2d6470" /><path d={ROOFS} fill="#ff4a50" clipPath="url(#ad-red)" />
+      </svg>
+      <span aria-hidden>Believe the video <b>{red}%</b></span>
+    </div>
+  );
+}
+
+/** The phone the student has opened: when the video came, what was written with it, how often it was sent on. */
+function Phone({ phone }: { phone: OpenPhone }) {
+  const video = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { const g = video.current?.getContext('2d'); if (g) drawVideo(g, 0, 0, 376, 236); }, []);
+  return (
+    <section className="ad-phone" aria-hidden>
+      <div className="ad-glass">
+        <p className="ad-bar"><i>{phone.name[0]}</i>{phone.name}</p>
+        <div className="ad-msg"><canvas ref={video} width={376} height={236} /><p>{phone.words}</p></div>
+        <p className="ad-got"><span>Came at</span><b>{phone.time}</b><span>Sent on to</span><b>{phone.sent ? `${phone.sent} phone${phone.sent > 1 ? 's' : ''}` : 'nobody yet'}</b></p>
+        {phone.first !== null && <p className={clsx('ad-verdict', phone.first && 'is-first')}>{phone.first ? 'The first phone' : 'Not the first phone'}</p>}
+      </div>
+    </section>
+  );
+}
+
+function MissionCard({ hud }: { hud: DetectiveHud }) {
+  const at = STEPS.findIndex((s) => s.id === hud.step);
+  return (
+    <section className="cr-card" aria-label="Mission">
+      <p className="cr-card-head"><b>Mission 4</b> The AI Detective</p>
+      <ol className="cr-steps">
+        {STEPS.map((s, i) => <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')} aria-current={i === at ? 'step' : undefined}><span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>{s.text}</li>)}
+      </ol>
+      <p className="ad-case">
+        <span>Phones opened</span><b>{hud.opened}</b>
+        {hud.home ? <><span>The first phone</span><b className="is-found">{hud.home}</b></> : <><span>Earliest time found</span><b>{hud.earliest ?? '–'}</b></>}
+      </p>
+    </section>
+  );
+}
+
+function TimeLeft({ seconds }: { seconds: number }) {
+  const left = TOWN_TIME - seconds;
+  return <span className={clsx('cr-clock', left <= 60 && 'is-soon', left <= 20 && 'is-last')}><small>Time left</small>{clock(left)}</span>;
+}
+
+/** The six minutes are over: what is done, where it stopped, one tip, and a kind word (owner 2026-12-24). */
+function TimeUp({ hud, again }: { hud: DetectiveHud; again: () => void }) {
+  const at = STEPS.findIndex((s) => s.id === hud.step);
+  return (
+    <Sheet title="Time is up. So close!">
+      <p>The whole town believes the video now, and nobody knows if it is true. You completed <b>{at} of {STEPS.length}</b> jobs.</p>
+      <ol className="cr-status">
+        {STEPS.map((s, i) => (
+          <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
+            <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
+            <span>{s.text}{i === at && s.id === 'follow' && <small>{hud.earliest ? `earliest time found: ${hud.earliest}` : 'no phone opened'}</small>}</span>
+            <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
+          </li>
+        ))}
+      </ol>
+      <p className="cr-lost-line">Wrong moves: {hud.wrong}</p>
+      <p className="cr-lost-tip"><b>Next time:</b> Watch which way the lights run along the red lines. Fly against them, and the times get earlier.</p>
+      <p className="cr-cheer">Good try! You know the way now, so you will be faster. Try again?</p>
+      <div className="cr-row">
+        <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
+        <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
+      </div>
+    </Sheet>
+  );
+}
+
+const MOVE: [string, string, string][] = [['W', 'KeyW', 'ArrowUp'], ['A', 'KeyA', 'ArrowLeft'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']];
+
+function Keys({ hud, down, press }: { hud: DetectiveHud; down: ReadonlySet<string>; press: (what: 'act' | 'dash') => void }) {
+  const on = (...codes: string[]) => codes.some((c) => down.has(c));
+  const key = (what: 'act' | 'dash', cap: string, name: string, cls: string, ...codes: string[]) => (
+    <button type="button" tabIndex={-1} className="cr-key" onPointerDown={(e) => { e.preventDefault(); press(what); }}>
+      <kbd className={clsx('cr-cap', cls, on(...codes) && 'is-down', what === 'act' && hud.prompt && 'is-ready')}>{cap}</kbd><span>{name}</span>
+    </button>
+  );
+  return (
+    <div className="cr-bottom">
+      <div className="cr-keys">
+        <div className="cr-wasd" aria-label="W A S D or the arrow keys: fly">
+          {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
+        </div>
+        <span className="cr-key-name">Fly</span>
+        {key('act', 'Space', 'Open / say', 'cr-cap-wide', 'Space')}
+        {key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
+      </div>
+    </div>
+  );
+}

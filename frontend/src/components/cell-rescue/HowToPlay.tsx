@@ -7,6 +7,7 @@ import { clsx } from 'clsx';
 import type { Step } from '@/lib/cell-rescue-store';
 import type { OxygenStep } from '@/lib/oxygen-store';
 import type { RaceStep } from '@/lib/race-store';
+import type { DetectiveStep } from '@/lib/detective-store';
 
 const leaf = '#3f9a45', dark = '#2c5f33', gold = '#e9a93a', red = '#e2513f', water = '#4db4dd', ink = '#33283c';
 const Drop = ({ x, y }: { x: number; y: number }) => <path d={`M${x} ${y - 7} q6 7 0 11 q-6 -4 0 -11`} fill={water} stroke="#1f6d91" />;
@@ -25,7 +26,15 @@ const Ice = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g transf
 const Ball = ({ x, y, r, c }: { x: number; y: number; r: number; c: string }) => <circle cx={x} cy={y} r={r} fill={c} stroke={ink} strokeWidth=".9" />;
 const Water = ({ x, y }: { x: number; y: number }) => <g><Ball x={x - 5} y={y + 5} r={3} c="#fffaf0" /><Ball x={x + 5} y={y + 5} r={3} c="#fffaf0" /><Ball x={x} y={y} r={5} c={red} /></g>;
 
-const ART: Record<'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
+const Tel = ({ x, y, c }: { x: number; y: number; c: string }) => <g transform={`translate(${x} ${y})`}><rect x="-6" y="-10" width="12" height="20" rx="2.6" fill={ink} /><rect x="-4.4" y="-7.6" width="8.8" height="14" rx="1" fill={c} /></g>;
+const Paw = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g transform={`translate(${x} ${y}) scale(${s})`} fill="#7a4a22"><path d="M0 -2 q8 2 7 9 q-3 4 -7 2 q-4 2 -7 -2 q-1 -7 7 -9" />{[[-9, -3], [-4, -9], [4, -9], [9, -3]].map(([a, b]) => <ellipse key={a} cx={a} cy={b} rx="2.8" ry="3.8" />)}</g>;
+
+const ART: Record<'follow' | 'corridor' | 'sources' | 'machine' | 'tell' | 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
+  follow: <><path d="M14 44 Q26 4 41 30 M41 30 Q56 2 68 22" fill="none" stroke={red} strokeWidth="2.6" /><Tel x={14} y={46} c={red} /><Tel x={41} y={36} c={red} /><Tel x={68} y={28} c={gold} /></>,
+  corridor: <><Paw x={28} y={30} s={1.5} /><path d="M8 54 H74" stroke={ink} strokeWidth="2" />{[8, 19, 30, 41, 52, 63, 74].map((x) => <path key={x} d={`M${x} 54 v-6`} stroke={ink} strokeWidth="1.6" />)}<circle cx="60" cy="24" r="11" fill="#bff0ea" stroke={gold} strokeWidth="3" /></>,
+  sources: <><path d="M12 14 h26 v16 h-14 l-6 7 v-7 h-6z" fill="#bff0ea" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" /><path d="M70 28 h-26 v16 h14 l6 7 v-7 h6z" fill="#ffe3a0" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" /><path d="M20 22 l4 4 l7 -8 M52 36 l4 4 l7 -8" fill="none" stroke={leaf} strokeWidth="2.6" /></>,
+  machine: <>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => <circle key={i} cx={10 + ((i * 7) % 19)} cy={18 + ((i * 11) % 29)} r="1.5" fill={water} />)}<path d="M34 32 h9 m-4 -4 l4 4 l-4 4" fill="none" stroke={gold} strokeWidth="2.4" /><circle cx="62" cy="32" r="16" fill="#2b2446" stroke={gold} strokeWidth="2.4" /><path d="M52 34 q-3 -4 -1 -7 M53 32 q8 -5 15 -2 l3 -3 l2 3 l-3 4 v7 m-4 0 v-6 h-8 v6 m-4 0 l1 -8" fill="none" stroke="#ffce74" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></>,
+  tell: <><path d="M16 26 h12 l20 -12 v36 l-20 -12 h-12z" fill={gold} stroke={ink} strokeWidth="1.5" strokeLinejoin="round" /><path d="M20 38 l3 14 h7 l-3 -14" fill="#a8431a" stroke={ink} strokeWidth="1.2" /><path d="M56 22 q6 10 0 20 M63 16 q10 16 0 32" fill="none" stroke="#1f7f78" strokeWidth="2.8" strokeLinecap="round" /></>,
   blood: <><path d="M0 14 H82 M0 50 H82" stroke="#b3352c" strokeWidth="4" /><rect y="16" width="82" height="32" fill="#ffd2c0" />{[[14, 26], [38, 38], [62, 25]].map(([x, y]) => <g key={x}><ellipse cx={x} cy={y} rx="10" ry="7" fill="#d8322a" stroke={ink} strokeWidth=".9" /><ellipse cx={x} cy={y} rx="4.5" ry="2.6" fill="#a81f1c" /></g>)}<path d="M70 38 l5 3 v5 l-5 3 l-5 -3 v-5z" fill="#ffe9a8" stroke={ink} /></>,
   glucose: <><path d="M24 12 l15 9 v18 l-15 9 l-15 -9 v-18z" fill="#ffe9a8" stroke={ink} strokeWidth="1.6" /><path d="M24 4 L19 24 L29 34 L23 58" fill="none" stroke={red} strokeWidth="2.6" strokeLinejoin="round" /><path d="M46 30 h8 m-3 -3 l3 3 l-3 3" fill="none" stroke={gold} strokeWidth="2.4" />{[16, 44].map((y) => <path key={y} d={`M60 ${y + 3} l7 -6 l8 5`} fill="none" stroke="#c98a2a" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />)}</>,
   mito: <><rect x="8" y="14" width="66" height="36" rx="18" fill="#f39a4c" stroke={ink} strokeWidth="1.6" /><path d="M16 32 V24 q3 -6 6 0 V38 q3 6 6 0 V24 q3 -6 6 0 V38 q3 6 6 0 V24 q3 -6 6 0 V38 q3 6 6 0 V24 q3 -6 6 0 V34" fill="none" stroke="#a8431a" strokeWidth="2.6" /></>,
@@ -67,9 +76,16 @@ const RACE_HOW: How[] = [
   { id: 'atp', title: 'Charge the ATP', todo: 'The energy must be stored in something the muscle can use. Charge it, like a small battery.' },
   { id: 'win', title: 'Win the race', todo: 'Bring the energy to the long striped fibres. They pull, and the runner gets faster. Clean up the waste gas too.' },
 ];
-const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW };
+const DETECTIVE_HOW: How[] = [
+  { id: 'follow', title: 'Follow the video home', todo: 'Red lines join the phones that sent the video to each other. Open phones, read their times, and go back to the one that had it first.' },
+  { id: 'corridor', title: 'Search the corridor', todo: 'Go to the place in the video and measure what is really there. Do the paw print, the clock and the shadows fit?' },
+  { id: 'sources', title: 'Ask two real sources', todo: 'Bring word from two places that did not copy each other. Who has really seen something?' },
+  { id: 'machine', title: 'Enter the AI machine', todo: 'Load pictures into a machine that makes pictures, and see what it can make and what it cannot.' },
+  { id: 'tell', title: 'Tell the town', todo: 'Look at your clues, choose your answer and say how sure you are.' },
+];
+const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW };
 
-export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep | RaceStep; small?: boolean; mission?: number }) {
+export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep | RaceStep | DetectiveStep; small?: boolean; mission?: number }) {
   return (
     <ol className={clsx('cr-how', small && 'is-small')}>
       {(HOW[mission] ?? CELL_HOW).map((h, i) => (
@@ -90,10 +106,12 @@ const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
   { id: 'drop', keys: ['X'], name: 'Drop', what: 'Let go of the last thing you picked up.' },
   { id: 'pause', keys: ['Esc'], name: 'Pause', what: 'Stop the clock and read the steps.' },
 ];
-export function KeyPanel({ small }: { small?: boolean }) {
+/** The drone opens and says; it carries nothing. */
+const DRONE_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, then say', what: 'Open the phone beside you. Press again to say: this one was the first.' } : k));
+export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: number }) {
   return (
     <ul className={clsx('cr-panel', small && 'is-small')}>
-      {KEYS.map((k) => (
+      {(mission === 4 ? DRONE_KEYS : KEYS).map((k) => (
         <li key={k.id} className={`is-${k.id}`}>
           <span className={clsx(k.keys.length > 1 && 'cr-wasd')}>
             {k.keys.map((c) => <kbd key={c} className={clsx('cr-cap', k.keys.length > 1 && `cr-${c.toLowerCase()}`, c === 'Space' && 'cr-cap-wide', c === 'Shift' && 'cr-cap-mid')}>{c}</kbd>)}
@@ -124,6 +142,15 @@ export function Tips({ mission = 1 }: { mission?: number }) {
       <li><b>Look at the track</b> at the top: more energy in the cell makes the runner faster.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
       <li><b>3 stars:</b> win the race, at most 2 wrong moves, and at least 1 minute left.</li>
+    </ul>
+  );
+  if (mission === 4) return (
+    <ul className="cr-tips">
+      <li><b>Lost?</b> The golden arrow brings you back to the earliest phone you have found.</li>
+      <li><b>Look at the lights</b> on the red lines. They run the way the video was sent.</li>
+      <li><b>Think before you say it.</b> Opening a phone is free. A wrong “this is the first phone” counts as a wrong move.</li>
+      <li><b>You have 6 minutes.</b> The town turns red as more people believe the video. When the time is over, the game stops, and you can try again.</li>
+      <li><b>Wrong move?</b> No problem. You see what happens and why, with the page in NCERT’s AI module.</li>
     </ul>
   );
   return (

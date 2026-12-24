@@ -10,12 +10,14 @@ import { cellRescue, closeGame, gameDrawn, type Door } from '@/lib/cell-rescue-s
 import { useStore } from '@/lib/store';
 import './cell-rescue.css';
 import '../the-race/race.css';
+import '../ai-detective/detective.css';
 
 /** The words on the way in. The title has the same style (`look`) as the game's own opening title, so it stays in its place. */
 const WORDS: Record<number, { title: string; line: string; wait: string; look: string; tone?: string }> = {
   1: { title: 'First light', line: 'A leaf has lived all night on its stored starch. Help it make food again.', wait: 'Going down to cell size…', look: 'is-leaf' },
   2: { title: 'Oxygen Zero', line: 'The station is losing its air. Make oxygen before it runs out.', wait: 'Going up to the space station…', look: '' },
   3: { title: 'The Race', line: 'Every step needs energy. Go inside a leg muscle and keep the runner running.', wait: 'Going to the start line…', look: 'is-leaf rc-title', tone: 'is-race' },
+  4: { title: 'The AI Detective', line: 'A video says that a leopard is in the school. Find out what is true.', wait: 'Flying over the town…', look: 'is-leaf ad-title', tone: 'is-detective' },
 };
 
 /** The picture's flight, in ms. The game is built only after it: building it stops the computer for a moment. */
@@ -25,7 +27,7 @@ const READ = 2200;
 const DIVE = 950;
 
 export const fetchGame = (mission: number): Promise<unknown> =>
-  mission === 3 ? import('../the-race/RaceScreen') : mission === 2 ? import('../oxygen-zero/OxygenScreen') : import('./GameScreen');
+  mission === 4 ? import('../ai-detective/DetectiveScreen') : mission === 3 ? import('../the-race/RaceScreen') : mission === 2 ? import('../oxygen-zero/OxygenScreen') : import('./GameScreen');
 
 /** Where the cover lies on the page right now. */
 export function doorFrom(img: HTMLImageElement): Door {

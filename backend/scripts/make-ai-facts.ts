@@ -1,0 +1,47 @@
+// Learn & Play, "The AI Detective": page numbers for every reason line of the game (rule: the NCERT badge is set by CODE, never
+// typed by hand). The source is not our Class 10 textbook but NCERT's "An Introductory Module on Computational Thinking and
+// Artificial Intelligence" (Classes 9 to 12, October 2026; https://ncert.nic.in/pdf/An_Introductory_Module_AI_CT_UN514.pdf). Each
+// fact names words that MUST stand in the module; the script finds them in the PDF and writes the page number PRINTED on that
+// page. Words not found, found on two pages, or no printed number = the script fails and writes nothing. No AI call, no database.
+//
+//   npx tsx scripts/make-ai-facts.ts <the PDF>            write frontend/src/components/ai-detective/module-pages.json
+//   npx tsx scripts/make-ai-facts.ts <the PDF> --check    only compare with the file on disk
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { extractText, getDocumentProxy } from 'unpdf';
+
+const OUT = fileURLToPath(new URL('../../frontend/src/components/ai-detective/module-pages.json', import.meta.url));
+
+/** id -> the module's exact words the fact rests on. */
+const FACTS: Record<string, string> = {
+  // job 1: follow the video home
+  knowPath: 'it is worth knowing the path before you trust',
+  forwarded: 'Was it copied, edited, or forwarded before it reached you',
+  chainLink: 'Forwarding an unchecked claim makes you a link in the chain that spreads it',
+  retelling: 'each retelling can add a little confidence',
+};
+
+const file = process.argv.slice(2).find((a) => !a.startsWith('--'));
+if (!file) { console.error('Usage: npx tsx scripts/make-ai-facts.ts <the PDF> [--check]'); process.exit(1); }
+const { text } = await extractText(await getDocumentProxy(new Uint8Array(readFileSync(file))), { mergePages: false });
+const flat = (s: string) => s.replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
+const pdf = (text as string[]).map((raw) => ({ words: flat(raw), lines: raw.split('\n').map((l) => l.trim()) }));
+
+const pages: Record<string, number> = {}, wrong: string[] = [];
+for (const [id, quote] of Object.entries(FACTS)) {
+  const at = pdf.flatMap((p, i) => (p.words.includes(flat(quote)) ? [i] : []));
+  if (at.length !== 1) { wrong.push(`${id}: found on ${at.length} pages`); continue; }
+  // the printed number stands alone on a line, or behind the running head; the pages before and after must fit it
+  const printed = (i: number) => (pdf[i]?.lines ?? []).flatMap((l) => { const m = /^[A-Z ]*?(\d{1,3})$/.exec(l); return m ? [Number(m[1])] : []; });
+  const no = printed(at[0]).find((n) => printed(at[0] - 1).includes(n - 1) || printed(at[0] + 1).includes(n + 1));
+  if (no) pages[id] = no; else wrong.push(`${id}: PDF page ${at[0] + 1} has no printed number`);
+}
+if (wrong.length) { console.error(`${wrong.join('\n')}\nNothing written.`); process.exit(1); }
+const json = `${JSON.stringify(pages, null, 2)}\n`;
+if (process.argv.includes('--check')) {
+  const same = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') === json;
+  console.log(same ? 'PASS: every page number matches the module.' : 'FAIL: the file differs from the module.');
+  process.exit(same ? 0 : 1);
+}
+writeFileSync(OUT, json);
+console.log(json);
