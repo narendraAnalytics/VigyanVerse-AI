@@ -349,7 +349,7 @@ function Result({ hud, again }: { hud: Hud; again: () => void }) {
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Play again</button>
         <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
-        <span className="cr-next">Next in Biology, coming soon: {next.title}</span>
+        <span className="cr-next">Next in Biology: {next.title}</span>
       </div>
     </Sheet>
   );
