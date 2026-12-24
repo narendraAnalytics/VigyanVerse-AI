@@ -51,7 +51,7 @@ const OXYGEN_HOW: How[] = [
   { id: 'power', title: 'Switch on the splitter', todo: 'Join the battery to the two rods and switch it on. Pure water hardly lets current through. What can you mix in so that it does?' },
   { id: 'split', title: 'Split the water', todo: 'Dive into the water and press Space to pull molecules apart. Carry each atom to the rod that attracts it. How many H₂O do you need for one O₂?' },
   { id: 'pipe', title: 'Choose the right pipe', todo: 'The two gases are in two tubes, and one tube has double the gas. Test them with the flame if you like. Then join the crew’s hose to the oxygen.' },
-  { id: 'home', title: 'Fly home', todo: 'Burn the hydrogen with some oxygen. It becomes water again and gives out energy.' },
+  { id: 'home', title: 'Fly home', todo: 'Your ship burns hydrogen with oxygen. Bring 3 loads of gas to its engine and light it. How many of each, so that nothing is left over? It becomes water again and gives out energy.' },
 ];
 const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW };
 
@@ -96,8 +96,9 @@ export function Tips({ mission = 1 }: { mission?: number }) {
     <ul className="cr-tips">
       <li><b>Lost?</b> Follow the golden arrow. It always points to the next thing to do.</li>
       <li><b>You keep drifting.</b> Space has no air to slow you down. Press the opposite key to brake.</li>
-      <li><b>You have 15 minutes.</b> The station is losing its air. When the air is finished, the game stops.</li>
+      <li><b>You have 15 minutes.</b> The station is losing its air. When the time is over, the game stops.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
+      <li><b>3 stars:</b> fly home, at most 2 wrong moves, and at least 5 minutes left.</li>
     </ul>
   );
   return (

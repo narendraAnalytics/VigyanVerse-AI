@@ -16,9 +16,11 @@ const LOW = -1.9;
 const INLET = new THREE.Vector3(4.2, 0, -8.1);
 const HOSE = '#25b58c';
 const LINE = 'You are big again! The gas from each rod is in its own tube now. Join the hose to the tube with oxygen for the crew. The test flame can help you find it.';
+/** After a flame test (owner 2026-12-24: say what comes next). It never says which tube is oxygen. */
+const NEXT = 'Do you know this gas now? You can test the other tube too. Then take the green hose and join it to the oxygen tube.';
 
 type Gas = 'H' | 'O';
-interface Tube { gas: Gas; at: THREE.Vector3; mouth: THREE.Vector3; water: THREE.Mesh; level: number; tested: boolean; name: string }
+interface Tube { gas: Gas; tag: THREE.Sprite; g: THREE.Group; at: THREE.Vector3; mouth: THREE.Vector3; water: THREE.Mesh; level: number; tested: boolean; name: string }
 interface Tool { id: 'hose' | 'flame'; g: THREE.Group; home: THREE.Vector3; goal: THREE.Vector3 | null; state: 'home' | 'held' | 'set' }
 
 export interface PipeTools {
@@ -75,7 +77,7 @@ export class PipeJob {
       // the pipe from the rod to the tube
       const s = SOCKETS[i], out = i ? 1 : -1, way = new THREE.CatmullRomCurve3([new THREE.Vector3(s.x, -0.3, DRUM.z), new THREE.Vector3(s.x + out * 0.9, -1.2, DRUM.z + 0.4), new THREE.Vector3(at.x - out * 0.4, LOW - 0.5, at.z - 1.7), new THREE.Vector3(at.x, LOW - 0.25, at.z)]);
       part(this.all, new THREE.TubeGeometry(way, 30, 0.15, 10), steel, 0, 0, 0);
-      this.tubes.push({ gas: joined[i] === '-' ? 'H' : 'O', at, mouth: new THREE.Vector3(at.x, LOW + TALL + 1.05, at.z), water, level: 0, tested: false, name });
+      this.tubes.push({ tag, g, gas: joined[i] === '-' ? 'H' : 'O', at, mouth: new THREE.Vector3(at.x, LOW + TALL + 1.05, at.z), water, level: 0, tested: false, name });
     });
 
     // the hose from the crew's room, with its nozzle pointing down when it is joined
@@ -124,6 +126,7 @@ export class PipeJob {
 
   /** The flame only shows what happens; naming the gas is the student's job. */
   private flameTest(tube: Tube): void {
+    oxygenHud.set({ line: NEXT });
     if (!tube.tested) { tube.tested = true; oxygenHud.set({ tested: this.tubes.filter((x) => x.tested).length }); }
     if (tube.gas === 'H') { this.o.sound.bump(); this.o.sound.wrong(); this.o.burst(tube.mouth, '#ffc070', 46, 9); this.o.say('info', `Pop! The gas in ${tube.name.toLowerCase()} catches fire with a pop. Which gas does that?`, 'candleTest', 9); }
     else { this.o.sound.step(); this.bright = 1; this.o.say('info', `The flame burns much brighter at ${tube.name.toLowerCase()}. Which gas helps things burn?`, 'candleTest', 9); }
@@ -143,12 +146,23 @@ export class PipeJob {
     this.o.say('good', 'Right! This tube has half as much gas as the other one: 1 O₂ for every 2 H₂.', 'gasVolume', 12);
   }
 
+  /** Job 5: the student knows the gases now, so the tubes carry their names and the test flame goes away. */
+  outlets(): readonly { gas: Gas; at: THREE.Vector3; mouth: THREE.Vector3 }[] {
+    this.tools[1].g.visible = false;
+    for (const x of this.tubes) {
+      const tag = nameTag(x.gas === 'H' ? 'Hydrogen, H₂' : 'Oxygen, O₂', x.gas === 'H' ? '#f4fbff' : '#ffe1da', x.gas === 'H' ? '#1b4d6e' : '#a3200f', 0.74);
+      tag.position.copy(x.tag.position); x.g.remove(x.tag); x.tag.material.map?.dispose(); x.tag.material.dispose(); x.g.add(tag); x.tag = tag;
+    }
+    return this.tubes;
+  }
+
   /* ---------------------------------------------------------------- where the arrow points */
 
   /** With a tool in the claws the arrow only shows the way to the tubes, never which one. */
   goal(pos: THREE.Vector3): { at: THREE.Vector3; ring: number } | null {
     if (this.stage !== 'work') return null;
-    if (!this.hand) return { at: this.tools[this.tubes.every((x) => x.tested) ? 0 : 1].home, ring: 0.8 };
+    const tested = this.tubes.some((x) => x.tested);
+    if (!this.hand || (tested && this.hand.id === 'flame')) return { at: this.tools[tested ? 0 : 1].home, ring: 0.8 };
     return pos.x > 0 ? { at: this.b.set(DRUM.x, 0, -2.4), ring: 0 } : null;
   }
 

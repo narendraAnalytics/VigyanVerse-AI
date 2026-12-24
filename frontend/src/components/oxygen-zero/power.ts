@@ -33,7 +33,7 @@ type Mix = 'acid' | 'glucose' | 'alcohol';
 type Stage = 'arrive' | 'cables' | 'switch' | 'test' | 'mix' | 'pour' | 'on';
 interface Item { kind: 'plug' | 'bottle'; id: '+' | '-' | Mix; g: THREE.Group; home: THREE.Vector3; goal: THREE.Vector3 | null; state: 'home' | 'held' | 'set' | 'gone'; cable: Cable | null; seated: boolean }
 /** What Space would do here. */
-export interface Deed { text: string; at: THREE.Vector3; run: () => void }
+export interface Deed { text: string; at: THREE.Vector3; run: () => void; /** needs a fresh press: a held Space does not do it */ tap?: boolean }
 
 export interface PowerTools {
   scene: THREE.Scene; station: Station; sound: Sound; glowMap: THREE.Texture; low: boolean;

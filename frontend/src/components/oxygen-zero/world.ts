@@ -58,7 +58,7 @@ function bakeEarth(renderer: THREE.WebGLRenderer, size: number): THREE.WebGLRend
   return rt;
 }
 
-export interface Earth { group: THREE.Group; texture: THREE.WebGLRenderTarget; update: (camera: THREE.Camera, time: number) => void }
+export interface Earth { group: THREE.Group; texture: THREE.WebGLRenderTarget; update: (camera: THREE.Camera, time: number, /** job 5: the ship flies far, but the Earth stays where it was seen from here */ from?: THREE.Vector3) => void }
 
 export function makeEarth(renderer: THREE.WebGLRenderer, low: boolean): Earth {
   const texture = bakeEarth(renderer, low ? 1024 : 2048), group = new THREE.Group();
@@ -123,8 +123,8 @@ export function makeEarth(renderer: THREE.WebGLRenderer, low: boolean): Earth {
   return {
     group, texture,
     // so far away that it does not come nearer when the pod moves; only a little shift
-    update: (camera, time) => {
-      group.position.copy(camera.position).multiplyScalar(0.86).addScaledVector(EARTH_DIR, EARTH_FAR);
+    update: (camera, time, from = camera.position) => {
+      group.position.copy(camera.position).addScaledVector(from, -0.14).addScaledVector(EARTH_DIR, EARTH_FAR);
       mid.copy(group.position); uniforms.uTime.value = time;
     },
   };

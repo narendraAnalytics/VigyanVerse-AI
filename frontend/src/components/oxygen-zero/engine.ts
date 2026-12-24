@@ -1,17 +1,18 @@
 // Oxygen Zero, mission 2: the game itself (three.js, one class, no React inside the loop). It flies the pod, carries the ice and
 // writes what the screen should say into `oxygenHud`; OxygenScreen.tsx draws that.
-// Built so far (2026-12-23): the scene, job 1 "Collect the ice", job 2 "Switch on the splitter" (power.ts), job 3 "Split the water"
-// (split.ts) and job 4 "Choose the right pipe" (pipe.ts).
+// Job 1 "Collect the ice" is here; job 2 "Switch on the splitter" = power.ts, job 3 "Split the water" = split.ts, job 4 "Choose the
+// right pipe" = pipe.ts, job 5 "Fly home" = home.ts.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { FactId } from '@/lib/cell-rescue-store';
-import { AIR_TIME, ICE_NEED, oxygenHud, type OxygenHud } from '@/lib/oxygen-store';
+import { saveResult, type FactId } from '@/lib/cell-rescue-store';
+import { AIR_TIME, ICE_NEED, oxygenHud, STAR_LEFT, STAR_WRONG, type OxygenHud } from '@/lib/oxygen-store';
 import { Sound } from '../cell-rescue/sound';
 import { glowTexture, nameTag } from '../cell-rescue/world';
+import { HomeJob } from './home';
 import { KEEP_ATOMS } from './inside';
 import { PipeJob } from './pipe';
 import { PowerJob } from './power';
@@ -75,6 +76,10 @@ export class OxygenEngine {
   private split: SplitJob | null = null;
   /** job 4 */
   private pipe: PipeJob | null = null;
+  /** job 5 */
+  private home: HomeJob | null = null;
+  /** on the ship: where the camera is and looks, measured from the ship */
+  private camera5: { eye: THREE.Vector3; look: THREE.Vector3; from: THREE.Vector3 } | null = null;
   private solids: [number, number, number][] = [];
   /** 0 = the crew has no oxygen yet, 1 = the station is full of air again */
   private refill = 0;
@@ -172,7 +177,7 @@ export class OxygenEngine {
     r.domElement.addEventListener('pointermove', this.onPointerMove);
     r.domElement.addEventListener('webglcontextlost', this.onLost);
 
-    oxygenHud.set({ phase: 'intro', step: 'ice', line: LINE, ice: 0, cargo: 0, air: 100, prompt: null, note: null, seconds: 0, hold: null, cables: 0, current: false, wrong: 0, atoms: [], split: 0, h2: 0, o2: 0, fade: false, tested: 0, piped: false });
+    oxygenHud.set({ phase: 'intro', step: 'ice', line: LINE, ice: 0, cargo: 0, air: 100, prompt: null, note: null, seconds: 0, hold: null, cables: 0, current: false, wrong: 0, atoms: [], split: 0, h2: 0, o2: 0, fade: false, tested: 0, piped: false, engine: [], riding: false, stars: 0 });
     this.sound.muted = oxygenHud.get().muted;
     this.sound.start(); // the student has just pressed Play
     if (o.reduced) this.intro = INTRO;
@@ -249,10 +254,11 @@ export class OxygenEngine {
   }
   private atHatch(): boolean { return this.held.length > 0 && this.pos.distanceTo(HATCH) < 4.4; }
 
-  private act(): void {
+  /** `held`: Space is still down from the last time. */
+  private act(held = false): void {
     this.actAgain = 0.26;
     if (this.over) return;
-    if (this.given >= ICE_NEED) { this.job?.deed(this.pos)?.run(); return; }
+    if (this.given >= ICE_NEED) { const d = this.job?.deed(this.pos); if (d && !(held && d.tap)) d.run(); return; }
     if (this.atHatch()) { this.give(); return; }
     const m = this.nearest();
     if (!m) return;
@@ -266,7 +272,7 @@ export class OxygenEngine {
   }
 
   private drop(): void {
-    if (this.job) { this.job.drop(); return; }
+    if (this.job) { this.job.drop(this.pos); return; }
     const m = this.held.pop();
     if (!m) return;
     m.state = 'free'; m.age = 0; m.v.copy(this.vel).multiplyScalar(0.4);
@@ -292,7 +298,7 @@ export class OxygenEngine {
   }
 
   /** From job 2 on, the job that is running knows what can be done here. */
-  private get job(): PowerJob | SplitJob | PipeJob | null { return this.pipe ?? this.split ?? this.power; }
+  private get job(): PowerJob | SplitJob | PipeJob | HomeJob | null { return this.home ?? this.pipe ?? this.split ?? this.power; }
 
   private startSplit(): void {
     this.split = new SplitJob({
@@ -309,9 +315,26 @@ export class OxygenEngine {
       say: (...a) => this.say(...a), burst: (...a) => this.burst(...a),
       leave: () => this.leaveWater(),
       air: () => { this.breathing = true; },
-      // the end of what is built so far
-      done: () => { this.over = true; this.keys.clear(); oxygenHud.set({ phase: 'soon', prompt: null, note: null }); },
+      done: () => this.startHome(),
     }, this.power!.joined);
+  }
+
+  private startHome(): void {
+    this.home = new HomeJob({
+      scene: this.scene, solid: this.station.solid, sound: this.sound, glowMap: this.glowMap, reduced: this.o.reduced,
+      say: (...a) => this.say(...a), burst: (...a) => this.burst(...a),
+      puff: (at, v, life, color) => { if (this.sparks.length < 440) this.sparks.push({ p: at.clone(), v, life, max: life, c: new THREE.Color(color) }); },
+      lit: () => { this.keys.clear(); this.pointer = null; },
+      done: () => this.finish(),
+    }, this.pipe!.outlets());
+  }
+
+  private finish(): void {
+    const { wrong } = oxygenHud.get(), seconds = Math.round(this.clock);
+    const stars = 1 + (wrong <= STAR_WRONG ? 1 : 0) + (AIR_TIME - seconds >= STAR_LEFT ? 1 : 0);
+    this.over = true; this.keys.clear(); this.noteOff = 0;
+    saveResult(2, { stars, seconds });
+    oxygenHud.set({ phase: 'won', stars, seconds, prompt: null, note: null });
   }
 
   private leaveWater(): void {
@@ -340,7 +363,7 @@ export class OxygenEngine {
   }
 
   private dash(): void {
-    if (this.dashWait > 0 || this.over) return;
+    if (this.dashWait > 0 || this.over || this.home?.ride) return;
     this.dashWait = 1.2;
     const dir = this.vel.lengthSq() > 1 ? this.vel.clone().normalize() : new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     this.vel.addScaledVector(dir, 6); this.thrust = 1.6;
@@ -393,15 +416,17 @@ export class OxygenEngine {
     if (!this.inside) this.power?.update(dt, this.time, this.pos, this.vel, this.yaw);
     if (this.inside || !this.pipe) this.split?.update(dt, this.time, this.pos, this.vel, this.yaw, this.camera);
     this.pipe?.update(dt, this.time, this.pos, this.yaw);
+    this.home?.update(dt, this.time, this.pos, this.yaw);
+    if (this.home?.ride) this.dockPod(dt, this.home);
     if (this.breathing) this.refill = Math.min(1, this.refill + dt / 5);
     this.moveIce(dt);
     this.moveStation(dt);
     this.moveSparks(dt);
     this.guide(playing);
     this.moveCamera(dt);
-    this.earth.update(this.camera, this.time); this.stars.position.copy(this.camera.position);
+    this.earth.update(this.camera, this.time, this.camera5?.from); this.stars.position.copy(this.camera.position);
     if (this.noteOff && this.time > this.noteOff) { this.noteOff = 0; oxygenHud.set({ note: null }); }
-    if (playing && this.keys.has('Space')) { this.actAgain -= dt; if (this.actAgain <= 0) this.act(); }
+    if (playing && this.keys.has('Space')) { this.actAgain -= dt; if (this.actAgain <= 0) this.act(true); }
     const h = oxygenHud.get(), patch: Partial<OxygenHud> = {}, left = 1 - this.clock / AIR_TIME, air = Math.ceil((left + (1 - left) * this.refill) * 100), sec = Math.floor(this.clock);
     if (air !== h.air) patch.air = air;
     if (sec !== h.seconds) patch.seconds = sec;
@@ -412,12 +437,25 @@ export class OxygenEngine {
     const before = AIR_TIME - this.clock;
     this.clock = Math.min(AIR_TIME, this.clock + dt);
     const left = AIR_TIME - this.clock;
-    if (before > 60 && left <= 60) this.say('info', 'One minute of air left!');
+    if (before > 60 && left <= 60) this.say('info', this.home ? 'One minute left!' : 'One minute of air left!');
     if (left < 10 && left > 0 && Math.ceil(before) !== Math.ceil(left)) this.sound.tick();
     if (left <= 0) { this.over = true; this.keys.clear(); this.noteOff = 0; this.sound.timeUp(); oxygenHud.set({ phase: 'lost', prompt: null, note: null }); }
   }
 
+  /** The pod is the ship's cockpit now: it glides to the docking ring and stays there. */
+  private dockPod(dt: number, home: HomeJob): void {
+    const { group, hull, flames, brakes } = this.pod;
+    this.docked = Math.min(1, this.docked + dt / 1.6);
+    if (this.docked < 1) this.pos.lerp(home.dock, 1 - Math.exp(-4 * dt)); else this.pos.copy(home.dock);
+    this.vel.set(0, 0, 0);
+    group.position.copy(this.pos); group.quaternion.slerp(home.ship.group.quaternion, this.docked < 1 ? 1 - Math.exp(-5 * dt) : 1);
+    hull.rotation.x = damp(hull.rotation.x, 0, 5, dt); hull.rotation.z = damp(hull.rotation.z, 0, 5, dt);
+    for (const f of [...flames, ...brakes]) f.visible = false;
+  }
+  private docked = 0;
+
   private movePod(dt: number, playing: boolean): void {
+    if (this.home?.ride) return;
     const k = this.keys, dir = this.tmp.set(0, 0, 0);
     if (playing) {
       if (k.has('KeyA') || k.has('ArrowLeft')) dir.x -= 1;
@@ -539,7 +577,7 @@ export class OxygenEngine {
       this.arrow.position.set(this.pos.x + v.x * 2.5, 0.5, this.pos.z + v.z * 2.5); this.arrow.rotation.set(-Math.PI / 2, 0, Math.atan2(-v.x, -v.z)); this.arrow.scale.setScalar(1 + 0.1 * Math.sin(this.time * 6));
     }
     this.arrow.visible = !!goal && far > 5;
-    if (!this.inside) for (const n of this.names) { const m = n.tag.material; m.opacity = damp(m.opacity, playing && !(this.power && n.job === 'ice') && n.at.distanceTo(this.pos) < n.reach ? 1 : 0, 6, 0.016); n.tag.visible = m.opacity > 0.02; }
+    if (!this.inside) for (const n of this.names) { const m = n.tag.material; m.opacity = damp(m.opacity, playing && !this.home?.ride && !(this.power && n.job === 'ice') && n.at.distanceTo(this.pos) < n.reach ? 1 : 0, 6, 0.016); n.tag.visible = m.opacity > 0.02; }
 
     let text: string | null = null, at: THREE.Vector3 | null = null;
     if (playing && this.given >= ICE_NEED) { const d = this.job?.deed(this.pos); if (d) { text = d.text; at = d.at; } }
@@ -552,6 +590,13 @@ export class OxygenEngine {
   }
 
   private moveCamera(dt: number): void {
+    if (this.home?.ride) {
+      const { home } = this, at = home.ship.group.position, wide = this.camera.aspect < 1.2 ? 1.2 / this.camera.aspect : 1, k = 1 - Math.exp(-1.7 * dt);
+      this.camera5 ??= { eye: this.camera.position.clone().sub(at), look: new THREE.Vector3(this.focus.x, 0, this.focus.z - 2.6).sub(at), from: this.camera.position.clone() };
+      this.camera5.eye.lerp(this.tmp.copy(home.eye).multiplyScalar(wide), k); this.camera5.look.lerp(home.look, k);
+      this.camera.position.copy(at).add(this.camera5.eye); this.camera.lookAt(this.tmp.copy(at).add(this.camera5.look));
+      return;
+    }
     const aspect = this.camera.aspect, wide = aspect < 1.2 ? 1.2 / aspect : 1;
     // inside the water both rods stay on the screen
     const wideX = this.inside ? 1.6 : 11, x = clamp(this.pos.x + this.vel.x * 0.3, -wideX, wideX), z = clamp(this.pos.z + this.vel.z * 0.22, this.inside ? 0 : -2.5, this.inside ? 2.6 : 4.5);

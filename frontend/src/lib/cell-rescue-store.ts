@@ -15,11 +15,9 @@ export function ncertBadge(id: FactId): string {
 
 /** `id` is also the key of the saved best result: never renumber an open mission. */
 export interface Mission { id: number; game: 'Cell Rescue' | 'Oxygen Zero'; subject: string; title: string; where: string; goal: string; open: boolean }
-/** "Oxygen Zero" is still being built: it can be played in development only. */
-const BUILDING = process.env.NODE_ENV !== 'production';
 export const MISSIONS: Mission[] = [
   { id: 1, game: 'Cell Rescue', subject: 'Biology', title: 'First light', where: 'Leaf cell, end of the night', goal: 'Open the pore, bring in the raw materials and light, make glucose.', open: true },
-  { id: 2, game: 'Oxygen Zero', subject: 'Chemistry', title: 'Oxygen Zero', where: 'Space station, the air is leaking out', goal: 'Collect ice, split the water, make oxygen for the crew.', open: BUILDING },
+  { id: 2, game: 'Oxygen Zero', subject: 'Chemistry', title: 'Oxygen Zero', where: 'Space station, the air is leaking out', goal: 'Collect ice, split the water, make oxygen for the crew.', open: true },
   { id: 3, game: 'Cell Rescue', subject: 'Biology', title: 'The race', where: 'Muscle cell, the race starts', goal: 'Carry glucose to the mitochondria and release energy.', open: false },
   { id: 4, game: 'Cell Rescue', subject: 'Biology', title: 'Out of breath', where: 'Muscle cell, oxygen runs out', goal: 'Stop the cramp: bring the oxygen back.', open: false },
   { id: 5, game: 'Cell Rescue', subject: 'Biology', title: 'Final alarm', where: 'Everything fails at once', goal: 'Choose what to save first.', open: false },

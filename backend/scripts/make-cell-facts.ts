@@ -37,6 +37,8 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   o2Pair: { subject: 'chemistry', search: 'two oxygen atoms double bond molecule O2 share electrons', quote: 'the formation of a double bond between two oxygen atoms' },
   sameAtoms: { subject: 'chemistry', search: 'number of atoms of each element same before and after chemical reaction balanced equation', quote: 'the number of atoms of each element remains the same, before and after a chemical reaction' },
   acidIons: { subject: 'chemistry', search: 'electric current carried through acidic solution by ions', quote: 'The electric current is carried through the acidic solution by ions' },
+  waterForms: { subject: 'chemistry', search: 'combination reaction formation of water from hydrogen and oxygen', quote: 'Formation of water from' },
+  heatOut: { subject: 'chemistry', search: 'exothermic chemical reactions heat is released along with the formation of products', quote: 'Reactions in which heat is released along with the formation of products are called exothermic' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

@@ -5,9 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Check, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
-import { clock, ncertBadge } from '@/lib/cell-rescue-store';
-import { AIR_TIME, ICE_NEED, O2_NEED, oxygenHud, type OxygenHud, type OxygenStep } from '@/lib/oxygen-store';
+import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
+import { clock, ncertBadge, type FactId } from '@/lib/cell-rescue-store';
+import { AIR_TIME, ENGINE_LOADS, ICE_NEED, O2_NEED, oxygenHud, STAR_LEFT, STAR_WRONG, type OxygenHud, type OxygenStep } from '@/lib/oxygen-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -23,6 +23,24 @@ const STEPS: { id: OxygenStep; text: string }[] = [
   { id: 'pipe', text: 'Choose the right pipe' },
   { id: 'home', text: 'Fly home' },
 ];
+
+/** What the student did, one line each, with the textbook page. */
+const LEARNED: { text: string; fact: FactId }[] = [
+  { text: 'Acid made ions in the water, so the current could flow.', fact: 'acidIons' },
+  { text: 'Electricity split water into hydrogen and oxygen.', fact: 'electrolysis' },
+  { text: 'You got twice as much hydrogen as oxygen.', fact: 'gasVolume' },
+  { text: 'A test flame can show which gas is which.', fact: 'candleTest' },
+  { text: 'Hydrogen and oxygen joined and became water again: a combination reaction.', fact: 'waterForms' },
+  { text: 'Burning hydrogen gave out heat: an exothermic reaction.', fact: 'heatOut' },
+];
+/** Time is up: where the student stood, and one tip that does not give the answer away. */
+const LOST: Record<OxygenStep, { at: (h: OxygenHud) => string; tip: string }> = {
+  ice: { at: (h) => `You brought ${h.ice} of ${ICE_NEED} loads of ice.`, tip: 'carry 3 loads at a time, and start to brake before you reach the blue ring.' },
+  power: { at: () => 'The water was in the splitter, but no current was flowing yet.', tip: 'join both rods, switch on, then think: what makes ions in water?' },
+  split: { at: (h) => `You made ${h.o2} of ${O2_NEED} O₂.`, tip: 'carry 3 atoms at a time, and remember which rod pulls which atom.' },
+  pipe: { at: () => 'The oxygen was ready, but the hose was not joined yet.', tip: 'count the lines on the tubes. Which gas do 2 H₂O make more of?' },
+  home: { at: () => 'The crew can breathe, but the ship did not start in time.', tip: 'think of the gases you got from water. Burn them in the same amounts.' },
+};
 
 export default function OxygenScreen() {
   const [round, setRound] = useState(0);
@@ -94,7 +112,7 @@ function Round({ again }: { again: () => void }) {
           {hud.note && <div key={hud.note.id} className={clsx('cr-note', `is-${hud.note.tone}`)}><p>{hud.note.text}</p>{hud.note.fact && <span className="cr-badge">{ncertBadge(hud.note.fact)}</span>}</div>}
         </div>
       )}
-      {inPlay && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
+      {inPlay && !hud.riding && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
 
       {(inPlay || hud.phase === 'intro') && (
         <div className="cr-tools">
@@ -116,19 +134,11 @@ function Round({ again }: { again: () => void }) {
           </div>
         </Sheet>
       )}
-      {hud.phase === 'soon' && (
-        <Sheet title="The crew can breathe">
-          <p>You did it in {clock(hud.seconds)} with{hud.wrong ? ` ${hud.wrong} wrong ${hud.wrong === 1 ? 'choice' : 'choices'}` : ' no wrong choice'}. The station is full of air again.</p>
-          <p className="cr-equation cr-equation-line"><span>2 H₂O</span><span className="cr-equation-arrow">electricity<i /></span><span>2 H₂ + O₂</span></p>
-          <p>You split {hud.split} H₂O and got {hud.h2} H₂ and {hud.o2} O₂: always twice as much hydrogen as oxygen. That is how the tubes tell you which gas is which.</p>
-          <p>The last job is being built: burn the hydrogen and fly home.</p>
-          <Ends again={again} word="Play again" />
-        </Sheet>
-      )}
+      {hud.phase === 'won' && <Won hud={hud} again={again} />}
       {hud.phase === 'lost' && (
         <Sheet title="Time is up">
-          <p>The station has no air left. {hud.step === 'ice' ? `You brought ${hud.ice} of ${ICE_NEED} loads of ice.` : hud.step === 'power' ? 'The water was in the splitter, but no current was flowing yet.' : hud.step === 'split' ? `You made ${hud.o2} of ${O2_NEED} O₂.` : 'The oxygen was ready, but the hose was not joined yet.'}</p>
-          <p className="cr-lost-tip"><b>Next time:</b> {hud.step === 'ice' ? 'carry 3 loads at a time, and start to brake before you reach the blue ring.' : hud.step === 'power' ? 'join both rods, switch on, then think: what makes ions in water?' : hud.step === 'split' ? 'carry 3 atoms at a time, and remember which rod pulls which atom.' : 'count the lines on the tubes. Which gas do 2 H₂O make more of?'}</p>
+          <p>{hud.step === 'home' ? 'The station flew past your landing place.' : 'The station has no air left.'} {LOST[hud.step].at(hud)}</p>
+          <p className="cr-lost-tip"><b>Next time:</b> {LOST[hud.step].tip}</p>
           <Ends again={again} word="Try again" />
         </Sheet>
       )}
@@ -140,6 +150,29 @@ function Round({ again }: { again: () => void }) {
       )}
       <p className="sr-only" aria-live="polite">{hud.note?.text ?? hud.line}</p>
     </div>
+  );
+}
+
+function Won({ hud, again }: { hud: OxygenHud; again: () => void }) {
+  const why = [
+    { ok: true, text: 'You flew home' },
+    { ok: hud.wrong <= STAR_WRONG, text: hud.wrong ? `${hud.wrong} wrong move${hud.wrong > 1 ? 's' : ''}${hud.wrong > STAR_WRONG ? ` (${STAR_WRONG} or fewer for the star)` : ''}` : 'No wrong moves' },
+    { ok: AIR_TIME - hud.seconds >= STAR_LEFT, text: `At least ${STAR_LEFT / 60} minutes left` },
+  ];
+  return (
+    <Sheet title="Everyone is safe, and you are going home" wide>
+      <div className="cr-stars" role="img" aria-label={`${hud.stars} of 3 stars`}>
+        {why.map((w, i) => <Star key={w.text} className={clsx(w.ok && 'is-on')} style={{ animationDelay: `${0.25 + i * 0.22}s` }} />)}
+      </div>
+      <ul className="cr-why">{why.map((w) => <li key={w.text} className={w.ok ? 'is-ok' : undefined}>{w.text}</li>)}<li className="is-ok">Time used {clock(hud.seconds)}</li></ul>
+      <div className="cr-round-trip">
+        <p className="cr-equation" aria-label="2 water, with electricity, gives 2 hydrogen plus oxygen"><span>2H₂O</span><span className="cr-equation-arrow"><small>electricity</small><i aria-hidden /><small>energy goes in</small></span><span>2H₂ + O₂</span></p>
+        <p className="cr-equation" aria-label="2 hydrogen plus oxygen, with a spark, gives 2 water"><span>2H₂ + O₂</span><span className="cr-equation-arrow"><small>spark</small><i aria-hidden /><small>energy comes out</small></span><span>2H₂O</span></p>
+      </div>
+      <h3>What you just did</h3>
+      <ol className="cr-learned">{LEARNED.map((l) => <li key={l.fact}><span>{l.text}</span><span className="cr-badge">{ncertBadge(l.fact)}</span></li>)}</ol>
+      <Ends again={again} word="Play again" />
+    </Sheet>
   );
 }
 
@@ -185,6 +218,13 @@ function MissionCard({ hud }: { hud: OxygenHud }) {
             <b>{hud.tested}/2</b>
           </p>
           <p className={clsx('cr-lamp', hud.piped && 'is-lit')}><i aria-hidden />{hud.piped ? 'Oxygen flows to the crew' : 'No oxygen for the crew yet'}</p>
+        </> : hud.step === 'home' ? <>
+          <p className="cr-count is-engine">
+            <span>Engine loads</span>
+            <span className="cr-dots" aria-hidden>{Array.from({ length: ENGINE_LOADS }, (_, i) => <i key={i} className={clsx(hud.engine[i] && 'is-in', hud.engine[i] === 'O' && 'is-red')} />)}</span>
+            <b>{hud.engine.length}/{ENGINE_LOADS}</b>
+          </p>
+          <p className={clsx('cr-lamp', hud.riding && 'is-lit')}><i aria-hidden />{hud.riding ? 'The engine burns' : 'The engine is off'}</p>
         </> : hud.step !== 'ice' ? <>
           <p className="cr-count is-cable">
             <span>Cables</span>
@@ -227,8 +267,8 @@ function Keys({ hud, down, press }: { hud: OxygenHud; down: ReadonlySet<string>;
         {key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
         {key('drop', 'X', 'Drop', false, 'KeyX')}
       </div>
-      <div className={clsx('cr-hold', (hud.step === 'power' || hud.step === 'pipe') && 'is-one')} aria-label={hud.step === 'split' ? `Carrying ${hud.atoms.join(', ') || 'nothing'}` : hud.step === 'ice' ? `Carrying ${hud.cargo} of 3` : `Carrying ${hud.hold ? HOLDS[hud.hold] : 'nothing'}`}>
-        {hud.step === 'split' ? [0, 1, 2].map((i) => <span key={i} className={clsx('cr-slot', hud.atoms[i] && 'is-atom', hud.atoms[i] === 'O' && 'is-red')}>{hud.atoms[i]}</span>)
+      <div className={clsx('cr-hold', (hud.step === 'power' || hud.step === 'pipe') && 'is-one')} aria-label={hud.step === 'split' || hud.step === 'home' ? `Carrying ${hud.atoms.map((a) => (hud.step === 'home' ? `${a}₂` : a)).join(', ') || 'nothing'}` : hud.step === 'ice' ? `Carrying ${hud.cargo} of 3` : `Carrying ${hud.hold ? HOLDS[hud.hold] : 'nothing'}`}>
+        {hud.step === 'split' || hud.step === 'home' ? [0, 1, 2].map((i) => <span key={i} className={clsx('cr-slot', hud.atoms[i] && 'is-atom', hud.atoms[i] === 'O' && 'is-red')}>{hud.atoms[i]}{hud.step === 'home' && hud.atoms[i] && '₂'}</span>)
           : hud.step !== 'ice' ? <span className={clsx('cr-slot', hud.hold && 'is-tool', hud.hold === '+' && 'is-plus', hud.hold === '-' && 'is-minus')}>{hud.hold && HOLDS[hud.hold]}</span> : [0, 1, 2].map((i) => <span key={i} className={clsx('cr-slot', i < hud.cargo && 'is-ice')}>{i < hud.cargo ? 'Ice' : ''}</span>)}
         <small>On board</small>
       </div>

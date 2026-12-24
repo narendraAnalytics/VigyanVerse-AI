@@ -133,6 +133,18 @@ export class Sound {
   step(): void { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, i * 0.09, 0.5, 0.15, 'triangle')); }
   win(): void { [392, 494, 587, 784, 988, 1175].forEach((f, i) => { this.tone(f, i * 0.12, 1.5, 0.14, 'triangle'); this.tone(f * 2, i * 0.12 + 0.03, 1, 0.045); }); }
 
+  /** The ship's engine: deep, soft noise that swells and fades (never a held tone). */
+  rocket(): void {
+    const { ctx, out } = this;
+    if (!ctx || !out) return;
+    const len = 11, n = ctx.sampleRate * len, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0, v = 0; i < n; i++) { v = (v + 0.03 * (Math.random() * 2 - 1)) / 1.03; d[i] = v * 3; }
+    const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    src.buffer = buf; low.type = 'lowpass'; low.frequency.setValueAtTime(160, t); low.frequency.linearRampToValueAtTime(620, t + 2.5); low.frequency.linearRampToValueAtTime(180, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.42, t + 1.6); g.gain.setValueAtTime(0.42, t + 5); g.gain.linearRampToValueAtTime(0, t + len);
+    src.connect(low).connect(g).connect(out); src.start(t);
+  }
+
   timeUp(): void { [392, 329.63, 261.63, 196].forEach((f, i) => this.tone(f, i * 0.28, 1.3, 0.13)); }
   tick(): void { this.tone(784, 0, 0.09, 0.07); }
 
