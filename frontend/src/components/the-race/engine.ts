@@ -3,20 +3,22 @@
 // them. Job 1 (blood.ts): swim into the blood vessel, take food and oxygen from the stream, bring them into the cell. A wrong
 // load is sent back and the reason is told. The arrow shows the way, never which load is right. Job 2 (glucose.ts): break the glucose in the right place,
 // into two equal pieces. Job 3 (mito.ts): feed the big mitochondrion and start it. Job 4
-// (atp.ts): join ADP and phosphate with that energy. Job 5 comes next.
+// (atp.ts): join ADP and phosphate with that energy. Job 5 (win.ts): ATP to
+// the fibres, carbon dioxide to the blood; then the last sprint, the stars and the result.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RACE_TIME, raceHud, type RaceHud } from '@/lib/race-store';
-import type { FactId } from '@/lib/cell-rescue-store';
+import { RACE_STAR_LEFT, RACE_STAR_WRONG, RACE_TIME, raceHud, type RaceHud } from '@/lib/race-store';
+import { saveResult, type FactId } from '@/lib/cell-rescue-store';
 import { Sound } from '../cell-rescue/sound';
 import { KEEP, glowTexture, makeProbe, nameTag, shared } from '../cell-rescue/world';
 import { BloodJob, HOLD, LOAD_NAME } from './blood';
 import { GlucoseJob } from './glucose';
 import { MitoJob } from './mito';
 import { AtpJob } from './atp';
+import { WinJob } from './win';
 import { SHOES_SECONDS, ShoesOpening } from './shoes';
 import { BLOOD_Z, Blood, CELL, FOG_COLOR, HERO, NUCLEI, RODS, SHORTER, makeCell, makeFibres, makeGround, makeHero, makeMitochondria, makeNeighbours, makeNuclei, makeTendons, noiseTexture, profile, u } from './world';
 
@@ -29,7 +31,8 @@ const LINE = {
   atp: 'The muscle can use this energy only when it is stored in ATP. Find the parts of ATP in the cell, and charge them where the energy is.',
   more: 'One ATP is charged, like a full battery. The muscle needs two more.',
   last: 'Two are charged. One more!',
-  win: 'The ATP is charged and ready. Next, the fibres need it to pull.',
+  win: 'The last part of the race! Use the ATP to make the muscle pull, and clear the waste gas out of the cell.',
+  finish: 'Everything is where it belongs. Here comes the finish line!',
 };
 /** Behind this line the probe is in the blood stream; in front of the second one it is well inside the cell. */
 const IN_BLOOD = -11.3, IN_CELL = -8.4;
@@ -101,6 +104,10 @@ export class RaceEngine {
   private readonly job2: GlucoseJob;
   private readonly job3: MitoJob;
   private readonly job4: AtpJob;
+  private readonly job5: WinJob;
+  /** the last sprint: seconds since it began, or -1, and where the runner was */
+  private sprint = -1;
+  private sprintFrom = 0;
   private actAgain = 0;
   /** seconds since the first move */
   private clock = 0;
@@ -193,10 +200,23 @@ export class RaceEngine {
       say: (tone, text, fact) => this.say(tone, text, fact), burst: (at, color, k, speed) => this.burst(at, color, k, speed),
       changed: () => raceHud.set({ cargo: this.job4.cargo, atp: this.job4.charged, wrong: this.wrong, line: [LINE.atp, LINE.more, LINE.last, LINE.win][this.job4.charged] }),
       done: () => {
-        this.clockOn = false; // job 5 is not built yet
         this.sound.step();
         raceHud.set({ step: 'win', line: LINE.win });
+        const { atp, parts } = this.job4.giveAway();
+        this.job5.start(atp, parts, this.job3.giveAway());
         this.say('good', 'Three ATP are ready. A real cell never stops making them: ATP fuels all its other work.', 'atpFuel');
+      },
+    });
+
+    this.job5 = new WinJob({
+      scene: this.scene, sound: this.sound, pull: () => this.fullPull(), pulling: () => this.strong > 0.5,
+      say: (tone, text, fact) => this.say(tone, text, fact), burst: (at, color, k, speed) => this.burst(at, color, k, speed),
+      changed: () => raceHud.set({ cargo: this.job5.cargo, used: this.job5.used, out: this.job5.out, wrong: this.wrong }),
+      done: () => {
+        this.clockOn = false; this.keys.clear(); this.pointer = null;
+        this.sprint = 0; this.sprintFrom = this.far;
+        this.sound.crowd();
+        raceHud.set({ phase: 'finish', line: LINE.finish, prompt: null, seconds: Math.floor(this.clock) });
       },
     });
 
@@ -236,7 +256,7 @@ export class RaceEngine {
     r.domElement.addEventListener('pointermove', this.onPointerMove);
     r.domElement.addEventListener('webglcontextlost', this.onLost);
 
-    raceHud.set({ phase: this.shoes ? 'shoes' : 'intro', shot: 0, step: 'blood', line: LINE.blood, pace: 0.3, far: 0, cargo: [], glucose: 0, o2: 0, mito: { pyruvate: 0, o2: 0, broken: 0, gas: 0 }, atp: 0, wrong: 0, prompt: null, note: null, seconds: 0 });
+    raceHud.set({ phase: this.shoes ? 'shoes' : 'intro', shot: 0, step: 'blood', line: LINE.blood, pace: 0.3, far: 0, cargo: [], glucose: 0, o2: 0, mito: { pyruvate: 0, o2: 0, broken: 0, gas: 0 }, atp: 0, used: 0, out: 0, stars: 0, wrong: 0, prompt: null, note: null, seconds: 0 });
     this.sound.muted = raceHud.get().muted;
     this.sound.start(); // the student has just pressed Play
     if (this.shoes) this.sound.crowd();
@@ -276,12 +296,12 @@ export class RaceEngine {
     const { phase, muted } = raceHud.get(), code = e.code;
     if (!/^(Key[WASDXPM]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Escape)$/.test(code) || e.ctrlKey || e.metaKey || e.altKey) return;
     // in a box Space must still press the focused button
-    if (code === 'Space' && (phase === 'paused' || phase === 'lost') && e.target instanceof HTMLButtonElement) return;
+    if (code === 'Space' && (phase === 'paused' || phase === 'lost' || phase === 'won') && e.target instanceof HTMLButtonElement) return;
     e.preventDefault(); e.stopPropagation(); // the book behind must not turn its pages with the arrow keys
     if (e.repeat) return;
     this.o.onKey(code, true);
     this.sound.start();
-    if (phase === 'lost') return;
+    if (phase === 'lost' || phase === 'won' || phase === 'finish') return;
     if (code === 'Escape' || code === 'KeyP') { this.pause(phase !== 'paused'); return; }
     if (code === 'KeyM') { this.setMuted(!muted); return; }
     if (phase === 'shoes' || phase === 'intro') this.endIntro();
@@ -324,18 +344,18 @@ export class RaceEngine {
   private quiet(): void { this.noteOff = 0; raceHud.set({ note: null }); }
   private burst(at: THREE.Vector3, color: string, n: number, speed = 5): void { for (let i = 0; i < (this.o.low ? n / 2 : n); i++) this.spark(at.clone(), speed, color); }
 
-  private get wrong(): number { return this.job.wrong + this.job2.wrong + this.job3.wrong + this.job4.wrong; }
+  private get wrong(): number { return this.job.wrong + this.job2.wrong + this.job3.wrong + this.job4.wrong + this.job5.wrong; }
   private get inBlood(): boolean { return this.pos.z < IN_BLOOD; }
   private get canGive(): boolean { return this.job.held.length > 0 && this.pos.z > IN_CELL; }
 
-  private letGo(): void { const { step } = raceHud.get(); if (step === 'blood') this.job.drop(); else if (step === 'glucose') this.job2.drop(); else if (step === 'mito') this.job3.drop(); else if (step === 'atp') this.job4.drop(); }
+  private letGo(): void { const { step } = raceHud.get(); if (step === 'blood') this.job.drop(); else if (step === 'glucose') this.job2.drop(); else if (step === 'mito') this.job3.drop(); else if (step === 'atp') this.job4.drop(); else this.job5.drop(); }
   private act(): void {
     this.actAgain = 0.26;
     const { step } = raceHud.get();
     if (step === 'glucose') { this.job2.act(this.pos); return; }
     if (step === 'mito') { this.job3.act(this.pos); return; }
     if (step === 'atp') { this.job4.act(this.pos); return; }
-    if (step !== 'blood') { this.fullPull(); return; }
+    if (step === 'win') { this.job5.act(this.pos); return; }
     if (this.canGive) {
       const wrong = this.job.wrong;
       this.job.give(this.pos);
@@ -366,13 +386,25 @@ export class RaceEngine {
     if (left <= 0) this.timeUp();
   }
 
-  /** One full pull of the fibres. Only while job 5 is not built: Space shows it after job 4. */
+  /** The last sprint: the fibres pull again and again until the runner is over the line. */
+  private runSprint(dt: number): void {
+    if (this.sprint < 0) return;
+    this.sprint += dt;
+    this.far = THREE.MathUtils.lerp(this.sprintFrom, 1, smooth(this.sprint / 4.6));
+    if (this.strong < 0.5 && this.sprint < 4.4) this.fullPull();
+    if (this.sprint < 5.4) return;
+    this.sprint = -1;
+    const seconds = Math.floor(this.clock), stars = 1 + (this.wrong <= RACE_STAR_WRONG ? 1 : 0) + (RACE_TIME - seconds >= RACE_STAR_LEFT ? 1 : 0);
+    this.sound.win(); saveResult(3, { stars, seconds });
+    this.noteOff = 0; raceHud.set({ phase: 'won', stars, seconds, note: null, prompt: null });
+  }
+
+  /** One full pull of the fibres. */
   private fullPull(): void {
     if (this.strong > 0.5) return;
     this.strong = 1; this.stepAt = 0; this.pulls += 1;
     this.sound.give(this.pulls);
     for (const [z, y, r] of RODS) for (let i = 0; i < 5; i++) this.spark(new THREE.Vector3((Math.random() - 0.5) * 34, y + r, z), 1.6, i % 2 ? '#ffb35c' : '#ff6a4a');
-    if (this.pulls === 1) this.say('info', 'Look at the ends of the cell: the fibres get shorter, and the whole cell gets shorter with them.');
   }
   private dash(): void {
     if (this.dashWait > 0) return;
@@ -426,16 +458,18 @@ export class RaceEngine {
     this.job2.update(dt, this.time, this.probe.group, this.yaw, playing);
     this.job3.update(dt, this.time, this.hero.group, this.probe.group, this.yaw, playing);
     this.job4.update(dt, this.time, this.hero.group, this.probe.group, this.yaw, playing && raceHud.get().step === 'atp');
+    this.job5.update(dt, this.time, this.stream, this.probe.group, this.yaw, playing);
+    this.runSprint(dt);
     this.moveSparks(dt);
     this.moveCamera(dt);
     if (playing) this.runClock(dt);
     // holding Space gives one load after the other, but takes only one at a time
-    const more = raceHud.get().step === 'blood' ? this.canGive : raceHud.get().step === 'mito' && this.job3.canPut(this.pos);
+    const more = raceHud.get().step === 'blood' ? this.canGive : raceHud.get().step === 'mito' ? this.job3.canPut(this.pos) : raceHud.get().step === 'win' && this.job5.canGive(this.pos);
     if (playing && more && this.keys.has('Space') && (this.actAgain -= dt) <= 0) this.act();
     this.guide(raceHud.get().phase === 'play');
     if (this.noteOff && this.time > this.noteOff) { this.noteOff = 0; raceHud.set({ note: null }); }
-    if (playing) {
-      this.far = Math.min(1, this.far + (dt * (0.35 + this.pace)) / 420);
+    if (playing || this.sprint >= 0) { // the last sprint must be seen on the track too
+      if (playing) this.far = Math.min(0.9, this.far + (dt * (0.35 + this.pace)) / 420);
       const h = raceHud.get(), pace = Math.round(this.pace * 20) / 20, far = Math.round(this.far * 400) / 400;
       const patch: Partial<RaceHud> = {}, sec = Math.floor(this.clock);
       if (pace !== h.pace) patch.pace = pace;
@@ -447,12 +481,12 @@ export class RaceEngine {
 
   /** The runner's steps: quick pull, slow letting go. The whole cell answers. */
   private moveMuscle(dt: number): void {
-    this.pace = damp(this.pace, this.strong > 0.5 ? 0.95 : 0.3, 1.1, dt);
+    this.pace = damp(this.pace, this.sprint >= 0 ? 1 : this.strong > 0.5 ? 0.95 : 0.3 + 0.17 * this.job5.used, 1.1, dt); // every ATP makes the runner faster
     const before = this.stepAt;
-    this.stepAt = (this.stepAt + dt / (this.strong > 0.5 ? 1.7 : 1.35 - 0.5 * this.pace)) % 1;
+    this.stepAt = (this.stepAt + dt / (this.sprint >= 0 ? 1.05 : this.strong > 0.5 ? 1.7 : 1.35 - 0.5 * this.pace)) % 1;
     if (this.stepAt < before) { this.strong = 0; }
     const shape = smooth(this.stepAt / 0.22) * (1 - smooth((this.stepAt - 0.36) / 0.56));
-    const power = this.strong > 0.5 ? 1 : this.o.reduced ? 0.08 : 0.24;
+    const power = this.strong > 0.5 ? 1 : this.o.reduced ? 0.08 : 0.24 + 0.09 * this.job5.used;
     this.pull = shape * power;
     u.uPull.value = this.pull;
     for (const t of this.tendons.children) t.position.x = t.userData.side * CELL.long * (1 - SHORTER * this.pull);
@@ -555,8 +589,8 @@ export class RaceEngine {
 
   private guide(playing: boolean): void {
     const hush = raceHud.get().step === 'glucose' && this.job2.state !== 'wait'; // job 2 shows its own names
-    const feed = raceHud.get().step === 'mito' || raceHud.get().step === 'atp'; // the fibres' name would lie under the prompt
-    const own = raceHud.get().step === 'atp' && (this.job4.carrying || this.job4.running); // job 4 names its two places itself
+    const feed = raceHud.get().step === 'mito' || raceHud.get().step === 'atp' || raceHud.get().step === 'win'; // the fibres' name would lie under the prompt
+    const own = this.job5.carrying || (raceHud.get().step === 'atp' && (this.job4.carrying || this.job4.running)); // jobs 4 and 5 name their two places themselves
     this.names.forEach((n, i) => {
       const at = n.at(), d = Math.hypot(at.x - this.pos.x, at.z - this.pos.z), m = n.tag.material;
       n.tag.position.copy(at);
@@ -564,8 +598,8 @@ export class RaceEngine {
     });
     // the arrow shows the way to the blood and back, never which load to take
     const blood = playing && raceHud.get().step === 'blood', load = this.job.held.length;
-    const two = playing && raceHud.get().step === 'glucose' ? this.job2 : null, three = playing && raceHud.get().step === 'mito' ? this.job3 : null, four = playing && raceHud.get().step === 'atp' ? this.job4 : null;
-    const goal = four ? four.goal(this.pos, this.hero.group.position) : three ? three.goal(this.pos) : two ? (two.goal && this.pos.distanceTo(two.goal) > 3.4 ? two.goal : null) : !blood ? null : load >= Math.min(HOLD, this.job.left) ? CELL_SPOT : this.inBlood || (load && this.canGive) ? null : VESSEL_SPOT;
+    const two = playing && raceHud.get().step === 'glucose' ? this.job2 : null, three = playing && raceHud.get().step === 'mito' ? this.job3 : null, four = playing && raceHud.get().step === 'atp' ? this.job4 : null, five = playing && raceHud.get().step === 'win' ? this.job5 : null;
+    const goal = five ? five.goal(this.pos) : four ? four.goal(this.pos, this.hero.group.position) : three ? three.goal(this.pos) : two ? (two.goal && this.pos.distanceTo(two.goal) > 3.4 ? two.goal : null) : !blood ? null : load >= Math.min(HOLD, this.job.left) ? CELL_SPOT : this.inBlood || (load && this.canGive) ? null : VESSEL_SPOT;
     this.ring.visible = this.column.visible = !!goal; this.arrow.visible = false;
     if (goal) {
       this.ring.position.set(goal.x, -0.2, goal.z); this.column.position.set(goal.x, 3.1, goal.z);
@@ -582,10 +616,10 @@ export class RaceEngine {
       const m = this.inBlood ? this.job.near(this.pos) : null;
       if (this.canGive) text = `Give ${LOAD_NAME[this.job.held[0].kind]} to the cell`;
       else if (m) { at = m.at; text = load >= HOLD ? 'Full: bring these into the cell' : `Take ${LOAD_NAME[m.kind]}`; }
-    } else if (two || three || four) {
-      const p = (two ?? three ?? four)!.prompt(this.pos);
+    } else if (two || three || four || five) {
+      const p = (two ?? three ?? four ?? five)!.prompt(this.pos);
       if (p) { text = p.text; at = p.at; }
-    } else if (playing && this.strong < 0.5 && !this.pulls) text = 'See the fibres pull';
+    }
     if (raceHud.get().prompt !== text) raceHud.set({ prompt: text });
     if (text) {
       const p = this.tmp.set(at.x, -0.4, at.z + 1.6).project(this.camera), c = this.renderer.domElement;
@@ -601,9 +635,11 @@ export class RaceEngine {
     const choose = this.job2.carrying, chain = raceHud.get().step === 'glucose' && !choose && this.job2.state !== 'wait';
     const work = (this.job3.running || this.job4.running) && this.pos.distanceTo(HERO) < 13; // the breakdown, the charging: a closer look, clear of the notes at the top
     if (work) aim.x = HERO.x - 1.4;
+    const end = this.sprint >= 0 || raceHud.get().phase === 'won'; // the whole cell, pulling
+    if (end) aim.x = 0;
     if (choose) aim.x = clamp(aim.x, -2.5, 0.5);
-    this.wide = damp(this.wide, choose ? 1.2 : work ? 0.84 : 1, 2.4, dt);
-    aim.z = work ? 0.4 : this.inBlood ? -15.2 : (raceHud.get().step === 'mito' || raceHud.get().step === 'atp') && this.job3.atMito(this.pos) ? Math.min(-0.4, aim.z - 2.2) : choose ? -5 : chain ? -1.4 : clamp(aim.z - 2.2, -12, 2.4);
+    this.wide = damp(this.wide, choose ? 1.2 : end ? 1.3 : work ? 0.84 : 1, 2.4, dt);
+    aim.z = end ? -1 : work ? 0.4 : this.inBlood ? -15.2 : (raceHud.get().step === 'mito' || raceHud.get().step === 'atp') && this.job3.atMito(this.pos) ? Math.min(-0.4, aim.z - 2.2) : choose ? -5 : chain ? -1.4 : clamp(aim.z - 2.2, -12, 2.4);
     this.focus.x = damp(this.focus.x, aim.x, 3.2, dt); this.focus.z = damp(this.focus.z, aim.z, 3.2, dt);
     u.uFocus.value.copy(this.focus);
     let up = 17 * wide * this.wide, back = 14.6 * wide * this.wide, side = 0;

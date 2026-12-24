@@ -80,6 +80,12 @@ export class AtpJob {
   }
 
   start(): void { this.on = true; this.h.mito.names = false; for (const m of this.items) if (m.kind !== 'atp') { m.state = 'free'; m.g.position.copy(m.home); m.g.visible = true; } }
+  /** Job 5 takes the charged ATP, and the parts they fall into again (ADP, phosphate, ADP, ...). */
+  giveAway(): { atp: Item[]; parts: Item[] } {
+    const of = (k: Kind) => this.items.filter((m) => m.kind === k), atp = of('atp'), p = of('phosphate');
+    for (const m of atp) m.state = 'off';
+    return { atp, parts: of('adp').flatMap((m, i) => [m, p[i]]) };
+  }
   get running(): boolean { return this.t >= 0; }
   get carrying(): boolean { return this.on && this.held.length > 0; }
   get cargo(): Cargo[] { return this.held.map((m) => m.kind as Cargo); }

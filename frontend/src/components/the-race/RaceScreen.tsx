@@ -5,9 +5,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Check, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
-import { clock, ncertBadge } from '@/lib/cell-rescue-store';
-import { ATP_LOADS, O2_EACH, O2_LOADS, RACE_TIME, raceHud, type Cargo, type RaceHud, type RaceStep } from '@/lib/race-store';
+import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
+import { clock, ncertBadge, type FactId } from '@/lib/cell-rescue-store';
+import { ATP_LOADS, CO2_LOADS, O2_EACH, O2_LOADS, RACE_STAR_LEFT, RACE_STAR_WRONG, RACE_TIME, raceHud, type Cargo, type RaceHud, type RaceStep } from '@/lib/race-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -65,7 +65,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
   // dev only: read the state from the console, for screenshots
   useEffect(() => { if (process.env.NODE_ENV !== 'production') (window as unknown as { __race?: unknown }).__race = engine; }, []);
 
-  const inPlay = hud.phase === 'play' || hud.phase === 'paused';
+  const inPlay = hud.phase === 'play' || hud.phase === 'paused' || hud.phase === 'finish';
   return (
     <div ref={root} className="cr-root is-race" role="dialog" aria-modal="true" aria-label="The Race, mission 3" tabIndex={-1}>
       <div ref={host} className="cr-host" />
@@ -110,7 +110,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
       )}
       {inPlay && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
 
-      {hud.phase !== 'broken' && hud.phase !== 'lost' && (
+      {hud.phase !== 'broken' && hud.phase !== 'lost' && hud.phase !== 'won' && (
         <div className="cr-tools">
           {inPlay && <TimeLeft hud={hud} />}
           <Tool label={hud.muted ? 'Sound on (M)' : 'Sound off (M)'} onClick={() => engine.current?.setMuted(!hud.muted)}>{hud.muted ? <VolumeX /> : <Volume2 />}</Tool>
@@ -130,6 +130,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
           </div>
         </Sheet>
       )}
+      {hud.phase === 'won' && <Won hud={hud} again={again} />}
       {hud.phase === 'lost' && <TimeUp hud={hud} again={again} />}
       {hud.phase === 'broken' && (
         <Sheet title="The 3D view could not start">
@@ -202,7 +203,12 @@ function MissionCard({ hud }: { hud: RaceHud }) {
         </div>
       )}
       {hud.step === 'atp' && <div className="cr-counts"><Count cls="is-energy" name="ATP charged" n={hud.atp} of={ATP_LOADS} /></div>}
-      {hud.step === 'win' && <p className="rc-soon">Jobs 1 to 4 are done! Job 5 is not built yet, so the clock has stopped.</p>}
+      {hud.step === 'win' && (
+        <div className="cr-counts">
+          <Count cls="is-energy" name="ATP used" n={hud.used} of={ATP_LOADS} />
+          <Count cls="is-waste" name="CO₂ cleared" n={hud.out} of={CO2_LOADS} />
+        </div>
+      )}
     </section>
   );
 }
@@ -220,8 +226,40 @@ function Count({ cls, name, n, of }: { cls: string; name: string; n: number; of:
 }
 
 function TimeLeft({ hud }: { hud: RaceHud }) {
-  const left = RACE_TIME - hud.seconds, runs = hud.step !== 'win';
+  const left = RACE_TIME - hud.seconds, runs = hud.phase !== 'finish';
   return <span className={clsx('cr-clock', runs && left <= 60 && 'is-soon', runs && left <= 20 && 'is-last')}><small>Time left</small>{clock(left)}</span>;
+}
+
+/** The five things the student did, each with its textbook page. */
+const LEARNED: { text: string; fact: FactId }[] = [
+  { text: 'The blood brought glucose in its plasma, and oxygen on its red blood cells.', fact: 'redOxygen' },
+  { text: 'In the cytoplasm, one glucose became two pyruvates.', fact: 'glucoseBreak' },
+  { text: 'In the mitochondrion, with oxygen, pyruvate became carbon dioxide and water.', fact: 'pyruvateCo2' },
+  { text: 'The energy that came out made ATP from ADP and phosphate.', fact: 'atpMake' },
+  { text: 'The muscle used the ATP to pull.', fact: 'atpMuscle' },
+];
+
+function Won({ hud, again }: { hud: RaceHud; again: () => void }) {
+  const why = [
+    { ok: true, text: 'The runner won the race' },
+    { ok: hud.wrong <= RACE_STAR_WRONG, text: hud.wrong ? `${hud.wrong} wrong move${hud.wrong > 1 ? 's' : ''}${hud.wrong > RACE_STAR_WRONG ? ` (${RACE_STAR_WRONG} or fewer for the star)` : ''}` : 'No wrong moves' },
+    { ok: RACE_TIME - hud.seconds >= RACE_STAR_LEFT, text: 'At least 1 minute left' },
+  ];
+  return (
+    <Sheet title="You won the race!" wide>
+      <div className="cr-stars" role="img" aria-label={`${hud.stars} of 3 stars`}>
+        {why.map((w, i) => <Star key={w.text} className={clsx(w.ok && 'is-on')} style={{ animationDelay: `${0.25 + i * 0.22}s` }} />)}
+      </div>
+      <ul className="cr-why">{why.map((w) => <li key={w.text} className={w.ok ? 'is-ok' : undefined}>{w.text}</li>)}<li className="is-ok">Time used {clock(hud.seconds)}</li></ul>
+      <p className="cr-equation" aria-label="Glucose plus 6 oxygen gives 6 carbon dioxide plus 6 water plus energy"><span>C₆H₁₂O₆ + 6O₂</span><span className="cr-equation-arrow"><small>in the cell</small><i aria-hidden /><small>respiration</small></span><span>6CO₂ + 6H₂O + energy</span></p>
+      <h3>What you just did</h3>
+      <ol className="cr-learned">{LEARNED.map((l) => <li key={l.fact}><span>{l.text}</span><span className="cr-badge">{ncertBadge(l.fact)}</span></li>)}</ol>
+      <div className="cr-row">
+        <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Play again</button>
+        <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
+      </div>
+    </Sheet>
+  );
 }
 
 /** The five minutes are over: what is done, where it stopped, one tip, and a kind word (owner 2026-12-24). */
@@ -234,7 +272,7 @@ function TimeUp({ hud, again }: { hud: RaceHud; again: () => void }) {
         {STEPS.map((s, i) => (
           <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
             <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
-            <span>{s.text}{i === at && s.id === 'blood' && <small>food {hud.glucose} of 1, gas {hud.o2} of {O2_LOADS}</small>}{i === at && s.id === 'mito' && <small>{hud.mito.broken} of 2 pyruvates broken down</small>}{i === at && s.id === 'atp' && <small>{hud.atp} of {ATP_LOADS} ATP charged</small>}</span>
+            <span>{s.text}{i === at && s.id === 'blood' && <small>food {hud.glucose} of 1, gas {hud.o2} of {O2_LOADS}</small>}{i === at && s.id === 'mito' && <small>{hud.mito.broken} of 2 pyruvates broken down</small>}{i === at && s.id === 'atp' && <small>{hud.atp} of {ATP_LOADS} ATP charged</small>}{i === at && s.id === 'win' && <small>ATP used {hud.used} of {ATP_LOADS}, CO₂ cleared {hud.out} of {CO2_LOADS}</small>}</span>
             <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
           </li>
         ))}
@@ -244,6 +282,7 @@ function TimeUp({ hud, again }: { hud: RaceHud; again: () => void }) {
       {hud.step === 'glucose' && <p className="cr-lost-tip"><b>Next time:</b> Ask yourself: can a big glucose go into the mitochondrion, or must it be broken first? Then count the carbon atoms.</p>}
       {hud.step === 'mito' && <p className="cr-lost-tip"><b>Next time:</b> {hud.mito.gas > 1 ? 'Carry 3 loads on every trip, and hold Space at the mitochondrion to put them all in.' : 'The mitochondrion cannot work on pyruvate alone. Think of the gas you took from the red blood cells.'}</p>}
       {hud.step === 'atp' && <p className="cr-lost-tip"><b>Next time:</b> {hud.atp ? 'Pick up the next two parts on your way back, so that no trip is empty.' : 'ATP is made of two parts. Take both, then go where the energy is.'}</p>}
+      {hud.step === 'win' && <p className="cr-lost-tip"><b>Next time:</b> Carry 3 loads on every trip. Energy goes to what must pull, and waste goes to what can carry it away.</p>}
       <p className="cr-cheer">Good try! You know the way now, so the next race will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
@@ -269,7 +308,7 @@ function Keys({ hud, down, press }: { hud: RaceHud; down: ReadonlySet<string>; p
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
         <span className="cr-key-name">Move</span>
-        {key('act', 'Space', hud.step === 'win' ? 'One full pull' : 'Take / give', 'cr-cap-wide', 'Space')}
+        {key('act', 'Space', 'Take / give', 'cr-cap-wide', 'Space')}
         {key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
         {key('drop', 'X', 'Drop', '', 'KeyX')}
       </div>

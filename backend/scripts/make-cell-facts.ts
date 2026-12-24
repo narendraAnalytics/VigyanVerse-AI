@@ -55,6 +55,9 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   atpMake: { search: 'energy released respiration used to make ATP molecule from ADP and inorganic phosphate', quote: 'is used to make an ATP molecule from ADP and inorganic phosphate' },
   atpMuscle: { search: 'ATP can be used in the cells for the contraction of muscles protein synthesis', quote: 'ATP can be used in the cells for the contraction of muscles' },
   atpFuel: { search: 'energy released during cellular respiration immediately used to synthesise ATP fuel all other activities', quote: 'immediately used to synthesise a molecule called ATP which is used to fuel all other activities in the cell' },
+  // The Race, job 5
+  atpBreak: { search: 'terminal phosphate linkage in ATP broken using water energy released', quote: 'When the terminal phosphate linkage in ATP is broken using water' },
+  muscleShort: { search: 'muscle cells move by changing their shape so that they shorten', quote: 'muscle cells will move by changing their shape so that they shorten' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

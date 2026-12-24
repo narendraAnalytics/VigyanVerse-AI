@@ -123,6 +123,7 @@ export function Tips({ mission = 1 }: { mission?: number }) {
       <li><b>You have 5 minutes.</b> The race does not wait. When the time is over, the game stops, and you can try again.</li>
       <li><b>Look at the track</b> at the top: more energy in the cell makes the runner faster.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
+      <li><b>3 stars:</b> win the race, at most 2 wrong moves, and at least 1 minute left.</li>
     </ul>
   );
   return (

@@ -111,6 +111,9 @@ export class MitoJob {
   /** Job 4 takes energy out: the folds flash, then they are a little darker than before. */
   spend(part: number): void { this.spent = part; this.surge = 1; }
 
+  /** Job 5 takes the waiting carbon dioxide. */
+  giveAway(): Item[] { const all = this.items.filter((m) => m.kind === 'co2' && m.state !== 'off'); for (const m of all) m.state = 'off'; return all; }
+
   get running(): boolean { return this.t >= 0; }
   /** Inside, or just on its way in. */
   private inside(kind: 'pyruvate' | 'o2'): number { return this.items.reduce((n, m) => n + (m.kind === kind && (m.state === 'in' || (m.state === 'fly' && m.slot >= 0)) ? 1 : 0), 0); }
