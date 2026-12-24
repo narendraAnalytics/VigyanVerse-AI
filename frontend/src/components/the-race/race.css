@@ -31,5 +31,9 @@
   @keyframes rc-arm { 0%, 100% { transform: rotate(48deg); } 50% { transform: rotate(-38deg); } }
   .rc-soon { margin-top: 9px; padding-top: 7px; border-top: 1px dashed #d5c193; font-size: 0.82rem; line-height: 1.35; color: #6a5a41; }
 
+  .is-food .cr-dots .is-in { background: #e0a21c; } .is-food .cr-dots i { max-width: 34px; }
+  .cr-slot.is-glucose, .cr-slot.is-urea { border: 2px solid #fff3d8; transform: scale(1.06); }
+  .cr-slot.is-glucose { background: #ffd968; font-size: 0.6rem; } .cr-slot.is-urea { background: #a9c1ff; } .is-race .cr-slot.is-co2 { background: #cfcbe0; }
+
   @media (max-width: 720px) { .cr-title.rc-title { padding: 0 6vw 34vh; } .rc-track p { min-width: 0; } }
 }

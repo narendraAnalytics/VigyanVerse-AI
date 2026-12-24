@@ -344,7 +344,7 @@ export type Kind = 'co2' | 'water' | 'o2';
 const ball = new THREE.SphereGeometry(1, 20, 16);
 const stick = new THREE.CylinderGeometry(0.085, 0.085, 1, 8);
 const atom = (color: string, glow: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.32, emissive: color, emissiveIntensity: glow });
-const ATOMS = { C: atom('#3b4252', 0.35), O: atom('#f0443a', 0.42), H: atom('#f7f3ea', 0.32) };
+const ATOMS = { C: atom('#3b4252', 0.35), O: atom('#f0443a', 0.42), H: atom('#f7f3ea', 0.32), N: atom('#3f6df0', 0.42) };
 const stickMat = new THREE.MeshStandardMaterial({ color: '#d9d4c4', roughness: 0.5, emissive: '#d9d4c4', emissiveIntensity: 0.15 });
 /** Shared shapes: never disposed with one game (they are tiny and used again on "Play again"). */
 export const KEEP = new Set<unknown>([ball, stick, stickMat, ...Object.values(ATOMS)]);
@@ -380,6 +380,29 @@ export function makeMolecule(kind: Kind): THREE.Group {
       bond(g, o, a); bond(g, o, b);
     }
   }
+  return g;
+}
+
+/** Urea, CO(NH2)2: a waste the blood carries (mission 3). */
+export function makeUrea(): THREE.Group {
+  const g = new THREE.Group(), c = put(g, 'C', 0.36, 0, 0), o = put(g, 'O', 0.32, 0, 0, -0.8);
+  for (const y of [-0.1, 0.1]) bond(g, c, o, y);
+  for (const s of [-1, 1]) {
+    const n = put(g, 'N', 0.33, s * 0.72, 0, 0.42);
+    bond(g, c, n);
+    for (const [x, z] of [[1.16, 0.2], [0.74, 0.92]]) bond(g, n, put(g, 'H', 0.19, s * x, 0, z));
+  }
+  return g;
+}
+
+/** Pyruvate, CH3-CO-COOH: half of a glucose, three carbons (mission 3). */
+export function makePyruvate(): THREE.Group {
+  const g = new THREE.Group(), a = put(g, 'C', 0.4, -1.15, -0.1), b = put(g, 'C', 0.4, 0, 0.12), c = put(g, 'C', 0.4, 1.15, -0.1);
+  bond(g, a, b); bond(g, b, c);
+  for (const [y, z] of [[0.5, 0.45], [0.35, -0.55], [-0.65, 0.05]]) bond(g, a, put(g, 'H', 0.19, -1.6, y, z));
+  const o = put(g, 'O', 0.33, 0, 0.12, -0.95), p = put(g, 'O', 0.33, 1.65, -0.1, -0.8), q = put(g, 'O', 0.33, 1.75, -0.1, 0.66);
+  for (const y of [-0.1, 0.1]) { bond(g, b, o, y); bond(g, c, p, y); }
+  bond(g, c, q); bond(g, q, put(g, 'H', 0.19, 2.2, -0.1, 0.9));
   return g;
 }
 

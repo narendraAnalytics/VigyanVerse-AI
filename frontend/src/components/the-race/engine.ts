@@ -1,18 +1,31 @@
 // The race, mission 3: the game itself (three.js, one class, no React inside the loop). So far: the opening (shoes.ts), the
 // muscle cell (world.ts), swimming in it, and the runner's steps: with every step the fibres shorten and the whole cell with
-// them. The five jobs come next.
+// them. Job 1 (blood.ts): swim into the blood vessel, take food and oxygen from the stream, bring them into the cell. A wrong
+// load is sent back and the reason is told. The arrow shows the way, never which load is right. Job 2 (glucose.ts): break the glucose in the right place,
+// into two equal pieces. Jobs 3 to 5 come next.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { raceHud } from '@/lib/race-store';
+import { RACE_TIME, raceHud, type RaceHud } from '@/lib/race-store';
+import type { FactId } from '@/lib/cell-rescue-store';
 import { Sound } from '../cell-rescue/sound';
 import { KEEP, glowTexture, makeProbe, nameTag, shared } from '../cell-rescue/world';
+import { BloodJob, HOLD, LOAD_NAME } from './blood';
+import { GlucoseJob } from './glucose';
 import { SHOES_SECONDS, ShoesOpening } from './shoes';
 import { BLOOD_Z, Blood, CELL, FOG_COLOR, HERO, NUCLEI, RODS, SHORTER, makeCell, makeFibres, makeGround, makeHero, makeMitochondria, makeNeighbours, makeNuclei, makeTendons, noiseTexture, profile, u } from './world';
 
-const LOOK = 'You are inside one muscle cell in a runner’s leg. The race has started. Swim close to a part to see its name.';
+const LINE = {
+  blood: 'The race has started, and this muscle cell needs energy. Swim into the blood vessel. Bring the food and the gas it needs into the cell.',
+  glucose: 'Glucose is too big to use as it is. Pick it up and take it to the part of the cell where it is broken down. Which ring is right?',
+  cut: 'The ring is open. Count its carbon atoms, and cut it into two equal pieces.',
+  mito: 'One glucose became two pyruvates. Next, they go to the mitochondrion.',
+};
+/** Behind this line the probe is in the blood stream; in front of the second one it is well inside the cell. */
+const IN_BLOOD = -11.3, IN_CELL = -8.4;
+const VESSEL_SPOT = new THREE.Vector3(-3, 0, -13.4), CELL_SPOT = new THREE.Vector3(-2.3, 0, -5.2);
 export interface RaceOptions { host: HTMLElement; promptEl: HTMLElement; low: boolean; reduced: boolean; opening: boolean; onKey: (code: string, down: boolean) => void }
 
 const V = () => new THREE.Vector3();
@@ -70,11 +83,24 @@ export class RaceEngine {
   private pull = 0;
   private beatAt = 0;
   private flow = 0;
+  private stream = 8;
   private pace = 0.3;
   private far = 0;
   private noteId = 0;
   private noteOff = 0;
   private pulls = 0;
+  private readonly job: BloodJob;
+  private readonly job2: GlucoseJob;
+  private actAgain = 0;
+  /** seconds since the first move */
+  private clock = 0;
+  private clockOn = false;
+  private wasIn = false;
+  /** the camera steps back while the student chooses a ring */
+  private wide = 1;
+  private readonly ring: THREE.Mesh;
+  private readonly column: THREE.Mesh;
+  private readonly arrow: THREE.Mesh;
   private readonly focus = new THREE.Vector3(0, 0, 0);
   private readonly tmp = V();
 
@@ -108,6 +134,38 @@ export class RaceEngine {
       this.motes.push({ s, at: new THREE.Vector3((i - 4) * 3.6, 9 + (i % 3) * 1.6, 5 + ((i * 5) % 7) - 3), seed: i * 1.7 });
     }
 
+    // where to go: a ring of light, and the golden arrow beside the probe
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.8, 1.98, 64), new THREE.MeshBasicMaterial({ color: '#ffb62e', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+    this.ring.rotation.x = -Math.PI / 2; this.ring.renderOrder = 6;
+    this.column = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 7, 40, 1, true), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: shared.uTime },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float uTime; varying vec2 vUv; void main() { float a = pow(1.0 - vUv.y, 2.2) * 0.38 * (0.8 + 0.2 * sin(vUv.x * 50.0 + uTime * 2.0)); gl_FragColor = vec4(vec3(1.0, 0.78, 0.32) * a, a); }',
+    }));
+    const tri = new THREE.Shape();
+    tri.moveTo(0, 0.62); tri.lineTo(0.44, -0.3); tri.lineTo(0, -0.08); tri.lineTo(-0.44, -0.3); tri.closePath();
+    this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(tri), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.35, 0.45), transparent: true, depthTest: false, side: THREE.DoubleSide }));
+    this.arrow.renderOrder = 15;
+    this.ring.visible = this.column.visible = this.arrow.visible = false;
+    this.scene.add(this.ring, this.column, this.arrow);
+
+    this.job = new BloodJob({
+      scene: this.scene, glowMap: this.glowMap, blood: this.blood, sound: this.sound,
+      say: (tone, text, fact) => this.say(tone, text, fact), burst: (at, color, k, speed) => this.burst(at, color, k, speed),
+      changed: () => { const j = this.job; raceHud.set({ cargo: j.held.map((m) => m.kind), glucose: j.glucose, o2: j.o2, wrong: j.wrong }); },
+    });
+    this.job2 = new GlucoseJob({
+      scene: this.scene, sound: this.sound, quiet: () => { this.noteOff = 0; raceHud.set({ note: null }); }, handOver: () => this.job.handOver('glucose'),
+      say: (tone, text, fact) => this.say(tone, text, fact), burst: (at, color, k, speed) => this.burst(at, color, k, speed),
+      changed: () => raceHud.set({ cargo: this.job2.carrying ? ['glucose'] : [], wrong: this.job.wrong + this.job2.wrong, line: this.job2.state === 'cut' ? LINE.cut : LINE.glucose }),
+      done: () => {
+        this.clockOn = false; // jobs 3 to 5 are not built yet
+        this.sound.step();
+        raceHud.set({ step: 'mito', line: LINE.mito });
+        this.say('good', 'Glucose, with six carbon atoms, became two pyruvates with three each.', 'glucoseBreak');
+      },
+    });
+
     const max = 300;
     this.sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
     this.sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
@@ -117,7 +175,7 @@ export class RaceEngine {
 
     const name = (text: string, at: () => THREE.Vector3, reach: number) => { const tag = nameTag(text, '#fff3dcf2', '#45141d', 0.92); tag.material.opacity = 0; this.scene.add(tag); this.names.push({ tag, at, reach }); };
     name('Mitochondrion', () => this.tmp.copy(HERO).setY(3), 6.4);
-    name('Blood vessel', () => this.tmp.set(clamp(this.pos.x, -20, 20), 1.6, BLOOD_Z - 2.4), 11.5);
+    name('Blood vessel', () => this.tmp.set(clamp(this.pos.x, -20, 20), 1.6, BLOOD_Z - 3.6), 12.5);
     name('Protein fibres', () => this.tmp.set(clamp(this.pos.x + 4.6, -17, 17), -1.4, 4.6), 6.2);
     NUCLEI.forEach(([x, , z], i) => name('Nucleus', () => this.tmp.set(this.nuclei.children[i].position.x, 1.9, z + 0.2), 5.2 + x * 0));
 
@@ -144,7 +202,7 @@ export class RaceEngine {
     r.domElement.addEventListener('pointermove', this.onPointerMove);
     r.domElement.addEventListener('webglcontextlost', this.onLost);
 
-    raceHud.set({ phase: this.shoes ? 'shoes' : 'intro', shot: 0, step: 'look', line: LOOK, pace: 0.3, far: 0, prompt: null, note: null, seconds: 0 });
+    raceHud.set({ phase: this.shoes ? 'shoes' : 'intro', shot: 0, step: 'blood', line: LINE.blood, pace: 0.3, far: 0, cargo: [], glucose: 0, o2: 0, wrong: 0, prompt: null, note: null, seconds: 0 });
     this.sound.muted = raceHud.get().muted;
     this.sound.start(); // the student has just pressed Play
     if (this.shoes) this.sound.crowd();
@@ -184,11 +242,12 @@ export class RaceEngine {
     const { phase, muted } = raceHud.get(), code = e.code;
     if (!/^(Key[WASDXPM]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Escape)$/.test(code) || e.ctrlKey || e.metaKey || e.altKey) return;
     // in a box Space must still press the focused button
-    if (code === 'Space' && phase === 'paused' && e.target instanceof HTMLButtonElement) return;
+    if (code === 'Space' && (phase === 'paused' || phase === 'lost') && e.target instanceof HTMLButtonElement) return;
     e.preventDefault(); e.stopPropagation(); // the book behind must not turn its pages with the arrow keys
     if (e.repeat) return;
     this.o.onKey(code, true);
     this.sound.start();
+    if (phase === 'lost') return;
     if (code === 'Escape' || code === 'KeyP') { this.pause(phase !== 'paused'); return; }
     if (code === 'KeyM') { this.setMuted(!muted); return; }
     if (phase === 'shoes' || phase === 'intro') this.endIntro();
@@ -196,6 +255,7 @@ export class RaceEngine {
     this.keys.add(code);
     if (phase !== 'play') return;
     if (code === 'Space') this.act();
+    if (code === 'KeyX') this.letGo();
     if (code.startsWith('Shift')) this.dash();
   };
   private readonly onKeyUp = (e: KeyboardEvent) => { this.keys.delete(e.code); this.o.onKey(e.code, false); };
@@ -212,9 +272,9 @@ export class RaceEngine {
   private readonly onLost = (e: Event) => { e.preventDefault(); raceHud.set({ phase: 'broken' }); };
 
   /** On-screen buttons (touch, mouse). */
-  press(what: 'act' | 'dash'): void {
+  press(what: 'act' | 'dash' | 'drop'): void {
     if (raceHud.get().phase !== 'play') return;
-    if (what === 'act') this.act(); else this.dash();
+    if (what === 'act') this.act(); else if (what === 'drop') this.letGo(); else this.dash();
   }
   pause(on: boolean): void {
     const { phase } = raceHud.get();
@@ -223,13 +283,58 @@ export class RaceEngine {
   }
   setMuted(m: boolean): void { this.sound.setMuted(m); raceHud.set({ muted: m }); }
 
-  /** Only while the jobs are not built: Space shows one full pull of the fibres. */
+  private say(tone: 'good' | 'wrong' | 'info', text: string, fact?: FactId): void {
+    this.noteOff = this.time + (tone === 'info' ? 5.5 : 8);
+    raceHud.set({ note: { id: ++this.noteId, tone, text, fact } });
+  }
+  private burst(at: THREE.Vector3, color: string, n: number, speed = 5): void { for (let i = 0; i < (this.o.low ? n / 2 : n); i++) this.spark(at.clone(), speed, color); }
+
+  private get inBlood(): boolean { return this.pos.z < IN_BLOOD; }
+  private get canGive(): boolean { return this.job.held.length > 0 && this.pos.z > IN_CELL; }
+
+  private letGo(): void { if (raceHud.get().step === 'blood') this.job.drop(); else this.job2.drop(); }
   private act(): void {
+    this.actAgain = 0.26;
+    const { step } = raceHud.get();
+    if (step === 'glucose') { this.job2.act(this.pos); return; }
+    if (step !== 'blood') { this.fullPull(); return; }
+    if (this.canGive) {
+      const wrong = this.job.wrong;
+      this.job.give(this.pos);
+      if (this.job.wrong > wrong) this.actAgain = 4; // time to read why, before the next one goes
+      if (this.job.done) this.finishBlood();
+    } else if (this.inBlood) this.job.take(this.pos);
+  }
+  private finishBlood(): void {
+    while (this.job.held.length) this.job.drop();
+    this.sound.step();
+    raceHud.set({ step: 'glucose', line: LINE.glucose });
+    this.job2.start();
+    this.say('good', 'Both are in! The plasma carried the food, and the red blood cells carried the oxygen.', 'plasmaCarries');
+  }
+  /** Five minutes are over: the game stops and shows how far the student came. Nothing is saved. */
+  private timeUp(): void {
+    this.clockOn = false; this.keys.clear(); this.pointer = null; this.noteOff = 0;
+    this.sound.timeUp();
+    raceHud.set({ phase: 'lost', seconds: RACE_TIME, note: null, prompt: null });
+  }
+  private runClock(dt: number): void {
+    if (!this.clockOn) return;
+    const before = RACE_TIME - this.clock;
+    this.clock = Math.min(RACE_TIME, this.clock + dt);
+    const left = RACE_TIME - this.clock;
+    if (before > 60 && left <= 60) this.say('info', 'One minute left! The finish line is near.');
+    if (left < 10 && left > 0 && Math.ceil(before) !== Math.ceil(left)) this.sound.tick();
+    if (left <= 0) this.timeUp();
+  }
+
+  /** One full pull of the fibres. Only while job 5 is not built: Space shows it after job 2. */
+  private fullPull(): void {
     if (this.strong > 0.5) return;
     this.strong = 1; this.stepAt = 0; this.pulls += 1;
     this.sound.give(this.pulls);
     for (const [z, y, r] of RODS) for (let i = 0; i < 5; i++) this.spark(new THREE.Vector3((Math.random() - 0.5) * 34, y + r, z), 1.6, i % 2 ? '#ffb35c' : '#ff6a4a');
-    if (this.pulls === 1) { this.noteOff = this.time + 6; raceHud.set({ note: { id: ++this.noteId, tone: 'info', text: 'Look at the ends of the cell: the fibres get shorter, and the whole cell gets shorter with them.' } }); }
+    if (this.pulls === 1) this.say('info', 'Look at the ends of the cell: the fibres get shorter, and the whole cell gets shorter with them.');
   }
   private dash(): void {
     if (this.dashWait > 0) return;
@@ -279,14 +384,23 @@ export class RaceEngine {
     const playing = raceHud.get().phase === 'play';
     this.moveMuscle(dt);
     this.moveProbe(dt, playing);
+    this.job.update(dt, this.time, this.stream, this.probe.group, this.yaw, playing && raceHud.get().step === 'blood');
+    this.job2.update(dt, this.time, this.probe.group, this.yaw, playing);
     this.moveSparks(dt);
     this.moveCamera(dt);
-    this.guide(playing);
+    if (playing) this.runClock(dt);
+    // holding Space gives one load after the other, but takes only one at a time
+    if (playing && raceHud.get().step === 'blood' && this.keys.has('Space') && this.canGive && (this.actAgain -= dt) <= 0) this.act();
+    this.guide(raceHud.get().phase === 'play');
     if (this.noteOff && this.time > this.noteOff) { this.noteOff = 0; raceHud.set({ note: null }); }
     if (playing) {
       this.far = Math.min(1, this.far + (dt * (0.35 + this.pace)) / 420);
       const h = raceHud.get(), pace = Math.round(this.pace * 20) / 20, far = Math.round(this.far * 400) / 400;
-      if (pace !== h.pace || far !== h.far) raceHud.set({ pace, far });
+      const patch: Partial<RaceHud> = {}, sec = Math.floor(this.clock);
+      if (pace !== h.pace) patch.pace = pace;
+      if (far !== h.far) patch.far = far;
+      if (sec !== h.seconds) patch.seconds = sec;
+      if (Object.keys(patch).length) raceHud.set(patch);
     }
   }
 
@@ -308,7 +422,7 @@ export class RaceEngine {
     if (this.beatAt < was && raceHud.get().phase === 'play') this.sound.beat();
     const beat = Math.exp(-this.beatAt * 7) + 0.6 * Math.exp(-(((this.beatAt - 0.3) * 9) ** 2));
     u.uBeat.value = beat;
-    const speed = 6.5 + 10 * beat;
+    const speed = (this.stream = 6.5 + 10 * beat);
     this.flow += speed * dt; u.uFlow.value = this.flow;
     this.blood.update(dt, this.time, speed);
 
@@ -329,7 +443,9 @@ export class RaceEngine {
       if (k.has('KeyS') || k.has('ArrowDown')) dir.z += 1;
       if (!dir.lengthSq() && this.pointer) { const p = this.toWorld(this.pointer.x, this.pointer.y); if (p && p.sub(this.pos).setY(0).length() > 0.9) dir.copy(p); }
     }
-    if (dir.lengthSq()) dir.normalize();
+    if (dir.lengthSq()) { dir.normalize(); if (!this.clockOn && !this.clock) this.clockOn = true; }
+    // the stream takes the probe along, harder with each beat of the heart
+    if (this.inBlood && playing) this.vel.x += (8 + this.stream * 0.75) * dt;
     this.vel.addScaledVector(dir, 46 * dt);
     this.vel.multiplyScalar(Math.exp(-3.9 * dt));
     this.pos.addScaledVector(this.vel, dt);
@@ -351,7 +467,14 @@ export class RaceEngine {
     const long = CELL.long * (1 - SHORTER * this.pull);
     this.pos.x = clamp(this.pos.x, -long + 3, long - 3);
     const side = CELL.wide * profile(this.pos.x / long) - 1.25;
-    if (Math.abs(this.pos.z) > side) { this.pos.z = clamp(this.pos.z, -side, side); if (Math.sign(this.vel.z) === Math.sign(this.pos.z)) this.vel.z *= -0.25; }
+    // on the side of the blood it is open: over the skin and into the vessel, up to its far wall
+    const far = BLOOD_Z - 2.4;
+    if (this.pos.z > side) { this.pos.z = side; if (this.vel.z > 0) this.vel.z *= -0.25; }
+    if (this.pos.z < far) { this.pos.z = far; if (this.vel.z < 0) this.vel.z *= -0.25; }
+    const inside = this.inBlood;
+    if (inside) this.pos.x = clamp(this.pos.x, -19, 19);
+    if (inside !== this.wasIn) { this.wasIn = inside; if (inside) { this.sound.dash(); this.burst(this.pos, '#ff9a7a', 16, 4); } }
+    const lift = 1.7 * smooth((-this.pos.z - side + 0.6) / 1.4) * (1 - smooth((-this.pos.z - 10.9) / 1.3));
 
     const speed = this.vel.length(), { group, hull, prop, flame } = this.probe;
     let lean = 0;
@@ -360,7 +483,7 @@ export class RaceEngine {
       this.yaw += turn * Math.min(1, dt * 9); lean = clamp(-turn * 0.9, -0.6, 0.6);
     }
     hull.rotation.z = damp(hull.rotation.z, lean, 5, dt); hull.rotation.x = 0.02 * speed;
-    group.position.set(this.pos.x, Math.sin(this.time * 1.9) * 0.14 + this.pull * 0.25, this.pos.z); group.rotation.y = this.yaw;
+    group.position.set(this.pos.x, Math.sin(this.time * 1.9) * 0.14 + this.pull * 0.25 + lift, this.pos.z); group.rotation.y = this.yaw;
     prop.rotation.z += dt * (4 + speed * 3.5);
     flame.visible = speed > 0.8; flame.scale.set(1, 0.25 + speed * 0.11 + Math.sin(this.time * 40) * 0.05, 1);
     this.lamp.position.set(this.pos.x, 3.2, this.pos.z);
@@ -389,15 +512,39 @@ export class RaceEngine {
   }
 
   private guide(playing: boolean): void {
+    const hush = raceHud.get().step === 'glucose' && this.job2.state !== 'wait'; // job 2 shows its own names
     for (const n of this.names) {
       const at = n.at(), d = Math.hypot(at.x - this.pos.x, at.z - this.pos.z), m = n.tag.material;
       n.tag.position.copy(at);
-      m.opacity = damp(m.opacity, d < n.reach && playing ? 1 : 0, 6, 0.016); n.tag.visible = m.opacity > 0.02;
+      m.opacity = damp(m.opacity, d < n.reach && playing && !hush ? 1 : 0, 6, 0.016); n.tag.visible = m.opacity > 0.02;
     }
-    const text = playing && this.strong < 0.5 && !this.pulls && this.time > 9 ? 'See the fibres pull' : null;
+    // the arrow shows the way to the blood and back, never which load to take
+    const blood = playing && raceHud.get().step === 'blood', load = this.job.held.length;
+    const two = playing && raceHud.get().step === 'glucose' ? this.job2 : null;
+    const goal = two ? (two.goal && this.pos.distanceTo(two.goal) > 3.4 ? two.goal : null) : !blood ? null : load >= Math.min(HOLD, this.job.left) ? CELL_SPOT : this.inBlood || (load && this.canGive) ? null : VESSEL_SPOT;
+    this.ring.visible = this.column.visible = !!goal; this.arrow.visible = false;
+    if (goal) {
+      this.ring.position.set(goal.x, -0.2, goal.z); this.column.position.set(goal.x, 3.1, goal.z);
+      this.ring.scale.setScalar(0.95 * (1 + 0.08 * Math.sin(this.time * 4)));
+      const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
+      this.arrow.visible = d > 4;
+      this.arrow.position.set(this.pos.x + (dx / d) * 2.1, 0.7, this.pos.z + (dz / d) * 2.1);
+      this.arrow.rotation.set(-Math.PI / 2, 0, Math.atan2(-dx, -dz));
+      this.arrow.scale.setScalar(1 + 0.1 * Math.sin(this.time * 6));
+    }
+
+    let text: string | null = null, at = this.pos;
+    if (blood) {
+      const m = this.inBlood ? this.job.near(this.pos) : null;
+      if (this.canGive) text = `Give ${LOAD_NAME[this.job.held[0].kind]} to the cell`;
+      else if (m) { at = m.at; text = load >= HOLD ? 'Full: bring these into the cell' : `Take ${LOAD_NAME[m.kind]}`; }
+    } else if (two) {
+      const p = two.prompt(this.pos);
+      if (p) { text = p.text; at = p.at; }
+    } else if (playing && this.strong < 0.5 && !this.pulls) text = 'See the fibres pull';
     if (raceHud.get().prompt !== text) raceHud.set({ prompt: text });
     if (text) {
-      const p = this.tmp.set(this.pos.x, -0.4, this.pos.z + 1.6).project(this.camera), c = this.renderer.domElement;
+      const p = this.tmp.set(at.x, -0.4, at.z + 1.6).project(this.camera), c = this.renderer.domElement;
       this.o.promptEl.style.transform = `translate(${((p.x + 1) / 2) * c.clientWidth}px, ${((1 - p.y) / 2) * c.clientHeight}px) translate(-50%, 0)`;
     }
   }
@@ -405,10 +552,15 @@ export class RaceEngine {
   private moveCamera(dt: number): void {
     const wide = this.camera.aspect < 1.2 ? 1.2 / this.camera.aspect : 1;
     const aim = this.tmp.copy(this.pos).addScaledVector(this.vel, 0.24);
-    aim.x = clamp(aim.x, -13, 13); aim.z = clamp(aim.z - 2.2, -9, 2.4);
+    aim.x = clamp(aim.x, -13, 13); // in the vessel the camera stands still, high enough that the notes at the top never cover the stream
+    // job 2: all three rings must be in the picture
+    const choose = this.job2.carrying, chain = raceHud.get().step === 'glucose' && !choose && this.job2.state !== 'wait';
+    if (choose) aim.x = clamp(aim.x, -2.5, 0.5);
+    this.wide = damp(this.wide, choose ? 1.2 : 1, 2.4, dt);
+    aim.z = this.inBlood ? -15.2 : choose ? -5 : chain ? -1.4 : clamp(aim.z - 2.2, -12, 2.4);
     this.focus.x = damp(this.focus.x, aim.x, 3.2, dt); this.focus.z = damp(this.focus.z, aim.z, 3.2, dt);
     u.uFocus.value.copy(this.focus);
-    let up = 17 * wide, back = 14.6 * wide, side = 0;
+    let up = 17 * wide * this.wide, back = 14.6 * wide * this.wide, side = 0;
     if (this.intro < this.introLen) { const k = 1 - smooth(this.intro / (this.introLen - 0.3)); up += k * -6; back += k * -3; side = k * -15; }
     // a full pull is felt a little
     const push = this.o.reduced ? 0 : this.pull * 0.9;
@@ -436,6 +588,7 @@ export class RaceEngine {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.closeShoes();
+    this.job.dispose();
     window.removeEventListener('keydown', this.onKeyDown, true);
     window.removeEventListener('keyup', this.onKeyUp, true);
     window.removeEventListener('blur', this.onBlur);

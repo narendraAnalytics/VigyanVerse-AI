@@ -148,5 +148,47 @@
     "from": 7,
     "to": 8,
     "chunk": "6650a5d6-1a3a-4eac-9526-794e4e7d2027"
+  },
+  "plasmaCarries": {
+    "chapter": 5,
+    "from": 91,
+    "to": 92,
+    "chunk": "14e86e4a-df84-44c2-b74a-b49b0c41428a"
+  },
+  "redOxygen": {
+    "chapter": 5,
+    "from": 91,
+    "to": 92,
+    "chunk": "14e86e4a-df84-44c2-b74a-b49b0c41428a"
+  },
+  "co2Lungs": {
+    "chapter": 5,
+    "from": 96,
+    "to": 97,
+    "chunk": "7cbb8e4c-59e7-4004-8009-8e1e2c3b01a9"
+  },
+  "ureaKidneys": {
+    "chapter": 5,
+    "from": 96,
+    "to": 97,
+    "chunk": "7cbb8e4c-59e7-4004-8009-8e1e2c3b01a9"
+  },
+  "glucoseBreak": {
+    "chapter": 5,
+    "from": 87,
+    "to": 88,
+    "chunk": "d6b85e83-7544-4faf-9426-8f8581654ebd"
+  },
+  "pyruvateMito": {
+    "chapter": 5,
+    "from": 87,
+    "to": 88,
+    "chunk": "d6b85e83-7544-4faf-9426-8f8581654ebd"
+  },
+  "nucleusDna": {
+    "chapter": 7,
+    "from": 113,
+    "to": 114,
+    "chunk": "dedacf1c-d389-4f3b-a9ea-3cb304ddb535"
   }
 }

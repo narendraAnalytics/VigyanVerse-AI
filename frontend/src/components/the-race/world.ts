@@ -364,12 +364,16 @@ export function makeNuclei(): THREE.Group {
 /* ------------------------------------------------------------------ the blood vessel */
 
 export const VESSEL = { r: 3.5, half: 48 };
-interface Red { x: number; y: number; z: number; v: number; a: THREE.Vector3; spin: THREE.Vector3 }
+interface Red { x: number; y: number; z: number; v: number; a: THREE.Vector3; spin: THREE.Vector3; at: THREE.Vector3 }
+/** The first few red cells swim at the top, slower and flat: they show the oxygen they carry (blood.ts puts it on them). */
+export const CARRIERS = 11;
 
 export class Blood {
   readonly group = new THREE.Group();
   private readonly cells: THREE.InstancedMesh;
   private readonly reds: Red[] = [];
+  /** 1 = the cell carries oxygen (bright red), 0 = it gave it away (dark red) */
+  private readonly full: THREE.InstancedBufferAttribute;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly e = new THREE.Euler();
@@ -408,30 +412,46 @@ export class Blood {
     for (let i = 0; i <= n; i++) line.push(new THREE.Vector2(Math.max(0.0001, Math.sin((i / n) * Math.PI / 2)), -h(Math.sin((i / n) * Math.PI / 2))));
     for (let i = n - 1; i >= 0; i--) line.push(new THREE.Vector2(Math.max(0.0001, Math.sin((i / n) * Math.PI / 2)), h(Math.sin((i / n) * Math.PI / 2))));
     const count = low ? 34 : 62;
-    this.cells = new THREE.InstancedMesh(new THREE.LatheGeometry(line, 26), flesh({
-      side: THREE.DoubleSide, vertex: 'a.xy = vec2(length(p.xz), 0.0);',
-      fragment: 'vec3 base = mix(vec3(0.52, 0.012, 0.022), vec3(0.92, 0.075, 0.060), smoothstep(0.15, 0.8, vA.x)); gl_FragColor = vec4(flesh(base, N, 1.15, vec3(0.12, 0.004, 0.0)), 1.0);',
+    const disc = new THREE.LatheGeometry(line, 26);
+    this.full = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
+    disc.setAttribute('aFull', this.full);
+    this.cells = new THREE.InstancedMesh(disc, flesh({
+      side: THREE.DoubleSide, head: 'attribute float aFull;', vertex: 'a.xy = vec2(length(p.xz), aFull);',
+      fragment: 'vec3 base = mix(vec3(0.52, 0.012, 0.022), vec3(0.92, 0.075, 0.060), smoothstep(0.15, 0.8, vA.x)); base = mix(base * vec3(0.46, 0.30, 0.9) + vec3(0.01, 0.0, 0.03), base, vA.y); gl_FragColor = vec4(flesh(base, N, 1.15, vec3(0.12, 0.004, 0.0) * vA.y), 1.0);',
     }), count);
     this.cells.frustumCulled = false;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < CARRIERS; i++) {
+      this.reds.push({
+        x: -half + ((i + 0.5) / CARRIERS) * 2 * half, y: -0.42, z: [-1.7, 1.2, -0.2, 2.0, -1.0][i % 5], v: 0.56,
+        a: new THREE.Vector3(0.24, i, 0.1), spin: new THREE.Vector3(0, 0.5, 0), at: new THREE.Vector3(),
+      });
+    }
+    for (let i = CARRIERS; i < count; i++) {
       const a = Math.random() * Math.PI, k = Math.sqrt(Math.random()) * (r - 1.15);
       this.reds.push({
         x: -half + ((i + Math.random()) / count) * 2 * half, y: -Math.sin(a) * k * 0.85 - 0.45, z: Math.cos(a) * k, v: 1.15 - 0.5 * (k / r) ** 2 + Math.random() * 0.12,
-        a: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6), spin: new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, -0.6 - Math.random()),
+        a: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6), spin: new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, -0.6 - Math.random()), at: new THREE.Vector3(),
       });
     }
     this.group.add(wall, plasma, this.cells);
     this.group.position.set(0, -0.35, BLOOD_Z);
   }
 
+  /** Where the oxygen sits on carrier `i`, in the world. */
+  seat(i: number, out: THREE.Vector3): THREE.Vector3 { return out.copy(this.reds[i].at).add(this.group.position).setY(this.reds[i].at.y + this.group.position.y + 0.5); }
+  isFull(i: number): boolean { return this.full.getX(i) > 0.5; }
+  empty(i: number): void { this.full.setX(i, 0); this.full.needsUpdate = true; }
+
   update(dt: number, time: number, speed: number): void {
     this.reds.forEach((c, i) => {
       c.x += c.v * speed * dt;
-      if (c.x > VESSEL.half) c.x -= VESSEL.half * 2;
+      if (c.x > VESSEL.half) { c.x -= VESSEL.half * 2; if (this.full.getX(i) < 1) { this.full.setX(i, 1); this.full.needsUpdate = true; } } // a new cell from the lungs
       c.a.addScaledVector(c.spin, dt * (0.35 + speed * 0.05));
       this.at.set(c.x, c.y + Math.sin(time * 1.6 + i) * 0.12, c.z + Math.sin(time * 0.9 + i * 2) * 0.18);
+      c.at.copy(this.at);
+      if (i < CARRIERS) this.e.set(c.a.x + Math.sin(time * 1.1 + i) * 0.1, c.a.y, c.a.z + Math.cos(time * 0.9 + i) * 0.1); else this.e.set(c.a.x, c.a.y, c.a.z);
       // the stream pulls the soft cells a little longer
-      this.cells.setMatrixAt(i, this.m.compose(this.at, this.q.setFromEuler(this.e.set(c.a.x, c.a.y, c.a.z)), this.one.setScalar(1.02 + 0.06 * Math.sin(i))));
+      this.cells.setMatrixAt(i, this.m.compose(this.at, this.q.setFromEuler(this.e), this.one.setScalar(i < CARRIERS ? 1.32 : 1.02 + 0.06 * Math.sin(i))));
     });
     this.cells.instanceMatrix.needsUpdate = true;
   }

@@ -5,9 +5,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
-import { ncertBadge } from '@/lib/cell-rescue-store';
-import { raceHud, type RaceHud, type RaceStep } from '@/lib/race-store';
+import { Check, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { clock, ncertBadge } from '@/lib/cell-rescue-store';
+import { O2_LOADS, RACE_TIME, raceHud, type Load, type RaceHud, type RaceStep } from '@/lib/race-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -110,8 +110,9 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
       )}
       {inPlay && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
 
-      {hud.phase !== 'broken' && (
+      {hud.phase !== 'broken' && hud.phase !== 'lost' && (
         <div className="cr-tools">
+          {inPlay && <TimeLeft hud={hud} />}
           <Tool label={hud.muted ? 'Sound on (M)' : 'Sound off (M)'} onClick={() => engine.current?.setMuted(!hud.muted)}>{hud.muted ? <VolumeX /> : <Volume2 />}</Tool>
           <Tool label="Full screen" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.().catch(() => {}); }}><Maximize /></Tool>
           <Tool label="Pause (Esc)" onClick={() => engine.current?.pause(true)}><Pause /></Tool>
@@ -129,6 +130,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
           </div>
         </Sheet>
       )}
+      {hud.phase === 'lost' && <TimeUp hud={hud} again={again} />}
       {hud.phase === 'broken' && (
         <Sheet title="The 3D view could not start">
           <p>This browser or computer cannot show the muscle cell right now. Close other tabs and try again, or open the game in Chrome on a laptop.</p>
@@ -181,18 +183,69 @@ function MissionCard({ hud }: { hud: RaceHud }) {
     <section className="cr-card" aria-label="Mission">
       <p className="cr-card-head"><b>Mission 3</b> The Race</p>
       <ol className="cr-steps">
-        {STEPS.map((s, i) => <li key={s.id} className={clsx(i === at && 'is-now')}><span className="cr-tick" aria-hidden>{i + 1}</span>{s.text}</li>)}
+        {STEPS.map((s, i) => <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')} aria-current={i === at ? 'step' : undefined}><span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>{s.text}</li>)}
       </ol>
-      {at < 0 && <p className="rc-soon">The five jobs come next. For now, look around the cell.</p>}
+      {hud.step === 'blood' && (
+        // the names appear only once the student has found the right ones
+        <div className="cr-counts">
+          <Count cls="is-food" name={hud.glucose ? 'Glucose' : 'Food'} n={hud.glucose} of={1} />
+          <Count cls="is-o2" name={hud.o2 ? 'Oxygen' : 'Gas'} n={hud.o2} of={O2_LOADS} />
+        </div>
+      )}
+      {hud.step === 'mito' && <p className="rc-soon">Jobs 1 and 2 are done! Job 3 is not built yet, so the clock has stopped.</p>}
     </section>
+  );
+}
+
+const SLOT: Record<Load, string> = { glucose: 'Glucose', o2: 'O₂', co2: 'CO₂', urea: 'Urea' };
+
+function Count({ cls, name, n, of }: { cls: string; name: string; n: number; of: number }) {
+  return (
+    <p className={clsx('cr-count', cls)}>
+      <span>{name}</span>
+      <span className="cr-dots" aria-hidden>{Array.from({ length: of }, (_, i) => <i key={i} className={i < n ? 'is-in' : undefined} />)}</span>
+      <b>{n}/{of}</b>
+    </p>
+  );
+}
+
+function TimeLeft({ hud }: { hud: RaceHud }) {
+  const left = RACE_TIME - hud.seconds, runs = hud.step !== 'mito';
+  return <span className={clsx('cr-clock', runs && left <= 60 && 'is-soon', runs && left <= 20 && 'is-last')}><small>Time left</small>{clock(left)}</span>;
+}
+
+/** The five minutes are over: what is done, where it stopped, one tip, and a kind word (owner 2026-12-24). */
+function TimeUp({ hud, again }: { hud: RaceHud; again: () => void }) {
+  const at = STEPS.findIndex((s) => s.id === hud.step);
+  return (
+    <Sheet title="Time is up. So close!">
+      <p>The race is over, and the muscle did not get enough energy. You completed <b>{at} of {STEPS.length}</b> jobs.</p>
+      <ol className="cr-status">
+        {STEPS.map((s, i) => (
+          <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
+            <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
+            <span>{s.text}{i === at && s.id === 'blood' && <small>food {hud.glucose} of 1, gas {hud.o2} of {O2_LOADS}</small>}</span>
+            <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
+          </li>
+        ))}
+      </ol>
+      <p className="cr-lost-line">Wrong moves: {hud.wrong}</p>
+      {hud.step === 'blood' && <p className="cr-lost-tip"><b>Next time:</b> Carry 3 loads at a time, and hold Space inside the cell to give them all.</p>}
+      {hud.step === 'glucose' && <p className="cr-lost-tip"><b>Next time:</b> Ask yourself: can a big glucose go into the mitochondrion, or must it be broken first? Then count the carbon atoms.</p>}
+      <p className="cr-cheer">Good try! You know the way now, so the next race will be faster. Try again?</p>
+      <div className="cr-row">
+        <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
+        <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
+      </div>
+    </Sheet>
   );
 }
 
 const MOVE: [string, string, string][] = [['W', 'KeyW', 'ArrowUp'], ['A', 'KeyA', 'ArrowLeft'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']];
 
-function Keys({ hud, down, press }: { hud: RaceHud; down: ReadonlySet<string>; press: (what: 'act' | 'dash') => void }) {
+function Keys({ hud, down, press }: { hud: RaceHud; down: ReadonlySet<string>; press: (what: 'act' | 'dash' | 'drop') => void }) {
   const on = (...codes: string[]) => codes.some((c) => down.has(c));
-  const key = (what: 'act' | 'dash', cap: string, name: string, cls: string, ...codes: string[]) => (
+  const key = (what: 'act' | 'dash' | 'drop', cap: string, name: string, cls: string, ...codes: string[]) => (
     <button type="button" tabIndex={-1} className="cr-key" onPointerDown={(e) => { e.preventDefault(); press(what); }}>
       <kbd className={clsx('cr-cap', cls, on(...codes) && 'is-down', what === 'act' && hud.prompt && 'is-ready')}>{cap}</kbd><span>{name}</span>
     </button>
@@ -204,8 +257,13 @@ function Keys({ hud, down, press }: { hud: RaceHud; down: ReadonlySet<string>; p
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
         <span className="cr-key-name">Move</span>
-        {key('act', 'Space', 'One full pull', 'cr-cap-wide', 'Space')}
+        {key('act', 'Space', hud.step === 'mito' ? 'One full pull' : 'Take / give', 'cr-cap-wide', 'Space')}
         {key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
+        {key('drop', 'X', 'Drop', '', 'KeyX')}
+      </div>
+      <div className="cr-hold" aria-label={`Carrying ${hud.cargo.length} of 3`}>
+        {[0, 1, 2].map((i) => { const k = hud.cargo[i]; return <span key={i} className={clsx('cr-slot', k && `is-${k}`)}>{k ? SLOT[k] : ''}</span>; })}
+        <small>On board</small>
       </div>
     </div>
   );

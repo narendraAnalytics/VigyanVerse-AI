@@ -1,4 +1,4 @@
-// Learn & Play games (Cell Rescue, Oxygen Zero): NCERT page numbers for every reason line shown in the game (rule: the NCERT badge is set by CODE from
+// Learn & Play games (Cell Rescue, Oxygen Zero, The Race): NCERT page numbers for every reason line shown in the game (rule: the NCERT badge is set by CODE from
 // the retrieved chunk's metadata, never typed by hand). Each fact names words that MUST stand in the textbook chunk; the
 // script finds that chunk in the live textbook index and writes its chapter + pages. Words not found = the script fails and
 // writes nothing. No AI call, read-only on the database.
@@ -39,6 +39,15 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   acidIons: { subject: 'chemistry', search: 'electric current carried through acidic solution by ions', quote: 'The electric current is carried through the acidic solution by ions' },
   waterForms: { subject: 'chemistry', search: 'combination reaction formation of water from hydrogen and oxygen', quote: 'Formation of water from' },
   heatOut: { subject: 'chemistry', search: 'exothermic chemical reactions heat is released along with the formation of products', quote: 'Reactions in which heat is released along with the formation of products are called exothermic' },
+  // The Race (mission 3), job 1
+  plasmaCarries: { search: 'plasma transports food carbon dioxide nitrogenous wastes dissolved form', quote: 'Plasma transports food, carbon dioxide and nitrogenous wastes in dissolved form' },
+  redOxygen: { search: 'plasma transports food oxygen carried by red blood corpuscles', quote: 'Oxygen is carried by the red blood' },
+  co2Lungs: { search: 'nitrogenous wastes urea removed from blood kidneys', quote: 'is removed from the blood in the lungs' },
+  ureaKidneys: { search: 'nitrogenous wastes urea removed from blood kidneys', quote: 'nitrogenous waste such as urea or uric acid are removed from blood in the kidneys' },
+  // The Race, job 2
+  glucoseBreak: { search: 'breakdown of glucose six-carbon molecule three-carbon molecule pyruvate cytoplasm', quote: 'into a three-carbon molecule called pyruvate. This process takes place in the cytoplasm' },
+  pyruvateMito: { search: 'breakdown of pyruvate using oxygen takes place in the mitochondria', quote: 'pyruvate using oxygen takes place in the mitochondria' },
+  nucleusDna: { search: 'chromosomes in the nucleus DNA information inheritance of features', quote: 'chromosomes in the nucleus of a cell contain information for inheritance of features' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

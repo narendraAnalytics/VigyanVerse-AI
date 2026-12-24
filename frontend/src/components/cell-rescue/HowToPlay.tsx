@@ -117,6 +117,9 @@ export function Tips({ mission = 1 }: { mission?: number }) {
   );
   if (mission === 3) return (
     <ul className="cr-tips">
+      <li><b>Lost?</b> Follow the golden arrow. It shows the way, but you choose what to take.</li>
+      <li><b>The blood pushes you</b> with every heartbeat. Swim against it, or use Shift.</li>
+      <li><b>Took the wrong thing?</b> Press X to let it go.</li>
       <li><b>You have 5 minutes.</b> The race does not wait. When the time is over, the game stops, and you can try again.</li>
       <li><b>Look at the track</b> at the top: more energy in the cell makes the runner faster.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
