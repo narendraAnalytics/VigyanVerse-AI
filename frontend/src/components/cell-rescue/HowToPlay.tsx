@@ -123,7 +123,7 @@ const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
 ];
 /** The drone opens, looks and says; in job 3 it carries words, in job 4 it loads pictures. */
 const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 3: let go of the last word you took. Job 4: take the last pictures out of the machine.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
-const BUG_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly', what: 'Over the dish. In a question, A and D choose. The arrow keys work too, or hold the mouse button where you want to go.' } : k.id === 'grab' ? { ...k, name: 'Mark, drop, catch, say', what: 'Mark or catch the bacterium in the ring, let the medicine fall, or give your answer.' } : k));
+const BUG_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly', what: 'Over the dish. In a question, A and D choose. The arrow keys work too, or hold the mouse button where you want to go.' } : k.id === 'grab' ? { ...k, name: 'Mark, drop, catch, use', what: 'Mark or catch the bacterium in the ring, let the medicine fall, take a thing and use it, or give your answer.' } : k));
 export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: number }) {
   return (
     <ul className={clsx('cr-panel', small && 'is-small')}>
@@ -166,8 +166,10 @@ export function Tips({ mission = 1 }: { mission?: number }) {
       <li><b>Look at the wall,</b> not at what is inside. Some bacteria only have grains of food in them.</li>
       <li><b>Watch the chart</b> at the top. It counts every living bacterium in the dish.</li>
       <li><b>A guess is free.</b> Say what you think will happen, then watch.</li>
-      <li><b>You have 8 minutes.</b> When the time is over, the game stops, and you can try again.</li>
+      <li><b>In job 5,</b> the light of your lamp carries one thing at a time. Take another one, and the first goes back to its place.</li>
+      <li><b>You have 5 minutes.</b> When the time is over, the game stops, and you can try again.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page or the health page it comes from.</li>
+      <li><b>3 stars:</b> break the chain, at most 3 wrong moves, and at least 1 minute left.</li>
     </ul>
   );
   if (mission === 4) return (

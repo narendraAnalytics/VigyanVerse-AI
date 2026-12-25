@@ -25,7 +25,7 @@ const DetectiveScreen = dynamic(() => import('../ai-detective/DetectiveScreen'),
 const SuperbugScreen = dynamic(() => import('../superbug/SuperbugScreen'), { ssr: false });
 
 /** Minutes per game. */
-const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 8, 5: 8 };
+const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 8, 5: 5 };
 
 /** What the pages say about each open mission (the first lines are in lib/games-copy.ts). */
 const PAGES: Record<number, { story: string; /** the words on the cover, when the mission has the same name as its game */ tag?: string; cover: string; alt: string }> = {

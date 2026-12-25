@@ -41,6 +41,14 @@
   .sb-side .sb-sample { background: #effaf6; border-color: #0f7f78; } .sb-sample b { display: block; color: #0b5b57; }
   .sb-dark { position: absolute; inset: 0; background: #020d10; opacity: 0; transition: opacity 0.45s; pointer-events: none; } .sb-dark.is-on { opacity: 1; }
 
+  /* job 5: the three ways, the superbugs that got through, the end sheet */
+  .sb-ways b { width: 19px; height: 19px; border-radius: 99px; } .sb-ways b svg { width: 13px; height: 13px; stroke-width: 3.4; } .sb-ways .is-out b { background: #d8791c; } .sb-ways .is-out span { color: #8a4206; }
+  .sb-chart.is-spread { grid-template-columns: minmax(90px, 1fr) auto auto; width: min(100%, 440px); } .is-spread .sb-fill { fill: rgba(255, 171, 61, 0.17); } .sb-chart.is-spread .sb-works { min-width: 116px; } .is-spread .sb-works b { color: #8df0a2; } .is-spread .sb-works.is-bad b { color: #ff9478; }
+  .is-superbug .cr-hold { background: rgba(4, 38, 42, 0.86); } .is-superbug .cr-hold.is-one { grid-template-columns: 104px; } .is-superbug .cr-hold .cr-slot { width: 104px; padding: 0 8px; line-height: 1.05; text-align: center; }
+  .sb-real { display: flex; align-items: center; gap: 16px; margin-top: 11px; padding: 11px 16px; border-radius: 10px; background: #e9f7f2; border: 1px solid #a9d8cb; font-size: 0.98rem; line-height: 1.42; } .sb-real b { color: #0b5b57; } .sb-real .cr-badge { display: inline-block; margin-left: 4px; }
+  .sb-six { display: grid; grid-template-columns: repeat(3, 31px); gap: 7px 6px; flex: none; } .sb-six i { height: 15px; border-radius: 99px; background: #5cc9ba; box-shadow: inset 0 -3px 0 rgba(6, 70, 66, 0.22); rotate: -12deg; } .sb-six .is-strong { background: #ffab3d; outline: 2px dotted #a9560a; outline-offset: 1px; }
+  .sb-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex: none; max-width: 270px; } .sb-promise { margin-top: 9px; font-weight: 700; color: #1d5c34; }
+
   /* job 3: caught against swimming */
   .sb-race { display: grid; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #d5c193; font-size: 0.84rem; font-weight: 600; }
   .sb-race p { display: grid; grid-template-columns: 74px 1fr 2em; align-items: center; gap: 6px; } .sb-race b { text-align: right; font-variant-numeric: tabular-nums; }
@@ -74,5 +82,7 @@
     .is-superbug:has(.sb-ask) .sb-talk { bottom: auto; top: 226px; }
     .cr-card:has(.sb-race, .sb-samples) .cr-card-head { display: none; } .sb-samples { grid-template-columns: repeat(3, 1fr); } .sb-samples li { align-items: flex-start; font-size: 0.76rem; line-height: 1.2; } .sb-samples b { flex: none; } .sb-talk:has(.sb-sample) .cr-say { display: none; } .is-superbug:has(.sb-race) .cr-top { top: 198px; } .is-superbug:has(.sb-race):has(.sb-ask) .sb-talk { top: 254px; } .is-superbug:has(.sb-ask) .cr-say { display: none; }
     .cr-shelf:has(li:nth-child(5)) { grid-template-columns: 1fr 1fr; }
+    .is-superbug:has(.sb-ways) .cr-top { top: 182px; } .is-superbug .cr-hold.is-one { grid-template-columns: 78px; } .is-superbug .cr-hold .cr-slot { width: 78px; font-size: 0.7rem; padding: 0 4px; }
+    .sb-real { flex-direction: column; align-items: flex-start; gap: 9px; } .sb-six { grid-template-columns: repeat(6, 31px); } .sb-badges { justify-content: flex-start; }
   }
 }

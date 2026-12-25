@@ -5,9 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Check, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Maximize, Pause, Play, RotateCcw, Star, Volume2, VolumeX, X } from 'lucide-react';
 import { clock, gameDrawn } from '@/lib/cell-rescue-store';
-import { BUG_TIME, ODD_ONES, badgeOf, bugHud, type Ask, type BugHud, type BugStep } from '@/lib/superbug-store';
+import { BUG_STAR_LEFT, BUG_STAR_WRONG, BUG_TIME, ODD_ONES, badgeOf, bugHud, type AnyFact, type Ask, type BugHud, type BugStep } from '@/lib/superbug-store';
 import { useStore } from '@/lib/store';
 import { isLowPower, useReducedMotion } from '@/lib/device';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
@@ -98,7 +98,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
       )}
 
       {inPlay && <div className={clsx('sb-dark', hud.dark && 'is-on')} aria-hidden />}
-      {inPlay && !hud.samples && <div className="cr-top"><LiveChart hud={hud} /></div>}
+      {inPlay && !hud.samples && <div className="cr-top">{hud.ways ? <SpreadChart hud={hud} /> : <LiveChart hud={hud} />}</div>}
       {inPlay && (
         // the words stand under the mission list, never over the dish (owner 2026-12-25)
         <div className="sb-side">
@@ -116,7 +116,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
       {inPlay && hud.ask && <AskCard key={hud.ask.id} ask={hud.ask} answer={(i) => engine.current?.answer(i)} />}
       {inPlay && <Keys hud={hud} down={down} press={(w) => engine.current?.press(w)} />}
 
-      {hud.phase !== 'broken' && hud.phase !== 'lost' && (
+      {hud.phase !== 'broken' && hud.phase !== 'lost' && hud.phase !== 'won' && (
         <div className="cr-tools">
           {inPlay && <TimeLeft hud={hud} />}
           <Tool label={hud.muted ? 'Sound on (M)' : 'Sound off (M)'} onClick={() => engine.current?.setMuted(!hud.muted)}>{hud.muted ? <VolumeX /> : <Volume2 />}</Tool>
@@ -136,6 +136,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
           </div>
         </Sheet>
       )}
+      {hud.phase === 'won' && <Won hud={hud} again={again} />}
       {hud.phase === 'lost' && <TimeUp hud={hud} again={again} />}
       {hud.phase === 'broken' && (
         <Sheet title="The 3D view could not start">
@@ -170,6 +171,22 @@ function LiveChart({ hud }: { hud: BugHud }) {
   );
 }
 
+/** Job 5: how many superbugs got through. The line climbs while ways are open and lies flat once the chain is broken. */
+function SpreadChart({ hud }: { hud: BugHud }) {
+  const { spread, through } = hud, open = hud.ways!.filter((w) => !w.closed).length, top = Math.max(12, through) * 1.12, n = Math.max(spread.length - 1, 1);
+  const path = spread.map((v, i) => `${i ? 'L' : 'M'}${((i / n) * W).toFixed(1)} ${(H - 1.5 - (v / top) * (H - 5)).toFixed(1)}`).join(' ');
+  return (
+    <div className="sb-chart is-spread" role="img" aria-label={`${through} superbugs got through so far. ${open} of 3 ways are open.`}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
+        <path d={`M0 ${H - 1} H${W}`} className="sb-base" />
+        {spread.length > 1 && <><path d={`${path} V${H} H0 Z`} className="sb-fill" /><path d={path} className="sb-line is-strong" /></>}
+      </svg>
+      <p className="is-strong" aria-hidden><b>{through}</b><span>got through</span></p>
+      <p className={clsx('sb-works', open > 0 && 'is-bad')} aria-hidden><span>Ways still open</span><b>{open ? `${open} of 3` : 'none'}</b></p>
+    </div>
+  );
+}
+
 function MissionCard({ hud }: { hud: BugHud }) {
   const at = STEPS.findIndex((s) => s.id === hud.step);
   return (
@@ -188,7 +205,12 @@ function MissionCard({ hud }: { hud: BugHud }) {
           {hud.samples.map((s) => <li key={s.name} className={`is-${s.state}`}><b>{s.name}</b><span>{s.state === 'new' ? 'not seen yet' : s.state === 'seen' ? 'seen' : s.state === 'out' ? 'the dose did not help' : 'the dose helped'}</span></li>)}
         </ul>
       )}
-      {hud.race && !hud.samples && (
+      {hud.ways && (
+        <ul className="sb-samples sb-ways">
+          {hud.ways.map((w) => <li key={w.id} className={w.closed ? 'is-right' : 'is-out'}><b aria-hidden>{w.closed ? <Check /> : '!'}</b><span>{w.name}: {w.closed ? 'closed' : 'open'}</span></li>)}
+        </ul>
+      )}
+      {hud.race && !hud.samples && !hud.ways && (
         <div className="sb-race">
           {hud.race.left && <p className="sb-race-time"><span>Catch them!</span><b>{hud.race.left}</b></p>}
           <p className="is-caught"><span>Caught</span><i aria-hidden><em style={{ transform: `scaleX(${Math.min(1, hud.race.caught / hud.race.full)})` }} /></i><b>{hud.race.caught}</b></p>
@@ -220,6 +242,38 @@ function TimeLeft({ hud }: { hud: BugHud }) {
   return <span className={clsx('cr-clock', left <= 60 && 'is-soon', left <= 20 && 'is-last')}><small>Time left</small>{clock(left)}</span>;
 }
 
+const LEARNED: { text: string; facts: AnyFact[] }[] = [
+  { text: 'A few bacteria were different before the medicine came.', facts: ['bugDiffer'] },
+  { text: 'The medicine killed the ordinary ones. Only the different ones were left to split.', facts: ['selection'] },
+  { text: 'This medicine works on bacteria. It does nothing to the viruses of a cold.', facts: ['noVirus'] },
+  { text: 'Medicine that is not needed, or shared, only helps the superbugs.', facts: ['notNeeded', 'neverShare'] },
+  { text: 'Soap, clean water and vaccines close their ways.', facts: ['cleanWater', 'vaccines'] },
+];
+function Won({ hud, again }: { hud: BugHud; again: () => void }) {
+  const why = [
+    { ok: true, text: 'The chain is broken' },
+    { ok: hud.wrong <= BUG_STAR_WRONG, text: hud.wrong ? `${hud.wrong} wrong move${hud.wrong > 1 ? 's' : ''}${hud.wrong > BUG_STAR_WRONG ? ` (${BUG_STAR_WRONG} or fewer for the star)` : ''}` : 'No wrong moves' },
+    { ok: BUG_TIME - hud.seconds >= BUG_STAR_LEFT, text: 'At least 1 minute left' },
+  ];
+  return (
+    <Sheet title="You broke the chain!" wide>
+      <div className="cr-stars" role="img" aria-label={`${hud.stars} of 3 stars`}>{why.map((w, i) => <Star key={w.text} className={clsx(w.ok && 'is-on')} style={{ animationDelay: `${0.25 + i * 0.22}s` }} />)}</div>
+      <ul className="cr-why">{why.map((w) => <li key={w.text} className={w.ok ? 'is-ok' : undefined}>{w.text}</li>)}<li className="is-ok">Time used {clock(hud.seconds)}</li></ul>
+      <div className="sb-real">
+        <p className="sb-six" role="img" aria-label="1 in 6">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i ? undefined : 'is-strong'} />)}</p>
+        <p><b>This is real.</b> Medicines against bacteria are called antibiotics. In 2023, about 1 in 6 bacterial infections confirmed in laboratories worldwide were resistant to them. <span className="cr-badge">{badgeOf('oneInSix')}</span></p>
+      </div>
+      <h3>What you found out</h3>
+      <ol className="cr-learned">{LEARNED.map((l) => <li key={l.text}><span>{l.text}</span><span className="sb-badges">{[...new Set(l.facts.map(badgeOf))].map((b) => <span key={b} className="cr-badge">{b}</span>)}</span></li>)}</ol>
+      <p className="sb-promise">So take antibiotics only as the doctor says, and wash your hands: it helps everybody.</p>
+      <div className="cr-row">
+        <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Play again</button>
+        <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
+      </div>
+    </Sheet>
+  );
+}
+
 /** The time is over: what is done, where it stopped, one tip, and a kind word (owner 2026-12-24). */
 function TimeUp({ hud, again }: { hud: BugHud; again: () => void }) {
   const at = STEPS.findIndex((s) => s.id === hud.step);
@@ -230,7 +284,7 @@ function TimeUp({ hud, again }: { hud: BugHud; again: () => void }) {
         {STEPS.map((s, i) => (
           <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
             <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
-            <span>{s.text}{i === at && s.id === 'odd' && <small>{hud.marked} of {ODD_ONES} marked</small>}</span>
+            <span>{s.text}{i === at && s.id === 'odd' && <small>{hud.marked} of {ODD_ONES} marked</small>}{i === at && hud.ways && <small>{hud.ways.filter((w) => w.closed).length} of 3 ways closed</small>}</span>
             <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
           </li>
         ))}
@@ -240,6 +294,7 @@ function TimeUp({ hud, again }: { hud: BugHud; again: () => void }) {
       {hud.step === 'medicine' && <p className="cr-lost-tip"><b>Next time:</b> When the dropper comes, press Space. Your probe flies there by itself and lets the drop fall.</p>}
       {hud.step === 'empty' && <p className="cr-lost-tip"><b>Next time:</b> Nobody can catch them all. Keep flying, and press Space when one has a ring round it.</p>}
       {hud.step === 'enemy' && <p className="cr-lost-tip"><b>Next time:</b> Read the note of each sample, and ask: is it an infection, and does it come from bacteria?</p>}
+      {hud.step === 'chain' && <p className="cr-lost-tip"><b>Next time:</b> Look at the sign of each way and ask: how do they travel here? What stops exactly that?</p>}
       <p className="cr-cheer">Good try! You know what to look for now, so the next dish will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
@@ -265,9 +320,10 @@ function Keys({ hud, down, press }: { hud: BugHud; down: ReadonlySet<string>; pr
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
         <span className="cr-key-name">{hud.ask ? 'Choose' : 'Fly'}</span>
-        {key('act', 'Space', hud.ask ? 'Say it' : hud.step === 'odd' ? 'Mark' : hud.prompt === 'Go on' ? 'Go on' : hunt ? 'Catch' : hud.prompt?.startsWith('Look') ? 'Look' : hud.samples ? 'Give' : 'Drop', clsx('cr-cap-wide', idle && 'is-idle'), hud.ask ? hud.ask.at >= 0 : !!hud.prompt, 'Space')}
+        {key('act', 'Space', hud.ask ? 'Say it' : hud.step === 'odd' ? 'Mark' : hud.prompt === 'Go on' ? 'Go on' : hunt ? 'Catch' : hud.prompt?.startsWith('Look') ? 'Look' : hud.ways ? (hud.prompt?.startsWith('Use') || (hud.carry && !hud.prompt) ? 'Use' : 'Take') : hud.samples ? 'Give' : 'Drop', clsx('cr-cap-wide', idle && 'is-idle'), hud.ask ? hud.ask.at >= 0 : !!hud.prompt, 'Space')}
         {key('dash', 'Shift', 'Dash', 'cr-cap-mid', false, 'ShiftLeft', 'ShiftRight')}
       </div>
+      {hud.ways?.some((w) => !w.closed) && <div className="cr-hold is-one" aria-label={hud.carry ? `Carrying: ${hud.carry}` : 'Carrying nothing'}><span className={clsx('cr-slot', hud.carry && 'is-tool')}>{hud.carry}</span><small>On board</small></div>}
     </div>
   );
 }

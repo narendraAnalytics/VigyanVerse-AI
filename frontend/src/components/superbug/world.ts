@@ -18,8 +18,8 @@ export const u = {
   uNoise: { value: null as THREE.Texture | null },
 };
 
-const PLAIN = 'varying vec3 vW; varying vec3 vN; varying vec2 vUv; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }';
-const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+export const PLAIN = 'varying vec3 vW; varying vec3 vN; varying vec2 vUv; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }';
+export const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
 export function makeGround(): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CircleGeometry(DISH + 1.4, 96), new THREE.ShaderMaterial({ uniforms: u, vertexShader: PLAIN, fragmentShader: /* glsl */ `
@@ -134,4 +134,13 @@ export function makeRing(color: THREE.ColorRepresentation, inner: number, outer:
   const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 56), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
   m.rotation.x = -Math.PI / 2; m.renderOrder = 11; m.visible = false;
   return m;
+}
+
+/** A white blood cell. `wake` 0 = it sleeps (grey and stiff), 1 = awake. */
+export function makeWhite(): { group: THREE.Group; wake: (k: number) => void } {
+  const group = new THREE.Group(), skin = jelly([0.62, 0.72, 0.78], [0.07, 0.10, 0.13], 0.3, 0.6), core = jelly([0.75, 0.5, 1.1], [0.2, 0.08, 0.34], 0.06, 0.95), body = new THREE.Mesh(new THREE.SphereGeometry(1.5, 48, 32), skin);
+  for (let k = 0; k < 3; k++) { const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), core); lobe.position.set(Math.cos(k * 2.1) * 0.46, 0, Math.sin(k * 2.1) * 0.42); lobe.renderOrder = 4; group.add(lobe); }
+  body.scale.y = 0.72; body.renderOrder = 5; group.add(body);
+  const set = (m: THREE.ShaderMaterial, edge: number[], deep: number[], k: number) => { m.uniforms.uEdge.value.fromArray(edge).multiplyScalar(k); m.uniforms.uDeep.value.fromArray(deep).multiplyScalar(k); };
+  return { group, wake: (k) => { set(skin, [0.62, 0.72, 0.78], [0.07, 0.10, 0.13], 0.3 + 0.7 * k); set(core, [0.5 + 0.25 * k, 0.5, 0.6 + 0.5 * k], [0.09 + 0.11 * k, 0.08, 0.12 + 0.22 * k], 0.4 + 0.6 * k); skin.uniforms.uWob.value = 0.05 + 0.25 * k; } };
 }

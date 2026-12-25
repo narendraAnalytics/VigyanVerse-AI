@@ -4,7 +4,7 @@ import { GAMES_COPY as COPY } from '@/lib/games-copy';
 
 export const metadata: Metadata = {
   title: 'Learn & Play',
-  description: 'Free 3D science games for CBSE Class 10 students: rescue a leaf cell, make oxygen for a space station, power a runner, and find out if a scary video is true.',
+  description: 'Free 3D science games for CBSE Class 10 students: rescue a leaf cell, make oxygen for a space station, power a runner, check a scary video, and stop the superbugs.',
   alternates: { canonical: '/learn-and-play' },
 };
 

@@ -8,7 +8,7 @@ import { nameTag } from '../cell-rescue/world';
 import type { Bug, Home } from './colony';
 import type { MedicineJob } from './medicine';
 import type { JobTools } from './odd';
-import { GROUND, glass, jelly, makeRing } from './world';
+import { GROUND, glass, jelly, makeRing, makeWhite } from './world';
 
 type Kind = 'cold' | 'healthy' | 'infection';
 const TEXT: Record<Kind, string> = {
@@ -49,6 +49,8 @@ export class EnemyJob {
 
   start(): void { this.state = 'rest'; this.t0 = 0; }
   get on(): boolean { return this.state !== 'off'; }
+  /** Job 5 takes the plate away. */
+  close(): void { this.state = 'off'; this.plate.visible = false; for (const w of this.whites) w.group.visible = false; }
   get wide(): number { return this.state === 'rest' || this.state === 'swap' ? 1 : this.state === 'done' ? 0.2 : 0.36; }
   get locked(): boolean { return this.state !== 'look' && this.state !== 'dose' && this.state !== 'done'; }
 
@@ -179,9 +181,8 @@ export class EnemyJob {
   /* ---------------------------------------------------------------- the white blood cells */
 
   private white(s: Sample, i: number): White {
-    const group = new THREE.Group(), a = i * 2.094 + 0.5, body = new THREE.Mesh(new THREE.SphereGeometry(1.5, 48, 32), jelly([0.62, 0.72, 0.78], [0.07, 0.10, 0.13], 0.3, 0.6)), core = jelly([0.75, 0.5, 1.1], [0.2, 0.08, 0.34], 0.06, 0.95);
-    for (let k = 0; k < 3; k++) { const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), core); lobe.position.set(Math.cos(k * 2.1) * 0.46, 0, Math.sin(k * 2.1) * 0.42); lobe.renderOrder = 4; group.add(lobe); }
-    body.scale.y = 0.72; body.renderOrder = 5; group.add(body); group.position.set(s.x + Math.cos(a) * (R - 1.6), 0.1, s.z + Math.sin(a) * (R - 1.6)); group.scale.setScalar(0.01); this.t.scene.add(group);
+    const { group } = makeWhite(), a = i * 2.094 + 0.5;
+    group.position.set(s.x + Math.cos(a) * (R - 1.6), 0.1, s.z + Math.sin(a) * (R - 1.6)); group.scale.setScalar(0.01); this.t.scene.add(group);
     return { group, prey: null, eaten: [] };
   }
   private hunt(dt: number, time: number): void {
