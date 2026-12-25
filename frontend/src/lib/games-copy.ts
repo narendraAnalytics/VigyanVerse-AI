@@ -9,11 +9,13 @@ export const GAMES_COPY = {
   tomorrow: { title: 'Tomorrow’s world', text: 'Mission 4 teaches you to check if a video is true, now that AI can make videos that look real. Mission 5 shows you why some bacteria live on after a medicine, and how to stop them from spreading.' },
   mistakes: { title: 'Mistakes are welcome.', text: 'A wrong move shows you what happens and why, with the NCERT page. The games are free and never change your marks.' },
   start: 'Choose a mission to begin',
+  /** Heading of the hand-written note on a mission (owner 2026-12-25). Its lines (`learn`) name what you learn, never a game's answer. */
+  learn: 'You will learn',
   games: {
-    1: { name: 'Cell Rescue', subject: 'Biology', intro: 'Shrink down, swim inside a living leaf cell and save it. You learn Life Processes by doing it.' },
-    2: { name: 'Oxygen Zero', subject: 'Chemistry', intro: 'A space station is losing its air. Fly out, find water and make oxygen from it. You learn chemical equations by doing it.' },
-    3: { name: 'The Race', subject: 'Biology', intro: 'Go inside a leg muscle while the race is on. You learn how food becomes energy by doing it.' },
-    4: { name: 'The AI Detective', subject: 'Artificial Intelligence', intro: 'A video is frightening a whole town. Fly a small detective drone and find out what is true. You learn how to check what you see online by doing it.' },
-    5: { name: 'Superbug Survival', subject: 'Biology', intro: 'Fly over a dish of living bacteria and let a medicine loose on them. You learn why some of them live on by doing it.' },
-  } as Record<number, { name: string; subject: string; intro: string }>,
+    1: { name: 'Cell Rescue', subject: 'Biology', intro: 'Shrink down, swim inside a living leaf cell and save it. You learn Life Processes by doing it.', learn: ['how a leaf opens its tiny pores', 'what a plant needs to make glucose', 'what light does inside a leaf cell'] },
+    2: { name: 'Oxygen Zero', subject: 'Chemistry', intro: 'A space station is losing its air. Fly out, find water and make oxygen from it. You learn chemical equations by doing it.', learn: ['how electricity can split water', 'how to tell hydrogen and oxygen apart', 'why an equation must be balanced'] },
+    3: { name: 'The Race', subject: 'Biology', intro: 'Go inside a leg muscle while the race is on. You learn how food becomes energy by doing it.', learn: ['how blood feeds a muscle', 'what happens to glucose in a cell', 'what ATP does for a muscle'] },
+    4: { name: 'The AI Detective', subject: 'Artificial Intelligence', intro: 'A video is frightening a whole town. Fly a small detective drone and find out what is true. You learn how to check what you see online by doing it.', learn: ['how to check a video before you share it', 'how to find a source you can trust', 'how AI can make a video'] },
+    5: { name: 'Superbug Survival', subject: 'Biology', intro: 'Fly over a dish of living bacteria and let a medicine loose on them. You learn why some of them live on by doing it.', learn: ['where superbugs come from', 'when a medicine helps, and when not', 'how to stop germs from spreading'] },
+  } as Record<number, { name: string; subject: string; intro: string; learn: string[] }>,
 };

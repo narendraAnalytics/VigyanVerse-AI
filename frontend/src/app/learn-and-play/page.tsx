@@ -23,7 +23,7 @@ export default function Page() {
         </section>
       ))}
       <ul>
-        {Object.values(COPY.games).map((g) => <li key={g.name}>{g.name} ({g.subject}): {g.intro}</li>)}
+        {Object.values(COPY.games).map((g) => <li key={g.name}>{g.name} ({g.subject}): {g.intro} {COPY.learn}: {g.learn.join('; ')}.</li>)}
       </ul>
       <p><Link href="/sign-in">Sign in to play</Link></p>
     </div>

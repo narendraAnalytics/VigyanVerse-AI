@@ -75,12 +75,13 @@
 /* the index tabs on the book's edge (components/library/LibraryTab.tsx); the box itself lets clicks through to the page */
 .lib-tabs { position: absolute; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 0.55rem; pointer-events: none; }
 .lib-tab {
-  --tab: #c4332b; --tab-hover: #a8261f; --tab-on: #9e2a24;
+  --tab: #c4332b; --tab-hover: #a8261f; --tab-on: #9e2a24; --tab-ink: #ede5cd;
   pointer-events: auto; display: flex; align-items: center; gap: 0.4rem; text-decoration: none;
-  background: var(--tab); color: #ede5cd; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em;
+  background: var(--tab); color: var(--tab-ink); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em;
   box-shadow: 3px 4px 10px rgba(22, 23, 27, 0.35); transition: transform 0.35s cubic-bezier(.3, .7, .3, 1), background 0.2s;
 }
-.lib-tab-game { --tab: #7a3b8f; --tab-hover: #653076; --tab-on: #5b2a6b; }
+/* Learn & Play: marigold with plum ink, never black / white (owner 2026-12-25); its tag is violet, a yellow one would vanish */
+.lib-tab-game { --tab: #f7b944; --tab-hover: #ffca62; --tab-on: #f2ac30; --tab-ink: #581a5c; }
 .lib-tab:hover, .lib-tab:focus-visible { background: var(--tab-hover); }
 .lib-tab-out {
   flex-direction: column; padding: 0.7rem 0.45rem 0.8rem 0.5rem; border-radius: 0 0.5rem 0.5rem 0;
@@ -95,6 +96,7 @@
   font-family: var(--font-hand); font-size: 0.62rem; line-height: 1rem; padding: 0 0.3rem; border-radius: 0.3rem;
   color: #6b4a12; background: #fbe6a2; box-shadow: 0 0 0 1px #d9b24c inset; transform: rotate(-8deg);
 }
+.lib-tab-game .lib-tab-new { color: #ffe9a6; background: #7a2f86; box-shadow: 0 0 0 1px #581a5c inset; }
 @media (prefers-reduced-motion: reduce) { .lib-tab { transition: none; } }
 
 /* "Coming soon" stamp while the Library is closed (LIBRARY_OPEN off) */

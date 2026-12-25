@@ -2,7 +2,7 @@
 
 // The tabs on the book's right edge, like the thumb-index tabs of a dictionary: the Knowledge Library (owner 2026-12-05:
 // the navbar was full, labels were cut off) in the red of its bookmark ribbon, and under it Learn & Play (owner 2026-12-25)
-// in violet. Everyone sees both, signed out too; playing a game still needs a sign-in (CellRescue.tsx). Two-page layout:
+// in marigold. Everyone sees both, signed out too; playing a game still needs a sign-in (CellRescue.tsx). Two-page layout:
 // they poke out past the page edges. One-page layout (phones): they sit just inside the right edge of the page. The tab of
 // the open section is pushed in.
 import Link from 'next/link';
@@ -44,7 +44,8 @@ export function EdgeTabs({ active, outside, offset, top }: { active: SectionId; 
         >
           <Icon aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
           <span className="lib-tab-label">{label}</span>
-          {active !== id && <span aria-hidden className="lib-tab-new">New</span>}
+          {/* phones: the open tab lies over the page heading, so it stays short */}
+          {(outside || active !== id) && <span aria-hidden className="lib-tab-new">New</span>}
         </Link>
       ))}
     </nav>

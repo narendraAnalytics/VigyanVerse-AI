@@ -254,7 +254,7 @@ export function BookShell() {
                   <div aria-hidden className="mx-[var(--page-pad)] h-[5px] border-y border-gold/60" />
                 </div>
 
-                {/* the tabs on the right edge of the book: Knowledge Library (red), Learn & Play (violet) */}
+                {/* the tabs on the right edge of the book: Knowledge Library (red), Learn & Play (marigold) */}
                 {intro === 'done' && !isTeacher && (
                   <EdgeTabs active={turn?.to ?? current} outside={spread} offset={spread ? rightStack : 0} top={headH + 28} />
                 )}

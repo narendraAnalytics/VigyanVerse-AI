@@ -249,15 +249,33 @@
   .cr-two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px; margin-top: 14px; }
   .cr-sheet.is-wide:has(.cr-two) { width: min(860px, 100%); }
   .cr-missions { margin-top: 6px; }
-  .cr-missions li { border-bottom: 1px solid rgba(122, 59, 143, 0.2); }
-  .cr-missions li > * { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; text-align: left; border-radius: 4px 4px 14px 4px; }
+  /* each mission has the colour of its own game: the leaf, space, the race, the detective's night, the dish */
+  .cr-missions > li { --cr-m: var(--game); } .cr-missions .is-m1 { --cr-m: #2a6f35; } .cr-missions .is-m2 { --cr-m: #17608c; } .cr-missions .is-m3 { --cr-m: #b03a1c; } .cr-missions .is-m4 { --cr-m: #7a3b8f; } .cr-missions .is-m5 { --cr-m: #0b6863; }
+  .cr-mission-text b { font-family: var(--font-display); font-weight: 600; font-size: 1.34rem; line-height: 1.2; color: var(--cr-m); }
+  .cr-missions > li { position: relative; border-bottom: 1px solid rgba(122, 59, 143, 0.2); }
+  .cr-missions > li > :first-child { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; text-align: left; border-radius: 4px 4px 14px 4px; }
   .cr-missions button { cursor: pointer; transition: background 0.2s; } .cr-missions button:hover { background: rgba(240, 182, 74, 0.18); }
   .cr-missions button:focus-visible { outline: 3px solid #f0b64a; outline-offset: -2px; }
-  .cr-missions .is-chosen button { background: #ffe2b8; box-shadow: inset 4px 0 0 var(--game); }
+  .cr-missions .is-chosen button { background: #ffe2b8; box-shadow: inset 4px 0 0 var(--cr-m); }
+  /* the hand-written note on a mission: what you will learn. Butter paper + the mission's own ink, like .pm-note (homework.css). It
+     lies under the end of the row, so the names of the next missions stay free, and the mouse goes through it. */
+  .cr-learn {
+    position: absolute; z-index: 30; top: calc(100% - 4px); right: 6px; pointer-events: none; padding: 9px 18px 10px 14px; border-radius: 3px 3px 14px 3px;
+    font-family: var(--font-hand); font-weight: 700; font-size: 1rem; line-height: 1.4; color: var(--cr-m);
+    background: linear-gradient(transparent 93%, color-mix(in srgb, var(--cr-m) 20%, transparent) 93%) 0 9px / 100% 1.4em, linear-gradient(180deg, #fff6cf, #fdeaa8);
+    box-shadow: 0 10px 22px -4px rgba(90, 52, 18, 0.35), 0 1px 2px rgba(90, 52, 18, 0.25);
+    opacity: 0; visibility: hidden; transform: translateY(-6px) scale(0.95) rotate(0.5deg); transform-origin: 80% 0; transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.3, 1.5, 0.5, 1), visibility 0.24s;
+  }
+  .cr-learn::before { content: ''; position: absolute; top: -7px; left: 50%; width: 46px; height: 13px; translate: -50% 0; rotate: 3deg; background: color-mix(in srgb, var(--cr-m) 35%, #f3e9d2); opacity: 0.88; border-radius: 1px; }
+  .cr-learn b { display: block; font-size: 1.12rem; line-height: 1.25; text-decoration: underline wavy 1.5px; text-underline-offset: 3px; margin-bottom: 8px; }
+  .cr-learn li { position: relative; padding-left: 22px; white-space: nowrap; }
+  .cr-learn li::before { content: ''; position: absolute; left: 3px; top: 0.3em; width: 6px; height: 11px; border: solid currentColor; border-width: 0 2.4px 2.4px 0; border-radius: 1px; rotate: 40deg; }
+  .cr-missions > li:has(> button:hover) .cr-learn, .cr-missions > li:has(> button:focus-visible) .cr-learn { opacity: 1; visibility: visible; transform: rotate(-1.5deg); transition-delay: 0.1s; }
+  @media (hover: none) { .cr-learn { display: none; } }
   .cr-swap, .cr-cover { animation: cr-fade 0.45s ease both; }
-  .cr-no { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--game); color: #fff3d8; font-family: var(--font-display); font-size: 1.05rem; }
+  .cr-no { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--cr-m); color: #fff3d8; font-family: var(--font-display); font-size: 1.05rem; }
   .cr-missions small { margin-left: 8px; font-style: italic; color: var(--ink-faint); font-size: 0.84rem; } .cr-mission-text > span { display: block; font-size: 0.9rem; line-height: 1.35; color: var(--ink-soft); }
-  .cr-missions .is-locked .cr-no { background: transparent; color: var(--game); box-shadow: inset 0 0 0 1.5px rgba(122, 59, 143, 0.45); }
+  .cr-missions .is-locked .cr-no { background: transparent; color: var(--cr-m); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cr-m) 45%, transparent); }
   .cr-soon { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 0.8rem; color: var(--ink-faint); } .cr-soon svg { width: 13px; height: 13px; }
   .cr-mini { display: flex; } .cr-mini svg { width: 19px; height: 19px; color: #bda673; } .cr-mini .is-on { fill: #f0b64a; color: #b87a14; }
 
@@ -270,9 +288,10 @@
     .cr-bottom { gap: 8px; } .cr-keys, .cr-hold { padding: 9px 10px 7px; } .cr-hold { grid-template-columns: repeat(3, 34px); } .cr-slot { width: 34px; height: 34px; } .cr-wasd, .cr-key-name { display: none; } .cr-cap-wide { min-width: 84px; } .cr-keys { gap: 9px; }
     .cr-events { bottom: 12px; } .cr-events li { padding: 8px; font-size: 0.8rem; } .cr-events b { display: none; }
     .cr-worlds { grid-template-columns: 1fr; } .cr-shelf { grid-template-columns: 1fr 1fr; }
+    .cr-missions small { display: block; margin: 0 0 2px; }
     .cr-two, .cr-round-trip { grid-template-columns: 1fr; } .cr-learned li { flex-direction: column; gap: 3px; }
   }
-  @media (prefers-reduced-motion: reduce) { .cr-root *, .cr-door *, .cr-swap, .cr-cover, .cr-cover img, .cr-about, .cr-cap { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .cr-root *, .cr-door *, .cr-swap, .cr-cover, .cr-cover img, .cr-about, .cr-cap { animation: none !important; } .cr-learn { transition: opacity 0.16s ease; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .cr-door.is-open .cr-door-dive { transform: none; } }
   @keyframes cr-fade { from { opacity: 0; } }
 }

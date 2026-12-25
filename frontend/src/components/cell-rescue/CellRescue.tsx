@@ -4,7 +4,7 @@
 // the keys; left page = what Learn & Play is for, and after a click the cover of the chosen mission + Play. The keys and the list are the same for every mission. The 3D game (three.js) is loaded only after Play, so the book stays light.
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { clsx } from 'clsx';
 import { ArrowLeft, Lock, Play, Star } from 'lucide-react';
 import { StudentGate } from '@/components/sections/Gate';
@@ -139,6 +139,7 @@ function Mission({ chosen, ready }: { chosen: number; ready: boolean }) {
 
 export function CellRescueRight() {
   const { best, chosen } = useStore(cellRescue);
+  const notes = useId();
   return (
     <div className="space-y-6">
       <section>
@@ -148,13 +149,14 @@ export function CellRescueRight() {
             const inside = <><span className="cr-no" aria-hidden>{m.id}</span><span className="cr-mission-text"><b>{m.title}</b><small>{m.where}</small><span>{m.goal}</span></span></>;
             const stars = best[m.id]?.stars ?? 0;
             return (
-              <li key={m.id} className={clsx(!m.open && 'is-locked', m.id === chosen && 'is-chosen')}>
+              <li key={m.id} className={clsx(`is-m${m.id}`, !m.open && 'is-locked', m.id === chosen && 'is-chosen')}>
                 {m.open ? (
-                  <button type="button" aria-pressed={m.id === chosen} onClick={() => chooseMission(m.id)}>
+                  <button type="button" aria-pressed={m.id === chosen} aria-describedby={`${notes}-${m.id}`} onClick={() => chooseMission(m.id)}>
                     {inside}
                     <span className="cr-mini" role="img" aria-label={`${stars} of 3 stars`}>{[1, 2, 3].map((i) => <Star key={i} aria-hidden className={clsx(stars >= i && 'is-on')} />)}</span>
                   </button>
                 ) : <div>{inside}<span className="cr-soon"><Lock aria-hidden /> Coming soon</span></div>}
+                {m.open && <div id={`${notes}-${m.id}`} className="cr-learn"><b>{COPY.learn}</b><ul>{COPY.games[m.id].learn.map((t) => <li key={t}>{t}</li>)}</ul></div>}
               </li>
             );
           })}
