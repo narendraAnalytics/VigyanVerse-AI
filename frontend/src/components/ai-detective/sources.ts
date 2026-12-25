@@ -278,7 +278,7 @@ export class SourcesJob {
     this.hold = []; this.near = null; this.idle = 0; this.rest = copies.length ? (real.length ? 1.6 : 0.5) : 4; this.see = copies.length ? SEE : 6;
     for (const s of real) { s.state = 'real'; this.c.burst(LAMPS[this.lamps], '#ffd28a', 34, 4); this.lamps += 1; }
     for (const s of copies) s.state = 'copy';
-    if (!copies.length) { this.win(); return; }
+    if (!copies.length || this.lamps >= 2) { this.win(); return; } // both lamps lit is won, also with a copy on board
 
     this.wrongs += 1; this.flash = 8; this.lu.uSpread.value = 0; this.c.sound.wrong(); this.c.burst(GATE, '#ff5a62', 26, 5);
     for (const s of copies) for (const k of this.trail(s)) this.lit[this.spots.indexOf(k)] = 1;
