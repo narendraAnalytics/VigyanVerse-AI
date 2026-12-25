@@ -48,6 +48,9 @@ export class OddJob {
     t.say('good', n === 1 ? 'Found one! It has tiny gates in its wall. They are pumps: they throw things out of the cell. Two more are hiding.' : 'The second one! One more is hiding somewhere in the dish.', n === 1 ? 'pumps' : undefined);
   }
 
+  /** Job 3 begins: the marks have done their work. */
+  hideMarks(): void { for (const m of this.marks) m.ring.visible = m.tag.visible = false; }
+
   prompt(): { text: string; at: THREE.Vector3 } | null { return this.target ? { text: 'Mark this one', at: this.spot.set(this.target.x, 0, this.target.z) } : null; }
 
   update(dt: number, time: number, probe: THREE.Vector3, on: boolean, far: number): void {

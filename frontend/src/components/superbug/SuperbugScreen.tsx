@@ -156,14 +156,14 @@ function LiveChart({ hud }: { hud: BugHud }) {
   const n = Math.max(past.length - 1, 1), line = (of: (p: BugHud['now']) => number) => past.map((p, i) => `${i ? 'L' : 'M'}${((i / n) * W).toFixed(1)} ${(H - 1.5 - (of(p) / top) * (H - 5)).toFixed(1)}`).join(' ');
   const all = known ? line((p) => p.ordinary) : line((p) => p.ordinary + p.strong), seen = known ? now.ordinary : now.ordinary + now.strong;
   return (
-    <div className="sb-chart" role="img" aria-label={`Bacteria in the dish: ${known ? `${now.ordinary} ordinary, ${now.strong} with pumps` : seen}. ${hud.works === null ? 'The medicine is not tried yet.' : `The medicine still works on ${hud.works}% of them.`}`}>
+    <div className="sb-chart" role="img" aria-label={`Bacteria in the dish: ${known ? `${now.ordinary} ordinary, ${now.strong} with pumps` : seen}. ${typeof hud.works !== 'number' ? 'What the medicine can do now is not known yet.' : `The medicine still works on ${hud.works}% of them.`}`}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
         <path d={`M0 ${H - 1} H${W}`} className="sb-base" />
         {past.length > 1 && <><path d={`${all} V${H} H0 Z`} className="sb-fill" /><path d={all} className="sb-line" />{known && <path d={line((p) => p.strong)} className="sb-line is-strong" />}</>}
       </svg>
       <p className="is-all" aria-hidden><b>{seen}</b><span>{known ? 'ordinary' : 'bacteria'}</span></p>
       <p className="is-strong" aria-hidden><b>{known ? now.strong : '?'}</b><span>with pumps</span></p>
-      <p className={clsx('sb-works', hud.works !== null && hud.works < 50 && 'is-bad')} aria-hidden><span>The medicine still works</span><b>{hud.works === null ? 'not tried yet' : `on ${hud.works}%`}</b></p>
+      <p className={clsx('sb-works', typeof hud.works === 'number' && hud.works < 50 && 'is-bad')} aria-hidden><span>The medicine still works</span><b>{hud.works === null ? 'not tried yet' : hud.works === 'open' ? 'on how many?' : `on ${hud.works}%`}</b></p>
     </div>
   );
 }
@@ -179,6 +179,13 @@ function MissionCard({ hud }: { hud: BugHud }) {
       {hud.step === 'odd' && (
         <div className="cr-counts">
           <p className="cr-count is-mark"><span>Marked</span><span className="cr-dots" aria-hidden>{Array.from({ length: ODD_ONES }, (_, i) => <i key={i} className={i < hud.marked ? 'is-in' : undefined} />)}</span><b>{hud.marked}/{ODD_ONES}</b></p>
+        </div>
+      )}
+      {hud.race && (
+        <div className="sb-race">
+          {hud.race.left && <p className="sb-race-time"><span>Catch them!</span><b>{hud.race.left}</b></p>}
+          <p className="is-caught"><span>Caught</span><i aria-hidden><em style={{ transform: `scaleX(${Math.min(1, hud.race.caught / hud.race.full)})` }} /></i><b>{hud.race.caught}</b></p>
+          <p className="is-here"><span>Swimming</span><i aria-hidden><em style={{ transform: `scaleX(${Math.min(1, hud.race.here / hud.race.full)})` }} /></i><b>{hud.race.here}</b></p>
         </div>
       )}
     </section>
@@ -224,6 +231,7 @@ function TimeUp({ hud, again }: { hud: BugHud; again: () => void }) {
       <p className="cr-lost-line">Wrong moves: {hud.wrong}</p>
       {hud.step === 'odd' && <p className="cr-lost-tip"><b>Next time:</b> Fly over the dish in rows, and look at the wall of each bacterium in your lamp, not at what is inside it.</p>}
       {hud.step === 'medicine' && <p className="cr-lost-tip"><b>Next time:</b> When the dropper comes, press Space. Your probe flies there by itself and lets the drop fall.</p>}
+      {hud.step === 'empty' && <p className="cr-lost-tip"><b>Next time:</b> Nobody can catch them all. Keep flying, and press Space when one has a ring round it.</p>}
       <p className="cr-cheer">Good try! You know what to look for now, so the next dish will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
@@ -236,7 +244,7 @@ function TimeUp({ hud, again }: { hud: BugHud; again: () => void }) {
 const MOVE: [string, string, string][] = [['W', 'KeyW', 'ArrowUp'], ['A', 'KeyA', 'ArrowLeft'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']];
 
 function Keys({ hud, down, press }: { hud: BugHud; down: ReadonlySet<string>; press: (what: 'act' | 'dash') => void }) {
-  const on = (...codes: string[]) => codes.some((c) => down.has(c)), idle = !hud.ask && !hud.prompt && hud.step !== 'odd'; // nothing to do with Space right now
+  const on = (...codes: string[]) => codes.some((c) => down.has(c)), hunt = !!hud.race?.left, idle = !hud.ask && !hud.prompt && hud.step !== 'odd' && !hunt; // nothing to do with Space right now
   const key = (what: 'act' | 'dash', cap: string, name: string, cls: string, ready: boolean, ...codes: string[]) => (
     <button type="button" tabIndex={-1} className="cr-key" onPointerDown={(e) => { e.preventDefault(); press(what); }}>
       <kbd className={clsx('cr-cap', cls, on(...codes) && 'is-down', ready && 'is-ready')}>{cap}</kbd><span>{name}</span>
@@ -249,7 +257,7 @@ function Keys({ hud, down, press }: { hud: BugHud; down: ReadonlySet<string>; pr
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
         <span className="cr-key-name">{hud.ask ? 'Choose' : 'Fly'}</span>
-        {key('act', 'Space', hud.ask ? 'Say it' : hud.step === 'odd' ? 'Mark' : hud.prompt === 'Go on' ? 'Go on' : 'Drop', clsx('cr-cap-wide', idle && 'is-idle'), hud.ask ? hud.ask.at >= 0 : !!hud.prompt, 'Space')}
+        {key('act', 'Space', hud.ask ? 'Say it' : hud.step === 'odd' ? 'Mark' : hud.prompt === 'Go on' ? 'Go on' : hunt ? 'Catch' : 'Drop', clsx('cr-cap-wide', idle && 'is-idle'), hud.ask ? hud.ask.at >= 0 : !!hud.prompt, 'Space')}
         {key('dash', 'Shift', 'Dash', 'cr-cap-mid', false, 'ShiftLeft', 'ShiftRight')}
       </div>
     </div>

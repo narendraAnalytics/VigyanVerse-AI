@@ -11,11 +11,15 @@ const GUESS: Omit<Ask, 'at' | 'out'> = { id: 'guess', title: 'A medicine is comi
 const WHY: Omit<Ask, 'at' | 'out'> = { id: 'why', title: 'These three are alive. Why?', hint: 'Think of what you did before the medicine came. Click, or choose with A / D and press Space.', options: ['The medicine made them strong', 'They were already different'] };
 const HIGH = 9.5, READY = 2.6;
 
+/** Space before a choice: nothing is said yet, but the marker appears. */
+export function nudge(ask: Ask, sound: JobTools['sound']): void { sound.tick(); bugHud.set({ ask: { ...ask, at: ask.options.findIndex((_, k) => !ask.out.includes(k)) } }); }
+
 export class MedicineJob {
   state: 'off' | 'guess' | 'ready' | 'fall' | 'wave' | 'look' | 'why' | 'done' = 'off';
   wrong = 0;
   /** Space was pressed away from the dropper: the probe flies there by itself */
   auto = false;
+  private second: { line: string; done: () => void } | null = null;
   private readonly dropper: ReturnType<typeof makeDropper>;
   private readonly curtain = makeCurtain();
   readonly grains: THREE.Points;
@@ -34,6 +38,13 @@ export class MedicineJob {
   }
 
   start(): void { this.state = 'guess'; this.t0 = 0; }
+  /** Job 3: the same dropper and the same medicine a second time. `line` = what is said while it runs, `done` = when it has passed. */
+  again(line: string, done: () => void): void {
+    this.second = { line, done }; this.state = 'ready'; this.auto = false; this.t0 = 0; this.y = HIGH + 8; u.uWave.value = u.uMist.value = 0;
+    const { group, drop, light } = this.dropper; group.visible = drop.visible = light.visible = true; drop.position.y = 0;
+  }
+  /** Job 3 begins: the times over the three go away. */
+  hideTimes(): void { for (const { s } of this.tags) s.visible = false; }
   /** the camera sees the whole dish while the medicine works */
   get asking(): boolean { return this.state === 'look' || this.state === 'why'; }
   get wide(): number { return this.state === 'wave' ? 1 : this.asking ? 1 : 0; }
@@ -58,7 +69,7 @@ export class MedicineJob {
   answer(i: number): void {
     const ask = bugHud.get().ask, { t } = this;
     if (!ask || ask.out.includes(i)) return;
-    if (i < 0) { t.sound.tick(); bugHud.set({ ask: { ...ask, at: ask.options.findIndex((_, k) => !ask.out.includes(k)) } }); return; } // Space before a choice: the marker appears
+    if (i < 0) { nudge(ask, t.sound); return; }
     if (ask.id === 'guess') {
       this.guessed = i; this.state = 'ready'; this.dropper.group.visible = true;
       t.sound.grab(0); bugHud.set({ ask: null, line: 'You will soon see it. Press Space to let one drop fall. Your probe flies to the dropper by itself.' });
@@ -109,10 +120,12 @@ export class MedicineJob {
     }
     if (this.state === 'look' || this.state === 'why' || this.state === 'done') u.uMist.value = Math.max(0, u.uMist.value - dt * 0.055);
     // the pumps throw the medicine out again: violet sparks, away from the wall
-    for (const m of this.marks) {
-      const b = m.bug; b.busy = Math.max(0, b.busy - dt * 0.05);
-      if (b.busy > 0.05 && u.uMist.value > 0.05 && Math.random() < dt * 16) { const k = (Math.random() - 0.5) * 1.8 * b.half; t.burst(this.spot.set(b.x + Math.cos(b.way) * k, 0.5, b.z - Math.sin(b.way) * k), '#a78bff', 2, 4.5); }
+    const crowd = this.second ? t.colony.bugs : null, every = crowd ? 0.45 : 16; // in the full dish all of them work, each one shows less
+    for (const b of crowd ?? this.marks.map((m) => m.bug)) {
+      b.busy = Math.max(0, b.busy - dt * 0.05);
+      if (b.busy > 0.05 && u.uMist.value > 0.05 && Math.random() < dt * every) { const k = (Math.random() - 0.5) * 1.8 * b.half; t.burst(this.spot.set(b.x + Math.cos(b.way) * k, 0.5, b.z - Math.sin(b.way) * k), '#a78bff', 2, 4.5); }
     }
+    if (this.second && this.state === 'look' && this.t0 > 1.4) { this.state = 'done'; this.second.done(); }
     if (this.state === 'look' && this.t0 > 2.4) {
       this.state = 'why'; this.t0 = 0;
       const g = this.guessed === 1 ? 'Your guess was right: only the marked ones are alive.' : `You guessed “${GUESS.options[this.guessed].toLowerCase()}”. Look: only your three marked ones are alive.`;
@@ -132,6 +145,6 @@ export class MedicineJob {
     this.dropper.drop.visible = false; this.dropper.light.visible = false;
     this.state = 'wave'; this.t0 = 0; u.uWave.value = 0.05; u.uMist.value = 1; this.curtain.visible = true; this.grains.visible = true;
     t.sound.wash(); t.burst(this.spot.set(0, 0, 0), '#c9b8ff', 60, 11);
-    bugHud.set({ line: 'The medicine runs through the whole dish. Watch what it does!', prompt: null });
+    bugHud.set({ line: this.second?.line ?? 'The medicine runs through the whole dish. Watch what it does!', prompt: null });
   }
 }

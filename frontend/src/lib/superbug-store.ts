@@ -18,7 +18,7 @@ export const badgeOf = (id: AnyFact) => (id in sources ? sources[id as HealthFac
 export type BugStep = 'odd' | 'medicine' | 'empty' | 'enemy' | 'chain';
 
 /** A question over the dish. A guess is never a wrong move; `out` = answers that were tried and are wrong. */
-export interface Ask { id: 'guess' | 'why'; title: string; hint: string; options: string[]; at: number; out: number[] }
+export interface Ask { id: 'guess' | 'why' | 'again'; title: string; hint: string; options: string[]; at: number; out: number[] }
 /** One point of the live chart, every second. */
 export interface Count { ordinary: number; strong: number }
 
@@ -32,8 +32,10 @@ export interface BugHud {
   marked: number;
   /** the live chart: now, and what was before; the ones with pumps show only after all of them are found */
   now: Count; past: Count[];
-  /** the share of living bacteria this medicine can kill, in percent; null = not tried yet */
-  works: number | null;
+  /** the share of living bacteria this medicine can kill, in percent; null = not tried yet, 'open' = job 3 asks */
+  works: number | 'open' | null;
+  /** job 3: caught against swimming; `left` = the time to catch, `full` = the bars end here */
+  race: { caught: number; here: number; left: string | null; full: number } | null;
   ask: Ask | null;
   wrong: number;
   prompt: string | null;
@@ -43,7 +45,7 @@ export interface BugHud {
 }
 
 export const NEW_BUG_HUD: Omit<BugHud, 'muted'> = {
-  phase: 'opening', shot: 0, step: 'odd', line: '', marked: 0, now: { ordinary: 0, strong: 0 }, past: [], works: null, ask: null, wrong: 0, prompt: null, note: null, seconds: 0,
+  phase: 'opening', shot: 0, step: 'odd', line: '', marked: 0, now: { ordinary: 0, strong: 0 }, past: [], works: null, race: null, ask: null, wrong: 0, prompt: null, note: null, seconds: 0,
 };
 export const bugHud = createStore<BugHud>({ ...NEW_BUG_HUD, muted: false });
 

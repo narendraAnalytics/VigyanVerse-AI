@@ -16,7 +16,7 @@ export interface Bug {
   speed: number; turn: number; run: number; pace: number; seed: number; y: number;
   /** 0 = alive; 0-1 while it bursts and fades */ dead: number; /** seconds until the medicine has worked */ fuse: number;
   /** the student's mark: 0 none, 1 = on (the colour follows softly) */ mark: number; tint: number; /** a wrong mark: it flashes and darts away */ fright: number;
-  /** its pumps at work, 0-1 */ busy: number;
+  /** its pumps at work, 0-1 */ busy: number; /** 0 = free; 0-1 while the probe lifts it out of the dish (job 3) */ lift: number;
 }
 
 const { clamp, damp } = THREE.MathUtils;
@@ -70,7 +70,7 @@ const VERT = /* glsl */ `
   attribute vec4 aPlace;  // x, y, z, way
   attribute vec4 aLife;   // half length, pinch, dead, seed
   attribute vec4 aKind;   // pumps, grains, tint, busy
-  attribute vec2 aMood;   // speed, fright
+  attribute vec3 aMood;   // speed, fright, lift
   uniform float uTime; uniform vec3 uProbe; uniform float uLampR;
   varying vec3 vN; varying vec3 vW; varying vec3 vO; varying vec4 vLife; varying vec4 vKind; varying float vPart; varying float vLamp; varying float vEnd; varying float vFright;
   float waist(float x, float pinch) { return 1.0 - 0.94 * pinch * exp(-x * x / 0.075); }
@@ -100,6 +100,7 @@ const VERT = /* glsl */ `
       p = vec3(x, 0.0, 0.0) + up * r * w * 0.97 + vec3(1.0, 0.0, 0.0) * q.x + side * q.z + up * q.y;
       p.z += bend(x); n = normalize(vec3(normal.x, 0.0, 0.0) + side * normal.z + up * normal.y); vEnd = aExtra.z; vO = p;
     }
+    p *= 1.0 - 0.9 * aMood.z * aMood.z;
     float c = cos(aPlace.w), s = sin(aPlace.w);
     vec3 w = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) + aPlace.xyz; w.y -= 0.35 * smoothstep(0.12, 0.7, dead);
     vN = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c); vW = w; vLife = aLife; vKind = aKind; vPart = aPart; vFright = aMood.y;
@@ -153,6 +154,10 @@ export class Colony {
   growth = 1;
   /** the ones with pumps wait with splitting until the dish is theirs (job 3): so the three marked ones are the same three all the time */
   strongGrow = false;
+  /** job 3: time runs faster (growing and splitting), and they swim more */
+  haste = 1; lively = 1;
+  /** the ones born in this frame */
+  fresh: readonly Bug[] = [];
   room: number;
   private readonly radius: number;
   private readonly place: THREE.InstancedBufferAttribute;
@@ -177,7 +182,7 @@ export class Colony {
       best.strong = true; best.grains = false; best.pinch = 0; best.half = 0.86;
     }
     const geo = bugShape(low), attr = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * size), size); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; };
-    this.place = attr('aPlace', 4); this.life = attr('aLife', 4); this.kind = attr('aKind', 4); this.mood = attr('aMood', 2);
+    this.place = attr('aPlace', 4); this.life = attr('aLife', 4); this.kind = attr('aKind', 4); this.mood = attr('aMood', 3);
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3;
     for (let i = 0; i < 40; i++) this.push(); // no two lie on top of each other when the game opens
@@ -185,11 +190,11 @@ export class Colony {
   }
 
   private born(x: number, z: number, strong: boolean): Bug {
-    return { x, z, way: rnd() * Math.PI * 2, half: YOUNG + rnd() * (GROWN - YOUNG) * 0.9, pinch: 0, strong, grains: !strong && rnd() < 0.07, speed: 0, turn: 0, run: rnd() * 2, pace: 0.7 + rnd() * 0.7, seed: rnd(), y: (rnd() - 0.5) * 0.26, dead: 0, fuse: -1, mark: 0, tint: 0, fright: 0, busy: 0 };
+    return { x, z, way: rnd() * Math.PI * 2, half: YOUNG + rnd() * (GROWN - YOUNG) * 0.9, pinch: 0, strong, grains: !strong && rnd() < 0.07, speed: 0, turn: 0, run: rnd() * 2, pace: 0.7 + rnd() * 0.7, seed: rnd(), y: (rnd() - 0.5) * 0.26, dead: 0, fuse: -1, mark: 0, tint: 0, fright: 0, busy: 0, lift: 0 };
   }
 
-  get ordinary(): number { let n = 0; for (const b of this.bugs) if (!b.strong && !b.dead) n++; return n; }
-  get strong(): number { let n = 0; for (const b of this.bugs) if (b.strong && !b.dead) n++; return n; }
+  get ordinary(): number { let n = 0; for (const b of this.bugs) if (!b.strong && !b.dead && !b.lift) n++; return n; }
+  get strong(): number { let n = 0; for (const b of this.bugs) if (b.strong && !b.dead && !b.lift) n++; return n; }
 
   /** The living bacterium nearest to a place, within `reach`. */
   near(x: number, z: number, reach: number): Bug | null {
@@ -198,19 +203,38 @@ export class Colony {
     return best;
   }
 
+  /** The nearest one with pumps, marked or not; the one that has the ring keeps it while it is about as near. */
+  nearStrong(x: number, z: number, reach: number, old: Bug | null): Bug | null {
+    let best: Bug | null = null, d = reach;
+    for (const b of this.bugs) { if (b.dead || b.lift || !b.strong) continue; const k = Math.hypot(b.x - x, b.z - z) - (b === old ? 0.5 : 0); if (k < d) { d = k; best = b; } }
+    return best;
+  }
+
+  /** Job 3: of a few directions, the one with the most free space (and food) ahead. */
+  private wayOut(b: Bug): number {
+    let best = b.way, least = 1e9;
+    for (let i = 0; i < 5; i++) {
+      const way = b.way + (rnd() - 0.5) * 5, x = b.x + Math.cos(way) * 7, z = b.z - Math.sin(way) * 7;
+      let n = Math.hypot(x, z) > this.radius - 1.5 ? 50 : rnd(); for (const o of this.bugs) if (!o.dead && Math.abs(o.x - x) < 4.5 && Math.abs(o.z - z) < 4.5) n++;
+      if (n < least) { least = n; best = way; }
+    }
+    return best;
+  }
+
   update(dt: number, probe: THREE.Vector3): void {
     const { bugs, radius } = this, born: Bug[] = [];
-    let alive = 0; for (const b of bugs) if (!b.dead) alive++;
+    let alive = 0; for (const b of bugs) if (!b.dead && !b.lift) alive++;
     const free = clamp(1 - alive / this.room, 0, 1);
     for (let i = bugs.length - 1; i >= 0; i--) {
       const b = bugs[i];
       if (b.fuse >= 0 && !b.dead) { b.fuse -= dt; if (b.fuse < 0) b.dead = 0.001; }
       if (b.dead) { b.dead += dt / 5.2; b.speed *= Math.exp(-3 * dt); b.x += Math.cos(b.way) * b.speed * dt; b.z -= Math.sin(b.way) * b.speed * dt; if (b.dead >= 1) bugs.splice(i, 1); continue; }
+      if (b.lift) { if (b.lift >= 1) bugs.splice(i, 1); continue; } // empty.ts moves it
       // bacteria run straight for a while, then tumble and run another way
       b.run -= dt;
-      if (b.run < -0.32) { b.run = 0.7 + rnd() * 2.4; b.turn = 0; } else if (b.run < 0 && !b.turn) b.turn = (rnd() < 0.5 ? -1 : 1) * (2 + rnd() * 5);
+      if (b.run < -0.32) { b.run = 0.7 + rnd() * 2.4; b.turn = 0; if (this.lively > 1) b.way = this.wayOut(b); } else if (b.run < 0 && !b.turn) b.turn = (rnd() < 0.5 ? -1 : 1) * (2 + rnd() * 5);
       const lamp = 1 - clamp((Math.hypot(b.x - probe.x, b.z - probe.z) - 2) / 4, 0, 1); // they rest in the light, so that one can look at them
-      const want = (b.run < 0 ? 0.25 : b.pace) * (1 - 0.72 * lamp) * (b.pinch ? 0.15 : 1) + b.fright * 6;
+      const want = (b.run < 0 ? 0.25 : b.pace * this.lively) * (1 - 0.72 * lamp) * (b.pinch ? 0.15 : 1) + b.fright * 6;
       b.speed = damp(b.speed, want, 4, dt); b.way += b.turn * dt * (b.run < 0 ? 1 : 0) + Math.sin(b.seed * 90 + b.run * 2) * 0.16 * dt;
       b.x += Math.cos(b.way) * b.speed * dt; b.z -= Math.sin(b.way) * b.speed * dt;
       b.fright = Math.max(0, b.fright - dt * 0.9); b.tint = damp(b.tint, b.mark, 3.2, dt);
@@ -219,17 +243,17 @@ export class Colony {
       if (r > radius - 1.4) { const home = Math.atan2(b.z, -b.x), t = Math.atan2(Math.sin(home - b.way), Math.cos(home - b.way)); b.way += t * Math.min(1, dt * 1.6); const over = r - (radius - 1.2); if (over > 0) { b.x -= (b.x / r) * over; b.z -= (b.z / r) * over; } }
       // grow, pinch, split: each half gets everything its parent had, pumps too
       if (b.pinch) {
-        b.pinch += dt / 1.5;
+        b.pinch += (dt / 1.5) * this.haste;
         if (b.pinch >= 1 && bugs.length + born.length < MAX) {
           const c: Bug = { ...b, seed: rnd(), run: rnd(), pace: 0.7 + rnd() * 0.7 }, off = (b.half + THICK) / 2 + 0.06, dx = Math.cos(b.way) * off, dz = -Math.sin(b.way) * off;
           b.half = c.half = YOUNG; b.pinch = c.pinch = 0; c.x = b.x - dx; c.z = b.z - dz; b.x += dx; b.z += dz; b.way += (rnd() - 0.5) * 0.5; c.way += Math.PI + (rnd() - 0.5) * 0.5; born.push(c);
         }
       } else {
-        b.half += dt * this.growth * (b.strong && !this.strongGrow ? 0 : 1) * free * 0.11 * (0.7 + 0.6 * b.seed);
+        b.half += dt * this.haste * this.growth * (b.strong && !this.strongGrow ? 0 : 1) * free * 0.11 * (0.7 + 0.6 * b.seed);
         if (b.half >= GROWN) { b.half = GROWN; if (this.growth * free > 0.01 && (!b.strong || this.strongGrow)) b.pinch = 0.001; }
       }
     }
-    bugs.push(...born);
+    bugs.push(...born); this.fresh = born;
     this.push(probe);
     this.draw();
   }
@@ -239,13 +263,13 @@ export class Colony {
     const { bugs, grid } = this;
     grid.clear();
     const key = (x: number, z: number) => (Math.floor(x / CELL) + 64) * 128 + Math.floor(z / CELL) + 64;
-    bugs.forEach((b, i) => { if (b.dead > 0.2) return; const k = key(b.x, b.z), l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); });
+    bugs.forEach((b, i) => { if (b.dead > 0.2 || b.lift) return; const k = key(b.x, b.z), l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); });
     const give = (b: Bug, s: number, nx: number, nz: number) => {
       const c = Math.cos(b.way), n = -Math.sin(b.way);
       b.x += nx; b.z += nz; b.way -= (c * nz - n * nx) * s * 1.1;
     };
     for (let i = 0; i < bugs.length; i++) {
-      const a = bugs[i]; if (a.dead > 0.2) continue;
+      const a = bugs[i]; if (a.dead > 0.2 || a.lift) continue;
       const gx = Math.floor(a.x / CELL), gz = Math.floor(a.z / CELL);
       for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) {
         const l = grid.get((gx + p + 64) * 128 + gz + q + 64); if (!l) continue;
@@ -269,7 +293,7 @@ export class Colony {
     for (let i = 0; i < n; i++) {
       const b = bugs[i];
       place.setXYZW(i, b.x, b.y, b.z, b.way); life.setXYZW(i, b.half, b.pinch, b.dead, b.seed);
-      kind.setXYZW(i, b.strong ? 1 : 0, b.grains ? 1 : 0, b.tint, b.busy); mood.setXY(i, b.speed, b.fright);
+      kind.setXYZW(i, b.strong ? 1 : 0, b.grains ? 1 : 0, b.tint, b.busy); mood.setXYZ(i, b.speed, b.fright, b.lift);
     }
     this.mesh.geometry.instanceCount = n;
     for (const a of [place, life, kind, mood]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }

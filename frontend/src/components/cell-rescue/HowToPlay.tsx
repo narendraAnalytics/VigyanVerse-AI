@@ -94,7 +94,7 @@ const DETECTIVE_HOW: How[] = [
 const BUG_HOW: How[] = [
   { id: 'odd', title: 'Find the odd ones', todo: 'Three bacteria are different. Fly over the dish with your lamp and look closely at their walls. Mark the three with Space.' },
   { id: 'medicine', title: 'Drop the medicine', todo: 'First guess who will be alive after it. Then let one drop fall and watch. Why did some of them live?' },
-  { id: 'empty', title: 'The empty dish', todo: 'The ones that lived have all the food and all the space now. What will they do with it?' },
+  { id: 'empty', title: 'The empty dish', todo: 'The ones that lived have all the food and all the space now. They split again and again: catch as many as you can. Then try the same medicine once more.' },
   { id: 'enemy', title: 'Right medicine, right enemy', todo: 'Three samples, and only one dose. Which of them can this medicine really help?' },
   { id: 'chain', title: 'Break the chain', todo: 'The strong ones travel from one place to the next. How can you close their ways without any medicine?' },
 ];
@@ -123,7 +123,7 @@ const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
 ];
 /** The drone opens, looks and says; in job 3 it carries words, in job 4 it loads pictures. */
 const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 3: let go of the last word you took. Job 4: take the last pictures out of the machine.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
-const BUG_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly', what: 'Over the dish. In a question, A and D choose. The arrow keys work too, or hold the mouse button where you want to go.' } : k.id === 'grab' ? { ...k, name: 'Mark, drop, say', what: 'Mark the bacterium in the ring, let the medicine fall, or give your answer.' } : k));
+const BUG_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly', what: 'Over the dish. In a question, A and D choose. The arrow keys work too, or hold the mouse button where you want to go.' } : k.id === 'grab' ? { ...k, name: 'Mark, drop, catch, say', what: 'Mark or catch the bacterium in the ring, let the medicine fall, or give your answer.' } : k));
 export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: number }) {
   return (
     <ul className={clsx('cr-panel', small && 'is-small')}>

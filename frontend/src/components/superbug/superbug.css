@@ -34,6 +34,13 @@
   .is-asking .cr-a, .is-asking .cr-d { background: #ffe3a0; } .is-asking .cr-w, .is-asking .cr-s, .is-superbug .cr-cap.is-idle { opacity: 0.4; }
 
   .is-odd { --cr-step: #0f6b80; } .is-medicine { --cr-step: #5b3a9a; } .is-empty { --cr-step: #b04318; } .is-enemy { --cr-step: #8a2f7d; } .is-chain { --cr-step: #2c7a36; }
+  /* job 3: caught against swimming */
+  .sb-race { display: grid; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #d5c193; font-size: 0.84rem; font-weight: 600; }
+  .sb-race p { display: grid; grid-template-columns: 74px 1fr 2em; align-items: center; gap: 6px; } .sb-race b { text-align: right; font-variant-numeric: tabular-nums; }
+  .sb-race i { height: 10px; border-radius: 99px; background: #e6d6b0; overflow: hidden; } .sb-race em { display: block; height: 100%; border-radius: 99px; transform-origin: left; transition: transform 0.3s linear; }
+  .sb-race .is-caught em { background: #1f9c8c; } .sb-race .is-here em { background: #e8871f; } .sb-race .is-here b { color: #a94c06; }
+  .sb-race .sb-race-time { grid-template-columns: 1fr auto; color: #b04318; } .sb-race-time b { font-size: 1.05rem; }
+
   /* one slim column on the left: the mission list, what Tulsi Ma'am says, the reason. The dish stays free. */
   .sb-side { position: absolute; left: 16px; top: 16px; width: 236px; display: grid; gap: 8px; pointer-events: none; } .sb-talk { display: grid; gap: 8px; }
   .sb-side .cr-card { position: static; width: auto; }
@@ -43,7 +50,7 @@
 
   /* "Why did they live?": the whole dish stays in sight, with the words on its left and the question on its right */
   @media (min-width: 1081px) {
-    .sb-ask.is-why { left: auto; right: 18px; bottom: auto; top: 50%; translate: 0 -50%; width: min(300px, 23vw); padding: 18px 18px 14px; } .is-why .sb-options.is-two { grid-template-columns: 1fr; }
+    .sb-ask:is(.is-why, .is-again) { left: auto; right: 18px; bottom: auto; top: 50%; translate: 0 -50%; width: min(300px, 23vw); padding: 18px 18px 14px; } :is(.is-why, .is-again) .sb-options.is-two { grid-template-columns: 1fr; }
   }
   @media (max-width: 1080px) { .sb-side { width: 206px; } .sb-ask { left: 232px; right: 16px; width: auto; translate: none; } }
   /* five pictures on the shelf */
@@ -56,7 +63,8 @@
     /* phone: the list and the numbers above the dish, the words below it */
     .sb-side { display: contents; } .sb-side .cr-card { position: absolute; } .is-superbug .cr-top { bottom: auto; top: 172px; }
     .sb-talk { position: absolute; left: 16px; right: 16px; bottom: 122px; gap: 6px; pointer-events: none; }
-    .is-superbug:has(.sb-ask) .sb-talk { bottom: auto; top: 226px; } .is-superbug:has(.sb-ask) .cr-say { display: none; }
+    .is-superbug:has(.sb-ask) .sb-talk { bottom: auto; top: 226px; }
+    .cr-card:has(.sb-race) .cr-card-head { display: none; } .is-superbug:has(.sb-race) .cr-top { top: 198px; } .is-superbug:has(.sb-race):has(.sb-ask) .sb-talk { top: 254px; } .is-superbug:has(.sb-ask) .cr-say { display: none; }
     .cr-shelf:has(li:nth-child(5)) { grid-template-columns: 1fr 1fr; }
   }
 }
