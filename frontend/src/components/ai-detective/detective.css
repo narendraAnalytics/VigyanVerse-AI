@@ -67,8 +67,16 @@
   /* job 4: the sets of pictures in the machine */
   .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 88px); } .is-sets .cr-slot { width: 88px; }
 
+  /* job 4 behind the school: two paw prints side by side */
+  .ad-phone.is-print { width: 292px; margin-top: -170px; }
+  .ad-prints { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 9px; padding: 9px 10px 10px; justify-items: center; }
+  .ad-prints span { font-size: 0.82rem; font-weight: 600; color: #41545a; }
+  .ad-prints canvas { display: block; width: 100%; border-radius: 9px; box-shadow: inset 0 0 0 1px #5a3a1c, 0 1px 4px rgba(40, 22, 8, 0.4); } .ad-prints canvas.is-here { outline: 3px solid #0fa392; }
+  .ad-prints b { font-size: 1.25rem; line-height: 1.1; color: #0c7468; font-variant-numeric: tabular-nums; }
+  .ad-prints em { grid-column: 1 / -1; font-style: normal; font-size: 0.8rem; font-weight: 600; color: #5a4326; }
+
   .is-follow { --cr-step: #b0282f; } .is-corridor { --cr-step: #8f5b00; } .is-sources { --cr-step: #0f6b80; } .is-machine { --cr-step: #8a2f7d; } .is-tell { --cr-step: #2c7a36; }
 
-  @media (max-width: 1080px) { .ad-phone { right: 14px; width: 188px; margin-top: -120px; } }
-  @media (max-width: 720px) { .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .ad-phone.is-place { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; } .is-place .ad-word { margin: 10px 14px 9px; } .ad-phone.is-message { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; padding: 6px; } .is-detective:has(.is-message) .cr-say { display: none; } .ad-lines { gap: 5px; margin: 7px; } .ad-lines li { padding: 5px 10px 6px; } .is-detective:has(.is-place) .cr-say { display: none; } .cr-hold.ad-words { grid-template-columns: repeat(2, 54px); } .ad-words .cr-slot { width: 54px; font-size: 0.8rem; } .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 66px); } .is-sets .cr-slot { width: 66px; font-size: 0.74rem; } .is-video .ad-msg canvas { display: block; } .is-detective:has(.is-tool) :is(.cr-card, .cr-say, .ad-town) { display: none; } .ad-phone.is-video.is-tool { top: 64px; margin-top: 0; width: 184px; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
+  @media (max-width: 1080px) { .ad-phone { right: 14px; width: 188px; margin-top: -120px; } .ad-phone.is-print { width: 236px; margin-top: -140px; } }
+  @media (max-width: 720px) { .ad-phone.is-print { top: 64px; margin-top: 0; width: 212px; } .ad-phone.is-print .ad-prints canvas { display: block; } .is-print .ad-bar { padding: 6px 10px; } .ad-prints em { font-size: 0.72rem; } .ad-phone, .ad-phone.is-video { width: 150px; margin-top: -170px; } .ad-phone.is-place { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; } .is-place .ad-word { margin: 10px 14px 9px; } .ad-phone.is-message { left: 14px; right: 14px; top: 206px; width: auto; margin-top: 0; padding: 6px; } .is-detective:has(.is-message) .cr-say { display: none; } .ad-lines { gap: 5px; margin: 7px; } .ad-lines li { padding: 5px 10px 6px; } .is-detective:has(.is-place) .cr-say { display: none; } .cr-hold.ad-words { grid-template-columns: repeat(2, 54px); } .ad-words .cr-slot { width: 54px; font-size: 0.8rem; } .cr-hold.ad-words.is-sets { grid-template-columns: repeat(2, 66px); } .is-sets .cr-slot { width: 66px; font-size: 0.74rem; } .is-video .ad-msg canvas { display: block; } .is-detective:has(.is-tool) :is(.cr-card, .cr-say, .ad-town) { display: none; } .ad-phone.is-video.is-tool { top: 64px; margin-top: 0; width: 184px; } .ad-msg canvas { display: none; } .ad-town svg { width: 120px; } }
 }

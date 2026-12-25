@@ -29,8 +29,8 @@ function poor(c: HTMLCanvasElement, soft: number, dark: number): void {
 }
 const texture = (c: HTMLCanvasElement): THREE.CanvasTexture => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
-/** A paw print, toes to the right. `long` = from the heel to the tip of the longest toe; the heel is at (x, y). */
-function paw(g: CanvasRenderingContext2D, x: number, y: number, long: number, claws: boolean, color: string): void {
+/** A paw print, toes to the right (also used behind the school: trail-world.ts). `long` = from the heel to the tip of the longest toe; the heel is at (x, y). */
+export function paw(g: CanvasRenderingContext2D, x: number, y: number, long: number, claws: boolean, color: string): void {
   const wide = claws ? 0.92 : 1.12;
   g.save(); g.translate(x, y); g.scale(long, long * wide); g.fillStyle = color;
   g.beginPath(); g.moveTo(0.48, 0); g.bezierCurveTo(0.47, 0.13, 0.27, 0.17, 0.17, 0.27); g.bezierCurveTo(0.05, 0.33, -0.02, 0.19, 0.03, 0.09); g.quadraticCurveTo(0.055, 0, 0.03, -0.09); g.bezierCurveTo(-0.02, -0.19, 0.05, -0.33, 0.17, -0.27); g.bezierCurveTo(0.27, -0.17, 0.47, -0.13, 0.48, 0); g.fill();

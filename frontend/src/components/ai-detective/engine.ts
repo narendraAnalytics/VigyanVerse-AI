@@ -1,7 +1,8 @@
 // The AI Detective, mission 4: the game itself (three.js, one class, no React inside the loop). So far: the opening (a leopard of
 // light walks over the town while its video jumps from phone to phone), flying the drone over the roofs, the town that turns red
 // with the clock, job 1 (follow.ts), the way into the school, job 2 (corridor.ts), job 3 (sources.ts), and the dive through the first
-// phone into the hall of job 4 (machine.ts), and the message at the town tower, job 5 (tell.ts).
+// phone into the hall of job 4 (machine.ts; on another night the paw prints behind the school, trail.ts), and the message at the town
+// tower, job 5 (tell.ts).
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -15,17 +16,19 @@ import { CorridorJob } from './corridor';
 import { makeDrone } from './drone';
 import { FollowJob } from './follow';
 import { Leopard } from './leopard';
-import { HALL, MachineJob } from './machine';
+import { MachineJob, type FarJob } from './machine';
 import type { Night } from './nights';
 import { FILMED, School } from './school';
 import { SITES, SourcesJob, sizeTag } from './sources';
 import { TOWER_SITE, TellJob } from './tell';
 import { FOG, SCHOOL, TOWER, Town, u } from './town';
+import { TrailJob } from './trail';
 
 const LINE = {
   corridor: 'Now we know where the video started. Next, the place it shows: fly to the school and go in.',
   search: 'This is the corridor in the video, and only one lamp is on. Compare what you find here with the video.',
   hall: 'We are inside a machine that makes videos. The order is: “A leopard walks in a school corridor.” Which two sets of pictures does it need?',
+  trail: 'The paw prints go on behind the school. Follow them to the stones.',
   tell: 'You have your clues. Now tell the town what you know, and how sure you are. Fly to the tower in the middle of the town.',
 };
 /** The opening in seconds: the leopard and the title, the video on its way, down to the drone. */
@@ -35,6 +38,8 @@ const CRUISE = 5.5, SCALE = 0.6;
 const FIELD = { x0: -25, x1: 25, back: 5, front: -36 }, ROOM = { x0: -2.1, x1: 2.1, back: 5.5, front: -31 };
 /** Before the school's door, and how high and how large the drone is in the corridor. */
 const DOOR = new THREE.Vector3(SCHOOL.x, 2.6, SCHOOL.z + 2.6), LOW = 1.9, SMALL = 0.3, MIDDLE = 0.42;
+/** Behind the school: the way to the paw prints (job 4 of another night). */
+const BACK = new THREE.Vector3(SCHOOL.x, 2.6, SCHOOL.z - 3.1);
 
 export interface DetectiveOptions { night: Night; host: HTMLElement; promptEl: HTMLElement; low: boolean; reduced: boolean; opening: boolean; onKey: (code: string, down: boolean) => void }
 const { clamp, damp, lerp } = THREE.MathUtils;
@@ -70,7 +75,8 @@ export class DetectiveEngine {
   private readonly ask: SourcesJob;
   private readonly tell: TellJob;
   /** built only when the student dives in: it needs a moment, and nobody else needs it */
-  private machine: MachineJob | null = null;
+  private machine: FarJob | null = null;
+  /** hall = the world of job 4, whichever it is tonight */
   private where: 'town' | 'school' | 'hall' = 'town';
   /** seconds in the dark on the way in or out; the scenes change in the middle */
   private way = 0;
@@ -128,7 +134,7 @@ export class DetectiveEngine {
     const tri = new THREE.Shape(); tri.moveTo(0, 0.62); tri.lineTo(0.44, -0.3); tri.lineTo(0, -0.08); tri.lineTo(-0.44, -0.3); tri.closePath();
     this.arrow = flat(new THREE.ShapeGeometry(tri).rotateX(-Math.PI / 2), new THREE.Color(1.8, 1.35, 0.45), 1);
     this.sign = nameTag('School', '#fff3dcf2', '#45141d', 0.95); this.sign.position.set(SCHOOL.x, 5.5, SCHOOL.z + 1.5); this.sign.material.opacity = 0; this.scene.add(this.sign);
-    this.first = nameTag('The first phone', '#fff3dcf2', '#45141d', 0.95); this.first.material.opacity = 0; this.scene.add(this.first);
+    this.first = nameTag(o.night.test.sign, '#fff3dcf2', '#45141d', 0.95); this.first.material.opacity = 0; this.scene.add(this.first);
 
     const max = 300;
     this.sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3)); this.sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3)); this.sparkGeo.setDrawRange(0, 0);
@@ -152,15 +158,14 @@ export class DetectiveEngine {
       scene: this.scene, town: this.town, sound: this.sound, night: o.night.ask, start: phone(o.night.ask.start), say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => {
         this.sound.step(); detectiveHud.set({ line: o.night.line.next });
-        if (o.night.jobs < 4) { this.say('info', 'TEST: this night is built up to here. Its job 4 comes next.'); return; } // TEMPORARY
-        this.job.call = true; detectiveHud.set({ step: 'machine' });
+        this.job.call = o.night.id === 'made'; detectiveHud.set({ step: 'machine' });
       },
     });
     this.tell = new TellJob({
       scene: this.scene, town: this.town, sound: this.sound, home: this.job.home, others: ['news', 'market', 'gate'].map(phone), helper: this.ask.helper, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => this.win(),
     });
-    this.first.position.copy(this.job.home).setY(this.job.home.y + 1.7);
+    if (o.night.id === 'made') this.first.position.copy(this.job.home).setY(this.job.home.y + 1.7); else this.first.position.copy(BACK).setY(5.2);
 
     if (!o.low) {
       this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 2 }));
@@ -235,30 +240,34 @@ export class DetectiveEngine {
     if (this.way) return;
     if (this.inside) this.room.act(); else if (this.hall) this.machine!.act(); else if (this.atDoor()) this.go(); else this.street.act();
   }
-  /** The way out of the town: the school's door in job 2, the first phone in job 4. */
-  private get door(): THREE.Vector3 | null { const { step } = detectiveHud.get(); return this.where !== 'town' ? null : step === 'corridor' ? DOOR : step === 'machine' ? this.job.home : null; }
+  /** The way out of the town: the school's door in job 2, the first phone or the back door in job 4 (only once). */
+  private get door(): THREE.Vector3 | null { const { step } = detectiveHud.get(); return this.where !== 'town' ? null : step === 'corridor' ? DOOR : step === 'machine' && !this.machine?.over ? (this.o.night.id === 'made' ? this.job.home : BACK) : null; }
   private atDoor(): boolean { const d = this.door; return !!d && Math.hypot(this.pos.x - d.x, this.pos.z - d.z) < 3.4; }
-  /** Into the school or the AI machine, or out again: dark, change, light. The way into the machine goes through the phone's screen. */
+  /** Into the school or the world of job 4, or out again: dark, change, light. The way into the machine goes through the phone's screen. */
   private go(): void { this.way = 1; this.sound.dive(); detectiveHud.set({ dark: this.door !== this.job.home, prompt: null }); }
   private change(): void {
     const from = this.where, { step, wrong } = detectiveHud.get();
     this.where = from !== 'town' ? 'town' : step === 'machine' ? 'hall' : 'school';
-    if (this.hall) this.machine ??= new MachineJob({
-      leopard: this.leopard, school: this.school, renderer: this.renderer, glow: this.town.glow, low: this.o.low, sound: this.sound,
-      say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch), done: () => { if (!this.way) this.go(); },
-    });
+    if (this.hall && !this.machine) {
+      const all = {
+        leopard: this.leopard, school: this.school, renderer: this.renderer, glow: this.town.glow, low: this.o.low, sound: this.sound,
+        say: this.say.bind(this), burst: this.burst.bind(this), show: (patch: Partial<DetectiveHud>) => detectiveHud.set(patch), done: () => { if (!this.way) this.go(); },
+      };
+      this.machine = this.o.night.id === 'made' ? new MachineJob(all) : new TrailJob(all);
+    }
     const to = this.stage;
     to.add(this.drone.group, this.drone.beam, this.lamp, this.spray, this.ring, this.arrow); this.sparks.length = 0;
     if (this.pass) this.pass.scene = to;
     this.drone.group.scale.setScalar(this.size); this.lamp.intensity = this.inside ? 1.6 : this.hall ? 5 : 9;
-    this.ring.scale.setScalar(1); this.vel.set(0, 0, 0); this.yaw = this.inside ? Math.PI : this.hall ? Math.PI / 2 : 0;
+    this.ring.scale.setScalar(1); this.vel.set(0, 0, 0); this.yaw = this.inside ? Math.PI : this.hall ? this.machine!.yaw : 0;
     if (this.hall) {
-      this.pos.set(HALL.x0 + 1, this.machine!.height(HALL.x0), 2); this.aim.set(this.pos.x + 4, 1.6, 0); this.machine!.camera(this.pos, this.span, this.eye, this.look);
-      this.eye.z -= 3.5; this.machine!.enter(wrong, LINE.hall); detectiveHud.set({ hall: true }); this.renderer.compile(to, this.camera);
+      const far = this.machine!, made = this.o.night.id === 'made'; far.begin(this.pos, this.aim); far.camera(this.pos, this.span, this.eye, this.look);
+      if (made) this.eye.z -= 3.5; far.enter(wrong, made ? LINE.hall : LINE.trail); this.renderer.compile(to, this.camera);
       return; // it stays dark until the first pictures are drawn
     }
     if (from === 'hall') {
-      const h = this.job.home; this.pos.set(h.x - 2.4, CRUISE, h.z + 1.6); this.focus.set(this.pos.x, 0, this.pos.z); this.sound.step(); detectiveHud.set({ hall: false, dark: false }); this.last5();
+      const h = this.o.night.id === 'made' ? this.job.home : BACK; this.pos.set(h.x - 2.4, CRUISE, h.z + 1.6); this.focus.set(this.pos.x, 0, this.pos.z); this.sound.step(); detectiveHud.set({ hall: false, trail: null, dark: false });
+      if (this.o.night.jobs < 5) this.say('info', 'TEST: this night is built up to here. Its job 5 comes next.'); else this.last5(); // TEMPORARY
       return;
     }
     if (this.inside) { this.pos.set(0.2, LOW, 4.2); this.eye.set(0.2, 3.1, 8.4); this.look.set(0, 1.9, 0); this.aim.set(0, 0.4, 0); } else { this.pos.set(DOOR.x, CRUISE, DOOR.z + 2); this.focus.set(DOOR.x, 0, DOOR.z + 2); }
@@ -358,7 +367,10 @@ export class DetectiveEngine {
     }
     this.moveDrone(dt, playing && !this.way);
     if (this.inside) this.stayInside(dt, playing && !this.way);
-    else if (this.hall) this.machine!.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way);
+    else if (this.hall) {
+      const far = this.machine!; far.light?.(this.aim, this.drone.beam.position); far.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way);
+      if (far.hides) this.drone.group.visible = this.drone.beam.visible = false;
+    }
     else { this.ask.afraid = this.tell.fear; this.job.hush = this.ask.showing; this.job.update(dt, this.time, this.pos, this.camera.position, playing); this.ask.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way); this.tell.update(dt, this.time, this.pos, this.camera.position, this.tagSize, playing && !this.way); this.moveLeopard(); }
     this.moveSparks(dt);
     this.moveCamera(dt);
@@ -380,7 +392,7 @@ export class DetectiveEngine {
   }
 
   private runClock(dt: number): void {
-    if (!this.clockOn || (this.ask.over && detectiveHud.get().step === 'sources') || (this.hall && this.machine?.over) || this.tell.over) return;
+    if (!this.clockOn || (this.ask.over && detectiveHud.get().step === 'sources') || (this.machine?.over && detectiveHud.get().step === 'machine') || this.tell.over) return;
     const before = TOWN_TIME - this.clock;
     this.clock = Math.min(TOWN_TIME, this.clock + dt);
     const left = TOWN_TIME - this.clock;
@@ -416,7 +428,7 @@ export class DetectiveEngine {
 
   private moveDrone(dt: number, playing: boolean): void {
     const { inside, hall, size } = this;
-    const k = this.keys, dir = this.tmp.set(0, 0, 0), F = inside ? ROOM : hall ? HALL : FIELD;
+    const k = this.keys, dir = this.tmp.set(0, 0, 0), F = inside ? ROOM : hall ? this.machine!.field : FIELD;
     if (playing && !(inside && this.room.busy) && !(this.where === 'town' && this.tell.busy)) {
       if (k.has('KeyA') || k.has('ArrowLeft')) dir.x -= 1;
       if (k.has('KeyD') || k.has('ArrowRight')) dir.x += 1;
@@ -437,7 +449,7 @@ export class DetectiveEngine {
     if (this.where === 'town') { const dx = this.pos.x - TOWER.x, dz = this.pos.z - TOWER.z, d = Math.hypot(dx, dz) || 0.01; if (d < 1.6) { this.pos.x = TOWER.x + (dx / d) * 1.6; this.pos.z = TOWER.z + (dz / d) * 1.6; } }
     // the drone stands beside a phone, never on it
     const at = this.beside;
-    if (at && !inside) { const dx = this.pos.x - at.x, dz = this.pos.z - at.z, d = Math.hypot(dx, dz) || 0.01, over = 1.75 - d; if (over > 0) { this.pos.x += (dx / d) * over; this.pos.z += (dz / d) * over; } }
+    if (at && !inside && !(hall && this.machine!.flat)) { const dx = this.pos.x - at.x, dz = this.pos.z - at.z, d = Math.hypot(dx, dz) || 0.01, over = 1.75 - d; if (over > 0) { this.pos.x += (dx / d) * over; this.pos.z += (dz / d) * over; } }
     this.pos.y = damp(this.pos.y, inside ? (at ? clamp(at.y + 0.6, 1.1, 3.7) : LOW) : hall ? (at ? at.y + this.machine!.above : this.machine!.height(this.pos.x)) : at ? at.y + 0.5 : CRUISE, hall ? 5 : 3.2, dt);
 
     const speed = Math.hypot(this.vel.x, this.vel.z), { group, hull, rotors, beam, light, glass } = this.drone;
@@ -449,7 +461,7 @@ export class DetectiveEngine {
     rotors.forEach((r, i) => { r.rotation.y += dt * (26 + speed) * (i ? 1 : -1); });
     // the search light finds the nearest phone by itself
     beam.position.set(Math.sin(this.yaw) * 0.87 * size, 0.02, Math.cos(this.yaw) * 0.87 * size).add(group.position);
-    const ahead = inside ? 2.6 : hall ? 4 : 6, goal = at ?? this.tmp.set(this.pos.x + Math.sin(this.yaw) * ahead, inside ? 0.1 : hall ? this.pos.y - 0.5 : 2.2, this.pos.z + Math.cos(this.yaw) * ahead);
+    const ahead = inside ? 2.6 : 6, goal = at ?? this.tmp.set(this.pos.x + Math.sin(this.yaw) * ahead, inside ? 0.1 : 2.2, this.pos.z + Math.cos(this.yaw) * ahead); if (hall && !at) this.machine!.shine(this.pos, this.yaw, goal);
     this.aim.x = damp(this.aim.x, goal.x, 7, dt); this.aim.y = damp(this.aim.y, goal.y, 7, dt); this.aim.z = damp(this.aim.z, goal.z, 7, dt);
     const long = Math.max(1.2, beam.position.distanceTo(this.aim) + 0.5), fat = inside ? long * 0.75 : at ? Math.max(long, 3) : long;
     beam.lookAt(this.aim); beam.scale.set(fat, fat, long);
@@ -475,14 +487,14 @@ export class DetectiveEngine {
     const { inside, hall, door } = this, near = this.atDoor(), school = door === DOOR, phone = !!door && !school;
     const goal = !playing ? null : inside ? this.room.goal(this.pos) : hall ? this.machine!.goal(this.pos) : door ? (near ? null : door) : this.street.goal(this.pos), m = this.sign.material, n = this.first.material, size = inside ? 0.36 : hall ? 0.72 : 1;
     n.opacity = damp(n.opacity, playing && phone && !near ? 1 : 0, 5, 0.016); this.first.visible = n.opacity > 0.02; sizeTag(this.first, this.camera.position, this.tagSize * 1.1);
-    m.opacity = damp(m.opacity, playing && (school || Math.hypot(this.pos.x - SCHOOL.x, this.pos.z - SCHOOL.z) < 13) && !this.street.focus ? 1 : 0, 5, 0.016); this.sign.visible = m.opacity > 0.02; sizeTag(this.sign, this.camera.position, this.tagSize * 1.1);
+    m.opacity = damp(m.opacity, playing && (school || (door !== BACK && Math.hypot(this.pos.x - SCHOOL.x, this.pos.z - SCHOOL.z) < 13)) && !this.street.focus ? 1 : 0, 5, 0.016); this.sign.visible = m.opacity > 0.02; sizeTag(this.sign, this.camera.position, this.tagSize * 1.1);
     this.ring.visible = !!goal; this.arrow.visible = false;
     if (goal) {
       const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
       this.ring.position.set(goal.x, inside ? 0.03 : goal.y - 0.7, goal.z); this.ring.scale.setScalar(size + 0.08 * size * Math.sin(this.time * 4));
       this.arrow.visible = d > 3.4 * size; this.arrow.position.set(this.pos.x + (dx / d) * 1.9 * size, this.pos.y + 0.1, this.pos.z + (dz / d) * 1.9 * size); this.arrow.rotation.y = Math.atan2(-dx, -dz); this.arrow.scale.setScalar(0.95 * size + 0.1 * size * Math.sin(this.time * 6));
     }
-    const p = !playing ? null : inside ? this.room.prompt() : hall ? this.machine!.prompt() : near ? { text: school ? 'Fly into the school' : 'Dive into the video', at: door! } : this.street.prompt(), text = p?.text ?? null;
+    const p = !playing ? null : inside ? this.room.prompt() : hall ? this.machine!.prompt() : near ? { text: school ? 'Fly into the school' : this.o.night.test.prompt, at: door! } : this.street.prompt(), text = p?.text ?? null;
     if (detectiveHud.get().prompt !== text) detectiveHud.set({ prompt: text });
     if (p) {
       const s = this.tmp.set(p.at.x, p.at.y - (inside ? 0.25 : 1), p.at.z).project(this.camera), c = this.renderer.domElement;

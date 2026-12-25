@@ -37,6 +37,9 @@ export const SURE = ['We do not know', 'Very likely', 'We checked it'], SURE_MEA
 export interface TownMessage { mode: 'write' | 'read' | 'sent'; /** the line in hand; 3 = "Send it" */ at: number; pick: Sure | null; lines: { claim: string; found: string; sure: Sure | null; /** how sure it says it is */ word: string | null; out: Sure[] }[] }
 /** Job 3: a place that was asked, what it says and how it knows. */
 export interface AskedPlace { id: string; name: string; words: string; how: string | null; state: 'free' | 'carried' | 'copy' | 'real' }
+/** Job 4 on a night when the leopard was real: a paw print behind the school. cat = like the one in the corridor, old = the same, but from days ago. */
+export type PrintKind = 'cat' | 'dog' | 'old';
+export interface PrintLook { kind: PrintKind; /** its toes point to the school */ back: boolean; cm: number; /** what the student has to find out here */ ask: string }
 export interface Clues { print: string | null; clock: string | null; shadow: string | null }
 
 export interface DetectiveHud {
@@ -61,6 +64,8 @@ export interface DetectiveHud {
   place: AskedPlace | null; carry: string[]; heard: number; lamps: number;
   /** job 4: in the hall of the AI machine; the sets of pictures in it, the rings that are done, the dots are on their way */
   hall: boolean; loads: string[]; rings: number; running: boolean;
+  /** job 4 on another night: behind the school. What was found at the places where the track splits, the print under the lamp, at the forest */
+  trail: { found: string[]; look: PrintLook | null; end: boolean } | null;
   /** job 5: the message at the tower, the lines that are set, sent or not */
   message: TownMessage | null; said: number; sent: boolean;
   stars: number;
@@ -72,7 +77,7 @@ export interface DetectiveHud {
 }
 
 export const NEW_HUD: Omit<DetectiveHud, 'muted'> = {
-  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, place: null, carry: [], heard: 0, lamps: 0, hall: false, loads: [], rings: 0, running: false, message: null, said: 0, sent: false, stars: 0, wrong: 0, prompt: null, note: null, seconds: 0,
+  phase: 'opening', shot: 0, step: 'follow', line: '', red: 0, phone: null, opened: 0, earliest: null, home: null, inside: false, dark: false, tool: null, cm: 0, clues: { print: null, clock: null, shadow: null }, place: null, carry: [], heard: 0, lamps: 0, hall: false, loads: [], rings: 0, running: false, trail: null, message: null, said: 0, sent: false, stars: 0, wrong: 0, prompt: null, note: null, seconds: 0,
 };
 export const detectiveHud = createStore<DetectiveHud>({ ...NEW_HUD, muted: false });
 

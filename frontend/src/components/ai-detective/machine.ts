@@ -10,6 +10,28 @@ import { Leopard, dice, type Cloud } from './leopard';
 import { video, type School } from './school';
 import { sizeTag } from './sources';
 
+/** A job in a world of its own, behind the dark: the AI machine on one night, the paw prints behind the school (trail.ts) on another. */
+export interface FarJob {
+  readonly scene: THREE.Scene;
+  /** where the drone may fly, and where it looks when it comes in */
+  readonly field: { x0: number; x1: number; front: number; back: number }; readonly yaw: number;
+  /** what it looks at lies on the ground: the drone may stand over it */ readonly flat?: boolean;
+  /** the drone is the eye and is not seen */ readonly hides?: boolean;
+  /** the right thing is said: the clock may stop */ readonly over: boolean;
+  readonly above: number; readonly focus: THREE.Vector3 | null;
+  begin(pos: THREE.Vector3, aim: THREE.Vector3): void;
+  enter(wrong: number, line: string): void;
+  height(x: number): number;
+  /** where the search light goes when nothing is near; what it lights up */
+  shine(pos: THREE.Vector3, yaw: number, to: THREE.Vector3): void; light?(aim: THREE.Vector3, lens: THREE.Vector3): void;
+  moved(): void; lead(pos: THREE.Vector3, vel: THREE.Vector3, dt: number): boolean;
+  act(): void; drop(): void;
+  goal(p: THREE.Vector3): THREE.Vector3 | null; prompt(): { text: string; at: THREE.Vector3 } | null;
+  update(dt: number, time: number, pos: THREE.Vector3, eye: THREE.Vector3, tag: number, playing: boolean): void;
+  camera(pos: THREE.Vector3, wide: number, eye: THREE.Vector3, look: THREE.Vector3): void;
+  dispose(): void;
+}
+
 type Kind = 'dog' | 'cat' | 'room';
 const KINDS: Kind[] = ['dog', 'cat', 'room'];
 const SHELF: Record<Kind, { x: number; name: string; short: string; load: string }> = {
@@ -26,7 +48,7 @@ const SIGNS = [{ x: STAGE.x - 4.7, right: false, text: ['This machine', 'made th
 const GLOW = ['#4fcfff', '#9be4ff', '#fff0dc', '#ffdca4', '#ffc877'].map((c) => new THREE.Color(c)), STAND = ['#0c2f66', '#1d2668', '#341a52', '#451a30', '#4c200e'], HOT = new THREE.Color('#ff3b46');
 /** What the teacher asks for in each part of the job. */
 const LINES = { clean: 'The machine is running. Fly to a ring and press Space: the loose dots follow you through it. Go from 1 to 5.', show: 'Look at the stage, and at the two videos behind it.', say: 'What have you shown with your machine? Fly to the sign that says it.' };
-export const HALL = { x0: -15, x1: 27.5, front: -3.6, back: 4 };
+const HALL = { x0: -15, x1: 27.5, front: -3.6, back: 4 };
 const { clamp, damp, lerp } = THREE.MathUtils;
 /** The last step of a shader when it draws straight on the screen (weak computers); it does nothing where the glow is on. */
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
@@ -46,7 +68,19 @@ const board = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
 };
 const write = (g: CanvasRenderingContext2D, size: number, text: string, x: number, y: number, color: string) => { g.fillStyle = color; g.font = `700 ${size}px Georgia, serif`; g.textAlign = 'center'; g.fillText(text, x, y); };
 
-export class MachineJob {
+/** A board of light with an answer on it, for the student to fly to. */
+export function signBoard(text: string[]): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+  const map = board(820, 320, (g) => { g.fillStyle = '#0f4a55'; g.beginPath(); g.roundRect(6, 6, 808, 308, 44); g.fill(); g.strokeStyle = '#fff3dc'; g.lineWidth = 12; g.stroke(); text.forEach((l, i) => write(g, 70, l, 410, 140 + i * 90, '#fff3dc')); });
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.25), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 0.8, 0.8), map, transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false })); s.renderOrder = 8; return s;
+}
+/** `near` = the drone is beside it, `out` = tried and wrong, `won` = the right thing is said. */
+export function lightSign(s: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>, on: boolean, near: boolean, out: boolean, won: boolean, dt: number): void {
+  s.material.opacity = damp(s.material.opacity, on ? 1 : 0, 4, dt); s.visible = s.material.opacity > 0.02; s.scale.setScalar(damp(s.scale.x, near ? 1.14 : 1, 6, dt));
+  if (out) s.material.color.setRGB(1.0, 0.24, 0.22); else if (won) s.material.color.setRGB(0.62, 1.15, 0.92); else s.material.color.setScalar(near ? 0.94 : 0.76);
+}
+
+export class MachineJob implements FarJob {
+  readonly field = HALL; readonly yaw = Math.PI / 2;
   readonly scene = new THREE.Scene();
   private readonly c: MachineContext;
   private readonly dog: Leopard;
@@ -181,10 +215,7 @@ export class MachineJob {
       add(new THREE.BoxGeometry(5.05, 3.3, 0.1), brass, x, 4.6, -4.68); add(new THREE.BoxGeometry(4.93, 3.18, 0.16), dark, x, 4.6, -4.62); s.position.set(x, 4.6, -4.52); this.scene.add(s); this.screens.push(s);
       tag(i ? 'From this machine' : 'On the phones', V(x, 2.72, -4.3), 'screen');
     });
-    SIGNS.forEach((k) => {
-      const map = board(820, 320, (g) => { g.fillStyle = '#0f4a55'; g.beginPath(); g.roundRect(6, 6, 808, 308, 44); g.fill(); g.strokeStyle = '#fff3dc'; g.lineWidth = 12; g.stroke(); k.text.forEach((l, i) => write(g, 70, l, 410, 140 + i * 90, '#fff3dc')); });
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.25), light(new THREE.Color(0.8, 0.8, 0.8), { map, transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false })); s.position.copy(k.at); s.renderOrder = 8; this.scene.add(s); this.signs.push(s);
-    });
+    for (const k of SIGNS) { const s = signBoard(k.text); s.position.copy(k.at); this.scene.add(s); this.signs.push(s); }
     this.scene.add(solid);
     if (!this.c.low) { const m = solid.clone(); m.scale.y = -1; this.scene.add(m); }
 
@@ -206,8 +237,11 @@ export class MachineJob {
 
   /* ---------------------------------------------------------------- the job */
 
+  begin(pos: THREE.Vector3, aim: THREE.Vector3): void { pos.set(HALL.x0 + 1, this.height(HALL.x0), 2); aim.set(pos.x + 4, 1.6, 0); }
+  /** The search light looks straight ahead. */
+  shine(pos: THREE.Vector3, yaw: number, to: THREE.Vector3): void { to.set(pos.x + Math.sin(yaw) * 4, pos.y - 0.5, pos.z + Math.cos(yaw) * 4); }
   enter(wrong: number, order: string): void {
-    this.wrongs = wrong; this.order = order; this.hud(); this.c.show({ line: order });
+    this.wrongs = wrong; this.order = order; this.hud(); this.c.show({ line: order, hall: true });
     this.c.say('info', 'This wall is full of pictures: a machine like this learns from them. Load two sets, start it, and see what it can make.');
   }
   private hud(): void { this.c.show({ loads: this.loads.map((k) => SHELF[k].short), rings: this.rung, running: this.phase === 'clean', wrong: this.wrongs }); }
@@ -407,10 +441,7 @@ export class MachineJob {
       s.material.opacity = damp(s.material.opacity, on ? 1 : 0, 5, dt); s.visible = s.material.opacity > 0.02; sizeTag(s, eye, tag);
     }
     this.screens.forEach((s, i) => { const k = s.material.color.r, to = s.userData.on ? (i ? 1.15 : 1.35) : 0; s.material.color.setScalar(damp(k, to, 2.5, dt)); });
-    this.signs.forEach((s, i) => {
-      const on = this.phase === 'say' || (this.phase === 'party' && i === 1 && this.t < 7); s.material.opacity = damp(s.material.opacity, on ? 1 : 0, 4, dt); s.visible = s.material.opacity > 0.02; s.scale.setScalar(damp(s.scale.x, this.near === i ? 1.14 : 1, 6, dt));
-      if (i === 0 && this.tried) s.material.color.setRGB(1.0, 0.24, 0.22); else if (this.phase === 'party') s.material.color.setRGB(0.62, 1.15, 0.92); else s.material.color.setScalar(this.near === i ? 0.94 : 0.76);
-    });
+    this.signs.forEach((s, i) => lightSign(s, this.phase === 'say' || (this.phase === 'party' && i === 1 && this.t < 7), this.near === i, i === 0 && this.tried, this.phase === 'party', dt));
   }
 
   /** Where the eye goes: beside the drone, closer at the piles and the machine, and before the whole stage at the end. */

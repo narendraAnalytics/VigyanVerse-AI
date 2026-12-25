@@ -12,9 +12,11 @@ export interface Said { words: string; how: string; /** where it has the story f
 
 export interface Night {
   id: 'made' | 'real';
-  /** jobs that can be played; TEMPORARY, until all five are built */ jobs: 3 | 5;
+  /** jobs that can be played; TEMPORARY, until all five are built */ jobs: 4 | 5;
   phones: Phone[]; /** the phone beside the drone at the start, the end of the way back */ start: string;
   /** Arjun Sir's lines that differ */ line: { follow: string; sources: string; /** after job 3 */ next: string };
+  /** job 4: its name (hidden until the student is there), the name sign and the words where it begins, and the tip when the time was up in it */
+  test: { step: string; sign: string; prompt: string; way: string; tip: string };
   /** job 1: what became of the words on the way */ grew: string;
   room: {
     print: { cm: number; claws: boolean; animal: Animal };
@@ -47,6 +49,7 @@ const phone = (id: string, from: string | null, at: number, words: string, more:
 /** The way back is gate, bus, news, market, cricket, corner; every other phone got the video later than the one it hangs on. */
 export const MADE: Night = {
   id: 'made', jobs: 5, start: 'gate',
+  test: { step: 'Enter the AI machine', sign: 'The first phone', prompt: 'Dive into the video', way: 'on the way to the first phone', tip: 'Read the order on the board and load just the two sets it names. Then go to every ring, from 1 to 5, and press Space.' },
   phones: [
     phone('gate', 'bus', 156, 'LEOPARD IN OUR SCHOOL! 100% TRUE! Lock your doors NOW!'),
     phone('bus', 'news', 134, 'Confirmed!! A leopard is inside the school.'),
@@ -109,7 +112,8 @@ export const MADE: Night = {
 /** The way back is kite, cricket, station, market, lake, dance. One leopard becomes five on it. The bus stop group only guesses that it is
  *  a trick, and in job 3 that guess has become "FAKE" on the news screen beside it. */
 export const REAL: Night = {
-  id: 'real', jobs: 3, start: 'kite',
+  id: 'real', jobs: 4, start: 'kite',
+  test: { step: 'Follow the paw prints', sign: 'The back door', prompt: 'Go out through the back door', way: 'on the way to the back door', tip: 'Look closely at both tracks before you follow one. Its size, its claws, its toes and its edges tell you what you need.' },
   phones: [
     phone('kite', 'cricket', 157, 'FIVE LEOPARDS are walking in our town! Lock your doors NOW!'),
     phone('cricket', 'station', 138, 'Three leopards! Somebody counted them.'),

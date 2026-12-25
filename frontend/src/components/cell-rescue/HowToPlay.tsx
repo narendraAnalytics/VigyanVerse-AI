@@ -32,7 +32,7 @@ const Paw = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g transf
 
 const Rod = ({ x, y, a = 0, c = '#5fd8c6', gates = false, s = 1 }: { x: number; y: number; a?: number; c?: string; gates?: boolean; s?: number }) => <g transform={`translate(${x} ${y}) rotate(${a}) scale(${s})`} stroke={ink} strokeWidth="1.1">{gates && [-7, 0, 7].map((k) => <rect key={k} x={k - 1.6} y="-9" width="3.2" height="18" rx="1" fill={gold} />)}<rect x="-13" y="-6" width="26" height="12" rx="6" fill={c} /><path d="M-13 0 q-5 -4 -9 0" fill="none" /></g>;
 
-const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 'corridor' | 'sources' | 'machine' | 'tell' | 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
+const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 'corridor' | 'sources' | 'machine' | 'trail' | 'tell' | 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
   odd: <><Rod x={24} y={16} a={-18} s={0.8} /><Rod x={22} y={48} a={24} s={0.8} /><Rod x={55} y={32} a={-8} c="#ffc061" gates /><circle cx="54" cy="32" r="21" fill="none" stroke={gold} strokeWidth="3" /></>,
   medicine: <><path d="M37 2 h9 v14 l-2.5 10 h-4 l-2.5 -10z" fill="#cfc3ff" stroke={ink} strokeWidth="1.2" /><path d="M41.5 28 q6 7 0 11 q-6 -4 0 -11" fill="#7a62df" stroke={ink} /><ellipse cx="41.5" cy="50" rx="33" ry="8" fill="none" stroke="#7a62df" strokeWidth="2.4" /><ellipse cx="41.5" cy="50" rx="17" ry="4" fill="none" stroke="#7a62df" strokeWidth="2" /></>,
   empty: <><ellipse cx="41" cy="34" rx="36" ry="23" fill="#e2f3ec" stroke={ink} strokeWidth="1.6" /><Rod x={28} y={30} a={-20} c="#ffc061" gates s={0.62} /><Rod x={54} y={40} a={16} c="#ffc061" gates s={0.62} /></>,
@@ -42,6 +42,7 @@ const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 
   corridor: <><Paw x={28} y={30} s={1.5} /><path d="M8 54 H74" stroke={ink} strokeWidth="2" />{[8, 19, 30, 41, 52, 63, 74].map((x) => <path key={x} d={`M${x} 54 v-6`} stroke={ink} strokeWidth="1.6" />)}<circle cx="60" cy="24" r="11" fill="#bff0ea" stroke={gold} strokeWidth="3" /></>,
   sources: <><path d="M12 14 h26 v16 h-14 l-6 7 v-7 h-6z" fill="#bff0ea" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" /><path d="M70 28 h-26 v16 h14 l6 7 v-7 h6z" fill="#ffe3a0" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" /><path d="M20 22 l4 4 l7 -8 M52 36 l4 4 l7 -8" fill="none" stroke={leaf} strokeWidth="2.6" /></>,
   machine: <>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => <circle key={i} cx={10 + ((i * 7) % 19)} cy={18 + ((i * 11) % 29)} r="1.5" fill={water} />)}<path d="M34 32 h9 m-4 -4 l4 4 l-4 4" fill="none" stroke={gold} strokeWidth="2.4" /><circle cx="62" cy="32" r="16" fill="#2b2446" stroke={gold} strokeWidth="2.4" /><path d="M52 34 q-3 -4 -1 -7 M53 32 q8 -5 15 -2 l3 -3 l2 3 l-3 4 v7 m-4 0 v-6 h-8 v6 m-4 0 l1 -8" fill="none" stroke="#ffce74" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></>,
+  trail: <><path d="M41 62 Q38 42 22 30 Q14 22 14 8 M41 62 Q46 42 60 30 Q68 22 68 8" fill="none" stroke="#c9a26a" strokeWidth="9" strokeLinecap="round" opacity=".5" /><Paw x={41} y={52} s={0.55} /><Paw x={25} y={33} s={0.55} /><Paw x={15} y={14} s={0.55} /><Paw x={57} y={33} s={0.55} /><Paw x={67} y={14} s={0.55} /><circle cx="57" cy="32" r="11" fill="none" stroke={gold} strokeWidth="3" /></>,
   tell: <><path d="M16 26 h12 l20 -12 v36 l-20 -12 h-12z" fill={gold} stroke={ink} strokeWidth="1.5" strokeLinejoin="round" /><path d="M20 38 l3 14 h7 l-3 -14" fill="#a8431a" stroke={ink} strokeWidth="1.2" /><path d="M56 22 q6 10 0 20 M63 16 q10 16 0 32" fill="none" stroke="#1f7f78" strokeWidth="2.8" strokeLinecap="round" /></>,
   blood: <><path d="M0 14 H82 M0 50 H82" stroke="#b3352c" strokeWidth="4" /><rect y="16" width="82" height="32" fill="#ffd2c0" />{[[14, 26], [38, 38], [62, 25]].map(([x, y]) => <g key={x}><ellipse cx={x} cy={y} rx="10" ry="7" fill="#d8322a" stroke={ink} strokeWidth=".9" /><ellipse cx={x} cy={y} rx="4.5" ry="2.6" fill="#a81f1c" /></g>)}<path d="M70 38 l5 3 v5 l-5 3 l-5 -3 v-5z" fill="#ffe9a8" stroke={ink} /></>,
   glucose: <><path d="M24 12 l15 9 v18 l-15 9 l-15 -9 v-18z" fill="#ffe9a8" stroke={ink} strokeWidth="1.6" /><path d="M24 4 L19 24 L29 34 L23 58" fill="none" stroke={red} strokeWidth="2.6" strokeLinejoin="round" /><path d="M46 30 h8 m-3 -3 l3 3 l-3 3" fill="none" stroke={gold} strokeWidth="2.4" />{[16, 44].map((y) => <path key={y} d={`M60 ${y + 3} l7 -6 l8 5`} fill="none" stroke="#c98a2a" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />)}</>,
@@ -60,7 +61,7 @@ const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 
   reaction: <><path d="M41 12 L59 22 V42 L41 52 L23 42 V22 Z" fill="#ffe9a8" stroke={ink} strokeWidth="2" />{[[41, 12], [59, 42], [41, 52], [23, 42], [23, 22]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4.6" fill="#4a5163" />)}<circle cx="59" cy="22" r="4.6" fill={red} /></>,
 };
 
-type How = { id: keyof typeof ART; title: string; todo: string; /** what stands there until the student has reached this job */ closed?: { title: string; todo: string } };
+type How = { id: keyof typeof ART; art?: keyof typeof ART; title: string; todo: string; /** what stands there until the student has reached this job */ closed?: { title: string; todo: string } };
 const CELL_HOW: How[] = [
   { id: 'swim', title: 'Swim to the ring', todo: 'You drive a tiny probe inside a leaf cell. Use W A S D to reach the ring of light.' },
   { id: 'pore', title: 'Open the pore', todo: 'Go left to the xylem, the big water tube. Press Space to grab water. Give 2 loads to each guard cell: they swell and the pore opens.' },
@@ -91,6 +92,8 @@ const DETECTIVE_HOW: How[] = [
   { id: 'machine', title: 'Enter the AI machine', todo: 'Load pictures into a machine that makes pictures, and see what it can make and what it cannot.', closed: { title: 'One last test', todo: 'When your sources have spoken, one question is still open. Your teacher then tells you where to fly.' } },
   { id: 'tell', title: 'Tell the town', todo: 'Write a message at the town tower, and say how sure we are of each line. Then read it once more before you send it.' },
 ];
+/** Job 4 on a night when the leopard was real. */
+const TRAIL_HOW: How[] = DETECTIVE_HOW.map((h) => (h.id === 'machine' ? { ...h, art: 'trail', title: 'Follow the paw prints', todo: 'Three times the prints stop, and two tracks go on. Look closely at each one, then follow the right one to the forest.' } : h));
 const BUG_HOW: How[] = [
   { id: 'odd', title: 'Find the odd ones', todo: 'Three bacteria are different. Fly over the dish with your lamp and look closely at their walls. Mark the three with Space.' },
   { id: 'medicine', title: 'Drop the medicine', todo: 'First guess who will be alive after it. Then let one drop fall and watch. Why did some of them live?' },
@@ -102,15 +105,15 @@ const BUG_HOW: How[] = [
 const CLOSED = <><rect x="11" y="13" width="60" height="39" rx="4" fill="#fff3d6" stroke={ink} strokeWidth="1.6" /><path d="M12 15 L41 37 L70 15" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" /><circle cx="41" cy="37" r="8" fill={red} stroke={ink} strokeWidth="1.2" /><path d="M38.6 35 q0 -2.6 2.6 -2.6 t2.4 2.4 q0 1.8 -2.4 2.6 v1.2 M41.2 40.6 v.6" fill="none" stroke="#fff3d6" strokeWidth="1.6" strokeLinecap="round" /></>;
 const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW, 5: BUG_HOW };
 
-export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep | RaceStep | DetectiveStep | BugStep; small?: boolean; mission?: number }) {
-  const how = HOW[mission] ?? CELL_HOW;
+export function HowSteps({ now, small, mission = 1, trail }: { /** mission 4: tonight job 4 is played behind the school */ trail?: boolean; now?: Step | OxygenStep | RaceStep | DetectiveStep | BugStep; small?: boolean; mission?: number }) {
+  const how = trail ? TRAIL_HOW : HOW[mission] ?? CELL_HOW;
   return (
     <ol className={clsx('cr-how', small && 'is-small')}>
       {how.map((h, i) => {
         const shut = h.closed && i > how.findIndex((k) => k.id === now), { title, todo } = shut ? h.closed! : h;
         return (
           <li key={h.id} className={clsx(`is-${h.id}`, now === h.id && 'is-now')}>
-            <svg viewBox="0 0 82 64" aria-hidden>{shut ? CLOSED : ART[h.id]}</svg>
+            <svg viewBox="0 0 82 64" aria-hidden>{shut ? CLOSED : ART[h.art ?? h.id]}</svg>
             <p><b>{i + 1}. {title}</b>{todo}</p>
           </li>
         );
