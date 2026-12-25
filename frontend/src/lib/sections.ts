@@ -49,7 +49,8 @@ export const SECTIONS: Section[] = [
   // Exam Hall (owner 2026-12-09): the mock board exams on their own page, right after Online Class, signed in only;
   // only while the mock exams are open (NEXT_PUBLIC_MOCK_OPEN, baked in at build time).
   { id: 'exams', path: '/exams', label: 'Exam Hall', order: 6.6, color: 'var(--exams)', main: process.env.NEXT_PUBLIC_MOCK_OPEN === '1' },
-  // Learn & Play (owner 2026-12-23): the games page, free, signed-in students only. First game: Cell Rescue (Life Processes).
+  // Learn & Play (owner 2026-12-23): the games page, free; in the navbar once signed in, and for everyone on the violet tab
+  // under the Library's (owner 2026-12-25); playing needs a sign-in. First game: Cell Rescue (Life Processes).
   { id: 'game', path: '/learn-and-play', label: 'Learn & Play', order: 6.7, color: 'var(--game)', main: true },
   // Back matter: reached from the balance pill and the account menu (signed in).
   { id: 'wallet', path: '/wallet', label: 'Credits', order: 7, color: 'var(--emerald)', main: false },

@@ -24,7 +24,7 @@ import { useStore } from '@/lib/store';
 import { decideIntroVideo, introVideo } from '@/lib/intro-video';
 import { IntroPlayer } from '@/components/intro/IntroPlayer';
 import { LibraryWalk } from '@/components/library/LibraryWalk';
-import { LibraryTab } from '@/components/library/LibraryTab';
+import { EdgeTabs } from '@/components/library/LibraryTab';
 import { StaffDoor } from '@/components/teacher/StaffDoor';
 
 interface Turn {
@@ -254,9 +254,9 @@ export function BookShell() {
                   <div aria-hidden className="mx-[var(--page-pad)] h-[5px] border-y border-gold/60" />
                 </div>
 
-                {/* the Knowledge Library's red index tab on the right edge of the book */}
+                {/* the tabs on the right edge of the book: Knowledge Library (red), Learn & Play (violet) */}
                 {intro === 'done' && !isTeacher && (
-                  <LibraryTab active={(turn?.to ?? current) === 'library'} outside={spread} offset={spread ? rightStack : 0} top={headH + 28} />
+                  <EdgeTabs active={turn?.to ?? current} outside={spread} offset={spread ? rightStack : 0} top={headH + 28} />
                 )}
 
                 {/* page edges: the stack grows on the left as you read further */}

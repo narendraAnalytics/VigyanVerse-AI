@@ -1,26 +1,31 @@
 'use client';
 
-// The way into the Knowledge Library (owner 2026-12-05: the navbar was full, labels were cut off): a red index tab
-// sticking out of the book's right edge, like the thumb-index tab of a dictionary, in the colour of the library's
-// bookmark ribbon. Two-page layout: it pokes out past the page edges. One-page layout (phones): it sits just inside the
-// right edge of the page. On the Library itself it is pushed in (the open section).
+// The tabs on the book's right edge, like the thumb-index tabs of a dictionary: the Knowledge Library (owner 2026-12-05:
+// the navbar was full, labels were cut off) in the red of its bookmark ribbon, and under it Learn & Play (owner 2026-12-25)
+// in violet. Everyone sees both, signed out too; playing a game still needs a sign-in (CellRescue.tsx). Two-page layout:
+// they poke out past the page edges. One-page layout (phones): they sit just inside the right edge of the page. The tab of
+// the open section is pushed in.
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { clsx } from 'clsx';
-import { Library } from 'lucide-react';
+import { Gamepad2, Library } from 'lucide-react';
+import type { SectionId } from '@/lib/sections';
 import './library.css';
 
-export function LibraryTab({ active, outside, offset, top }: { active: boolean; outside: boolean; offset: number; top: number }) {
-  // Little room beside the book (laptop windows): pull the tab in so it never sticks out past the window edge.
-  const ref = useRef<HTMLAnchorElement>(null);
+const TABS = [
+  { id: 'library', href: '/library', name: 'Knowledge Library', label: 'Library', Icon: Library, look: undefined },
+  { id: 'game', href: '/learn-and-play', name: 'Learn & Play', label: 'Learn & Play', Icon: Gamepad2, look: 'lib-tab-game' },
+] as const;
+
+export function EdgeTabs({ active, outside, offset, top }: { active: SectionId; outside: boolean; offset: number; top: number }) {
+  // Little room beside the book (laptop windows): pull the tabs in so they never stick out past the window edge.
+  const ref = useRef<HTMLElement>(null);
   const [pull, setPull] = useState(0);
   useEffect(() => {
     if (!outside) { setPull(0); return; }
     const measure = () => {
       const el = ref.current; if (!el) return;
-      const book = el.parentElement?.getBoundingClientRect();
-      if (!book) return;
-      const room = window.innerWidth - (book.right + offset) - 4;   // space right of the page edges
+      const room = window.innerWidth - el.getBoundingClientRect().right - 4;   // space right of the page edges
       setPull(Math.max(0, el.offsetWidth - room));
     };
     measure();
@@ -28,17 +33,20 @@ export function LibraryTab({ active, outside, offset, top }: { active: boolean; 
     return () => window.removeEventListener('resize', measure);
   }, [outside, offset]);
   return (
-    <Link
-      ref={ref}
-      href="/library"
-      aria-label="Knowledge Library"
-      aria-current={active ? 'page' : undefined}
-      className={clsx('lib-tab', outside ? 'lib-tab-out' : 'lib-tab-in', active && 'lib-tab-on')}
-      style={outside ? { right: -offset, top, ['--lib-tab-pull' as string]: `${pull}px` } : { top }}
-    >
-      <Library aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
-      <span className="lib-tab-label">Library</span>
-      {!active && <span aria-hidden className="lib-tab-new">New</span>}
-    </Link>
+    <nav ref={ref} aria-label="More in this book" className="lib-tabs" style={{ right: outside ? -offset : 0, top, ['--lib-tab-pull' as string]: `${pull}px` }}>
+      {TABS.map(({ id, href, name, label, Icon, look }) => (
+        <Link
+          key={id}
+          href={href}
+          aria-label={name}
+          aria-current={active === id ? 'page' : undefined}
+          className={clsx('lib-tab', look, outside ? 'lib-tab-out' : 'lib-tab-in', active === id && 'lib-tab-on')}
+        >
+          <Icon aria-hidden className="h-4 w-4 shrink-0" strokeWidth={2} />
+          <span className="lib-tab-label">{label}</span>
+          {active !== id && <span aria-hidden className="lib-tab-new">New</span>}
+        </Link>
+      ))}
+    </nav>
   );
 }
