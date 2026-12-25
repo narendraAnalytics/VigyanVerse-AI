@@ -238,5 +238,29 @@
     "from": 134,
     "to": 134,
     "chunk": "9ea25fb5-4516-4317-9ac8-c973ea629527"
+  },
+  "bugSplit": {
+    "chapter": 7,
+    "from": 115,
+    "to": 116,
+    "chunk": "d4afbd69-7b34-46de-bb77-259a08e0b611"
+  },
+  "bugDiffer": {
+    "chapter": 8,
+    "from": 128,
+    "to": 128,
+    "chunk": "e69fc95a-ae39-4f0b-b14c-37c2db81cce8"
+  },
+  "fewLive": {
+    "chapter": 7,
+    "from": 114,
+    "to": 115,
+    "chunk": "297b4a3a-05f0-482c-af18-16789e47cd96"
+  },
+  "selection": {
+    "chapter": 8,
+    "from": 129,
+    "to": 130,
+    "chunk": "37d22b54-2be7-48f0-85c3-98cb519a6e5a"
   }
 }

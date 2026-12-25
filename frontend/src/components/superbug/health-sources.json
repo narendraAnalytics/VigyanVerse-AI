@@ -1,0 +1,34 @@
+{
+  "pumps": {
+    "name": "RCSB PDB-101 · Efflux pumps",
+    "url": "https://pdb101.rcsb.org/global-health/antimicrobial-resistance/drugs/antibiotic-resistance-mechanisms/efflux-pumps"
+  },
+  "oneInSix": {
+    "name": "WHO · Antimicrobial resistance",
+    "url": "https://www.who.int/news-room/fact-sheets/detail/antimicrobial-resistance"
+  },
+  "hardToTreat": {
+    "name": "WHO · Antimicrobial resistance",
+    "url": "https://www.who.int/news-room/fact-sheets/detail/antimicrobial-resistance"
+  },
+  "notNeeded": {
+    "name": "WHO · Antimicrobial resistance",
+    "url": "https://www.who.int/news-room/fact-sheets/detail/antimicrobial-resistance"
+  },
+  "cleanWater": {
+    "name": "WHO · Antimicrobial resistance",
+    "url": "https://www.who.int/news-room/fact-sheets/detail/antimicrobial-resistance"
+  },
+  "vaccines": {
+    "name": "WHO · Antimicrobial resistance",
+    "url": "https://www.who.int/news-room/fact-sheets/detail/antimicrobial-resistance"
+  },
+  "noVirus": {
+    "name": "WHO · Antibiotic resistance survey",
+    "url": "https://www.who.int/news/item/16-11-2015-who-multi-country-survey-reveals-widespread-public-misunderstanding-about-antibiotic-resistance"
+  },
+  "neverShare": {
+    "name": "WHO · Advice on antibiotics",
+    "url": "https://www.who.int/hongkongchina/news/detail/16-11-2015-action-needed-now-to-prevent-a-post-antibiotic-future-who"
+  }
+}

@@ -60,6 +60,11 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   muscleShort: { search: 'muscle cells move by changing their shape so that they shorten', quote: 'muscle cells will move by changing their shape so that they shorten' },
   // The AI Detective, job 2 (its other pages come from NCERT's AI module: make-ai-facts.ts)
   sharpShadow: { subject: 'physics', search: 'small source of light casts a sharp shadow of an opaque object straight-line path of light', quote: 'a small source of light casts a sharp shadow of an opaque object points to this straight-line path of light' },
+  // Superbug Survival (mission 5; its other sources: make-superbug-facts.ts)
+  bugSplit: { search: 'binary fission bacteria split equal halves cell division', quote: 'Many bacteria and protozoa simply split into two equal halves during cell division' },
+  bugDiffer: { search: 'bacterium divides two individuals minor differences asexual reproduction', quote: 'generated due to small inaccuracies in DNA copying' },
+  fewLive: { search: 'variation bacteria temperate waters heat resistant variants survive global warming', quote: 'most of these bacteria would die, but the few variants resistant to heat would survive and grow further' },
+  selection: { search: 'selection of variants by environmental factors evolutionary processes', quote: 'Selection of variants by environmental factors forms the basis for evolutionary processes' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

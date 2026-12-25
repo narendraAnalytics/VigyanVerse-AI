@@ -161,6 +161,21 @@ export class Sound {
     src.connect(band).connect(g).connect(out); src.start(t);
   }
 
+  /** Superbug Survival: a drop falls into water; the medicine runs through the dish (soft noise that swells and fades); a wall gives way. */
+  drip(): void { this.tone(980, 0.62, 0.12, 0.13, 'sine', 420); this.tone(520, 0.7, 0.3, 0.12, 'sine', 1240); }
+  pop(n: number): void { const f = [330, 392, 440, 523, 587][n % 5]; this.tone(f, 0, 0.12, 0.05, 'sine', f * 0.5); }
+  wash(): void {
+    const { ctx, out } = this;
+    if (!ctx || !out) return;
+    const len = 6, n = ctx.sampleRate * len, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+    src.buffer = buf; band.type = 'bandpass'; band.Q.value = 0.8; band.frequency.setValueAtTime(260, t); band.frequency.exponentialRampToValueAtTime(1500, t + 3.6); band.frequency.exponentialRampToValueAtTime(420, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.7); g.gain.linearRampToValueAtTime(0, t + 5.4);
+    src.connect(band).connect(g).connect(out); src.start(t);
+    [196, 293.66, 440].forEach((f, i) => this.tone(f, i * 0.12, 3.4, 0.07));
+  }
+
   timeUp(): void { [392, 329.63, 261.63, 196].forEach((f, i) => this.tone(f, i * 0.28, 1.3, 0.13)); }
   tick(): void { this.tone(784, 0, 0.09, 0.07); }
 

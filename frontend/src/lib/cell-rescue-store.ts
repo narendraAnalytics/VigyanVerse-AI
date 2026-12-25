@@ -20,7 +20,7 @@ export const MISSIONS: Mission[] = [
   { id: 2, game: 'Oxygen Zero', subject: 'Chemistry', title: 'Oxygen Zero', where: 'Space station, the air is leaking out', goal: 'Collect ice, split the water, make oxygen for the crew.', open: true },
   { id: 3, game: 'The Race', subject: 'Biology', title: 'The Race', where: 'Muscle cell, the race starts', goal: 'Turn the food in the blood into energy, and win the race.', open: true },
   { id: 4, game: 'The AI Detective', subject: 'Artificial Intelligence', title: 'The AI Detective', where: 'A town at night, a video spreads', goal: 'Find out if the leopard video is true, before the whole town believes it.', open: true },
-  { id: 5, game: 'Superbug Survival', subject: 'Biology', title: 'Superbug Survival', where: 'Inside a dish of bacteria', goal: 'Find out why some bacteria live on after the medicine.', open: false },
+  { id: 5, game: 'Superbug Survival', subject: 'Biology', title: 'Superbug Survival', where: 'Inside a dish of bacteria', goal: 'Find out why some bacteria live on after the medicine.', /* on localhost only, until the owner has tested all five jobs */ open: process.env.NODE_ENV !== 'production' },
 ];
 
 /** Seconds for mission 1 (owner 2026-12-23: a time limit). The clock runs from "Open the pore" until the reaction starts; the

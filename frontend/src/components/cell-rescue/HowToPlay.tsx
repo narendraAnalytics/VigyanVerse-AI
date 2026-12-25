@@ -8,6 +8,7 @@ import type { Step } from '@/lib/cell-rescue-store';
 import type { OxygenStep } from '@/lib/oxygen-store';
 import type { RaceStep } from '@/lib/race-store';
 import type { DetectiveStep } from '@/lib/detective-store';
+import type { BugStep } from '@/lib/superbug-store';
 
 const leaf = '#3f9a45', dark = '#2c5f33', gold = '#e9a93a', red = '#e2513f', water = '#4db4dd', ink = '#33283c';
 const Drop = ({ x, y }: { x: number; y: number }) => <path d={`M${x} ${y - 7} q6 7 0 11 q-6 -4 0 -11`} fill={water} stroke="#1f6d91" />;
@@ -29,7 +30,14 @@ const Water = ({ x, y }: { x: number; y: number }) => <g><Ball x={x - 5} y={y + 
 const Tel = ({ x, y, c }: { x: number; y: number; c: string }) => <g transform={`translate(${x} ${y})`}><rect x="-6" y="-10" width="12" height="20" rx="2.6" fill={ink} /><rect x="-4.4" y="-7.6" width="8.8" height="14" rx="1" fill={c} /></g>;
 const Paw = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g transform={`translate(${x} ${y}) scale(${s})`} fill="#7a4a22"><path d="M0 -2 q8 2 7 9 q-3 4 -7 2 q-4 2 -7 -2 q-1 -7 7 -9" />{[[-9, -3], [-4, -9], [4, -9], [9, -3]].map(([a, b]) => <ellipse key={a} cx={a} cy={b} rx="2.8" ry="3.8" />)}</g>;
 
-const ART: Record<'follow' | 'corridor' | 'sources' | 'machine' | 'tell' | 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
+const Rod = ({ x, y, a = 0, c = '#5fd8c6', gates = false, s = 1 }: { x: number; y: number; a?: number; c?: string; gates?: boolean; s?: number }) => <g transform={`translate(${x} ${y}) rotate(${a}) scale(${s})`} stroke={ink} strokeWidth="1.1">{gates && [-7, 0, 7].map((k) => <rect key={k} x={k - 1.6} y="-9" width="3.2" height="18" rx="1" fill={gold} />)}<rect x="-13" y="-6" width="26" height="12" rx="6" fill={c} /><path d="M-13 0 q-5 -4 -9 0" fill="none" /></g>;
+
+const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 'corridor' | 'sources' | 'machine' | 'tell' | 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
+  odd: <><Rod x={24} y={16} a={-18} s={0.8} /><Rod x={22} y={48} a={24} s={0.8} /><Rod x={55} y={32} a={-8} c="#ffc061" gates /><circle cx="54" cy="32" r="21" fill="none" stroke={gold} strokeWidth="3" /></>,
+  medicine: <><path d="M37 2 h9 v14 l-2.5 10 h-4 l-2.5 -10z" fill="#cfc3ff" stroke={ink} strokeWidth="1.2" /><path d="M41.5 28 q6 7 0 11 q-6 -4 0 -11" fill="#7a62df" stroke={ink} /><ellipse cx="41.5" cy="50" rx="33" ry="8" fill="none" stroke="#7a62df" strokeWidth="2.4" /><ellipse cx="41.5" cy="50" rx="17" ry="4" fill="none" stroke="#7a62df" strokeWidth="2" /></>,
+  empty: <><ellipse cx="41" cy="34" rx="36" ry="23" fill="#e2f3ec" stroke={ink} strokeWidth="1.6" /><Rod x={28} y={30} a={-20} c="#ffc061" gates s={0.62} /><Rod x={54} y={40} a={16} c="#ffc061" gates s={0.62} /></>,
+  enemy: <><rect x="6" y="18" width="30" height="28" rx="14" fill="#cfc3ff" stroke={ink} strokeWidth="1.3" /><path d="M21 18 v28" stroke={ink} strokeWidth="1.3" /><path d="M42 32 h8 m-3 -3 l3 3 l-3 3" fill="none" stroke={gold} strokeWidth="2.4" /><circle cx="66" cy="32" r="8" fill="#ef9a8a" stroke={ink} strokeWidth="1.2" />{[0, 60, 120, 180, 240, 300].map((k) => <path key={k} transform={`rotate(${k} 66 32)`} d="M66 24 v-6 m-2 0 h4" stroke={ink} strokeWidth="1.6" />)}</>,
+  chain: <><rect x="6" y="24" width="24" height="15" rx="7.5" fill="none" stroke={leaf} strokeWidth="4.5" /><rect x="52" y="24" width="24" height="15" rx="7.5" fill="none" stroke={leaf} strokeWidth="4.5" /><path d="M34 26 l5 5 M34 37 l5 -4 M48 26 l-5 5 M48 37 l-5 -4" stroke={red} strokeWidth="2.6" strokeLinecap="round" /></>,
   follow: <><path d="M14 44 Q26 4 41 30 M41 30 Q56 2 68 22" fill="none" stroke={red} strokeWidth="2.6" /><Tel x={14} y={46} c={red} /><Tel x={41} y={36} c={red} /><Tel x={68} y={28} c={gold} /></>,
   corridor: <><Paw x={28} y={30} s={1.5} /><path d="M8 54 H74" stroke={ink} strokeWidth="2" />{[8, 19, 30, 41, 52, 63, 74].map((x) => <path key={x} d={`M${x} 54 v-6`} stroke={ink} strokeWidth="1.6" />)}<circle cx="60" cy="24" r="11" fill="#bff0ea" stroke={gold} strokeWidth="3" /></>,
   sources: <><path d="M12 14 h26 v16 h-14 l-6 7 v-7 h-6z" fill="#bff0ea" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" /><path d="M70 28 h-26 v16 h14 l6 7 v-7 h6z" fill="#ffe3a0" stroke={ink} strokeWidth="1.4" strokeLinejoin="round" /><path d="M20 22 l4 4 l7 -8 M52 36 l4 4 l7 -8" fill="none" stroke={leaf} strokeWidth="2.6" /></>,
@@ -83,9 +91,16 @@ const DETECTIVE_HOW: How[] = [
   { id: 'machine', title: 'Enter the AI machine', todo: 'Load pictures into a machine that makes pictures, and see what it can make and what it cannot.' },
   { id: 'tell', title: 'Tell the town', todo: 'Write a message at the town tower, and say how sure we are of each line. Then read it once more before you send it.' },
 ];
-const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW };
+const BUG_HOW: How[] = [
+  { id: 'odd', title: 'Find the odd ones', todo: 'Three bacteria are different. Fly over the dish with your lamp and look closely at their walls. Mark the three with Space.' },
+  { id: 'medicine', title: 'Drop the medicine', todo: 'First guess who will be alive after it. Then let one drop fall and watch. Why did some of them live?' },
+  { id: 'empty', title: 'The empty dish', todo: 'The ones that lived have all the food and all the space now. What will they do with it?' },
+  { id: 'enemy', title: 'Right medicine, right enemy', todo: 'Three samples, and only one dose. Which of them can this medicine really help?' },
+  { id: 'chain', title: 'Break the chain', todo: 'The strong ones travel from one place to the next. How can you close their ways without any medicine?' },
+];
+const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW, 5: BUG_HOW };
 
-export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep | RaceStep | DetectiveStep; small?: boolean; mission?: number }) {
+export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep | RaceStep | DetectiveStep | BugStep; small?: boolean; mission?: number }) {
   return (
     <ol className={clsx('cr-how', small && 'is-small')}>
       {(HOW[mission] ?? CELL_HOW).map((h, i) => (
@@ -108,10 +123,11 @@ const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
 ];
 /** The drone opens, looks and says; in job 3 it carries words, in job 4 it loads pictures. */
 const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 3: let go of the last word you took. Job 4: take the last pictures out of the machine.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
+const BUG_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly', what: 'Over the dish. In a question, A and D choose. The arrow keys work too, or hold the mouse button where you want to go.' } : k.id === 'grab' ? { ...k, name: 'Mark, drop, say', what: 'Mark the bacterium in the ring, let the medicine fall, or give your answer.' } : k));
 export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: number }) {
   return (
     <ul className={clsx('cr-panel', small && 'is-small')}>
-      {(mission === 4 ? DRONE_KEYS : KEYS).map((k) => (
+      {(mission === 5 ? BUG_KEYS : mission === 4 ? DRONE_KEYS : KEYS).map((k) => (
         <li key={k.id} className={`is-${k.id}`}>
           <span className={clsx(k.keys.length > 1 && 'cr-wasd')}>
             {k.keys.map((c) => <kbd key={c} className={clsx('cr-cap', k.keys.length > 1 && `cr-${c.toLowerCase()}`, c === 'Space' && 'cr-cap-wide', c === 'Shift' && 'cr-cap-mid')}>{c}</kbd>)}
@@ -142,6 +158,16 @@ export function Tips({ mission = 1 }: { mission?: number }) {
       <li><b>Look at the track</b> at the top: more energy in the cell makes the runner faster.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page.</li>
       <li><b>3 stars:</b> win the race, at most 2 wrong moves, and at least 1 minute left.</li>
+    </ul>
+  );
+  if (mission === 5) return (
+    <ul className="cr-tips">
+      <li><b>Search in rows.</b> You see the walls of the bacteria only in the light of your lamp.</li>
+      <li><b>Look at the wall,</b> not at what is inside. Some bacteria only have grains of food in them.</li>
+      <li><b>Watch the chart</b> at the top. It counts every living bacterium in the dish.</li>
+      <li><b>A guess is free.</b> Say what you think will happen, then watch.</li>
+      <li><b>You have 8 minutes.</b> When the time is over, the game stops, and you can try again.</li>
+      <li><b>Wrong move?</b> No problem. You see what happens and why, with the NCERT page or the health page it comes from.</li>
     </ul>
   );
   if (mission === 4) return (

@@ -22,9 +22,10 @@ const GameScreen = dynamic(() => import('./GameScreen'), { ssr: false });
 const OxygenScreen = dynamic(() => import('../oxygen-zero/OxygenScreen'), { ssr: false });
 const RaceScreen = dynamic(() => import('../the-race/RaceScreen'), { ssr: false });
 const DetectiveScreen = dynamic(() => import('../ai-detective/DetectiveScreen'), { ssr: false });
+const SuperbugScreen = dynamic(() => import('../superbug/SuperbugScreen'), { ssr: false });
 
 /** Minutes per game. */
-const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 8 };
+const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 8, 5: 8 };
 
 /** What the pages say about each open mission (the first lines are in lib/games-copy.ts). */
 const PAGES: Record<number, { story: string; /** the words on the cover, when the mission has the same name as its game */ tag?: string; cover: string; alt: string }> = {
@@ -43,6 +44,10 @@ const PAGES: Record<number, { story: string; /** the words on the cover, when th
   4: {
     story: 'It is night. A video of a leopard in the school jumps from phone to phone, and people are locking their doors. Nobody has checked it. Can you?',
     tag: 'True or not?', cover: '/games/ai-detective.webp', alt: 'A leopard made of points of light walks over a town at night, and a small drone flies above the roofs between red lines',
+  },
+  5: {
+    story: 'Hundreds of bacteria live in this dish, and almost all of them look the same. A medicine is on its way. Some of them are ready for it, and nobody knows which. Can you find out?',
+    tag: 'Who will live?', cover: '/games/superbug.webp', alt: 'The probe shines its lamp on glowing bacteria in a dark dish, and one of them has small amber pumps in its wall',
   },
 };
 
@@ -126,7 +131,7 @@ function Mission({ chosen, ready }: { chosen: number; ready: boolean }) {
           {b && <span className="font-semibold text-[var(--game)]">Your best: {b.stars} of 3 stars in {clock(b.seconds)}</span>}
         </p>
       ) : <StudentGate what={`the game ${m.game}`}>{null}</StudentGate>}
-      {!preview && ready && playing && (chosen === 4 ? <DetectiveScreen /> : chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
+      {!preview && ready && playing && (chosen === 5 ? <SuperbugScreen /> : chosen === 4 ? <DetectiveScreen /> : chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
       {!preview && ready && door && <Doorway door={door} mission={chosen} picture={page.cover} />}
     </div>
   );
