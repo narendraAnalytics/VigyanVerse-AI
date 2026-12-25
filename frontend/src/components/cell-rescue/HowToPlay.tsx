@@ -60,7 +60,7 @@ const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 
   reaction: <><path d="M41 12 L59 22 V42 L41 52 L23 42 V22 Z" fill="#ffe9a8" stroke={ink} strokeWidth="2" />{[[41, 12], [59, 42], [41, 52], [23, 42], [23, 22]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4.6" fill="#4a5163" />)}<circle cx="59" cy="22" r="4.6" fill={red} /></>,
 };
 
-type How = { id: keyof typeof ART; title: string; todo: string };
+type How = { id: keyof typeof ART; title: string; todo: string; /** what stands there until the student has reached this job */ closed?: { title: string; todo: string } };
 const CELL_HOW: How[] = [
   { id: 'swim', title: 'Swim to the ring', todo: 'You drive a tiny probe inside a leaf cell. Use W A S D to reach the ring of light.' },
   { id: 'pore', title: 'Open the pore', todo: 'Go left to the xylem, the big water tube. Press Space to grab water. Give 2 loads to each guard cell: they swell and the pore opens.' },
@@ -88,7 +88,7 @@ const DETECTIVE_HOW: How[] = [
   { id: 'follow', title: 'Follow the video home', todo: 'Red lines join the phones that sent the video to each other. Open phones, read their times, and go back to the one that had it first.' },
   { id: 'corridor', title: 'Search the corridor', todo: 'Go to the place in the video and measure what is really there. Do the paw print, the clock and the shadows fit?' },
   { id: 'sources', title: 'Ask two real sources', todo: 'Bring word from two places that did not copy each other. Who has really seen something?' },
-  { id: 'machine', title: 'Enter the AI machine', todo: 'Load pictures into a machine that makes pictures, and see what it can make and what it cannot.' },
+  { id: 'machine', title: 'Enter the AI machine', todo: 'Load pictures into a machine that makes pictures, and see what it can make and what it cannot.', closed: { title: 'One last test', todo: 'When your sources have spoken, one question is still open. Your teacher then tells you where to fly.' } },
   { id: 'tell', title: 'Tell the town', todo: 'Write a message at the town tower, and say how sure we are of each line. Then read it once more before you send it.' },
 ];
 const BUG_HOW: How[] = [
@@ -98,17 +98,23 @@ const BUG_HOW: How[] = [
   { id: 'enemy', title: 'Right medicine, right enemy', todo: 'Three samples, and only one dose. Which of them can this medicine really help?' },
   { id: 'chain', title: 'Break the chain', todo: 'The strong ones travel from one place to the next. How can you close their ways without any medicine?' },
 ];
+/** A closed letter: this job must not tell yet what it is. */
+const CLOSED = <><rect x="11" y="13" width="60" height="39" rx="4" fill="#fff3d6" stroke={ink} strokeWidth="1.6" /><path d="M12 15 L41 37 L70 15" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" /><circle cx="41" cy="37" r="8" fill={red} stroke={ink} strokeWidth="1.2" /><path d="M38.6 35 q0 -2.6 2.6 -2.6 t2.4 2.4 q0 1.8 -2.4 2.6 v1.2 M41.2 40.6 v.6" fill="none" stroke="#fff3d6" strokeWidth="1.6" strokeLinecap="round" /></>;
 const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW, 5: BUG_HOW };
 
 export function HowSteps({ now, small, mission = 1 }: { now?: Step | OxygenStep | RaceStep | DetectiveStep | BugStep; small?: boolean; mission?: number }) {
+  const how = HOW[mission] ?? CELL_HOW;
   return (
     <ol className={clsx('cr-how', small && 'is-small')}>
-      {(HOW[mission] ?? CELL_HOW).map((h, i) => (
-        <li key={h.id} className={clsx(`is-${h.id}`, now === h.id && 'is-now')}>
-          <svg viewBox="0 0 82 64" aria-hidden>{ART[h.id]}</svg>
-          <p><b>{i + 1}. {h.title}</b>{h.todo}</p>
-        </li>
-      ))}
+      {how.map((h, i) => {
+        const shut = h.closed && i > how.findIndex((k) => k.id === now), { title, todo } = shut ? h.closed! : h;
+        return (
+          <li key={h.id} className={clsx(`is-${h.id}`, now === h.id && 'is-now')}>
+            <svg viewBox="0 0 82 64" aria-hidden>{shut ? CLOSED : ART[h.id]}</svg>
+            <p><b>{i + 1}. {title}</b>{todo}</p>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -121,8 +127,8 @@ const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
   { id: 'drop', keys: ['X'], name: 'Drop', what: 'Let go of the last thing you picked up.' },
   { id: 'pause', keys: ['Esc'], name: 'Pause', what: 'Stop the clock and read the steps.' },
 ];
-/** The drone opens, looks and says; in job 3 it carries words, in job 4 it loads pictures. */
-const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 3: let go of the last word you took. Job 4: take the last pictures out of the machine.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
+/** The drone opens, looks and says; in job 3 it carries words, in job 4 it loads pictures (the panel must not say so: it would tell the answer). */
+const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 2, at the clock: say that everything fits. Job 3: let go of the last word you took. Job 4: take the last thing out again.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
 const BUG_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly', what: 'Over the dish. In a question, A and D choose. The arrow keys work too, or hold the mouse button where you want to go.' } : k.id === 'grab' ? { ...k, name: 'Mark, drop, catch, use', what: 'Mark or catch the bacterium in the ring, let the medicine fall, take a thing and use it, or give your answer.' } : k));
 export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: number }) {
   return (
@@ -177,11 +183,11 @@ export function Tips({ mission = 1 }: { mission?: number }) {
       <li><b>Lost?</b> The golden arrow brings you back to the earliest phone you have found.</li>
       <li><b>Look at the lights</b> on the red lines. They run the way the video was sent.</li>
       <li><b>Think before you say it.</b> Opening a phone is free. A wrong “this is the first phone” counts as a wrong move.</li>
-      <li><b>In the school,</b> A and D work your tool: the ruler of light, the clock or the shadow. S steps back.</li>
+      <li><b>In the school,</b> A and D work your tool: the ruler of light, the clock or the shadow. S steps back. At the clock, X says that everything fits.</li>
       <li><b>Whose word?</b> Listen, then ask “How do you know?” Take two words to the lamps at the school gate.</li>
-      <li><b>In the AI machine,</b> read the order on the board first, then load two sets of pictures. Fly to each ring, from 1 to 5, and press Space.</li>
+      <li><b>In the last test,</b> read the order on the board first. Fly to each ring, from 1 to 5, and press Space.</li>
       <li><b>At the tower,</b> A and D say how sure we are, Space sets the line. Read the whole message again before you send it.</li>
-      <li><b>You have 8 minutes.</b> The town turns red as more people believe the video. When the time is over, the game stops, and you can try again.</li>
+      <li><b>You have 8 minutes.</b> The town turns red as more people are sure without checking. When the time is over, the game stops, and you can try again.</li>
       <li><b>Wrong move?</b> No problem. You see what happens and why, with the page in NCERT’s AI module.</li>
       <li><b>3 stars:</b> tell the town, at most 3 wrong moves, and at least 1 minute left.</li>
     </ul>

@@ -8,30 +8,10 @@ import type { DetectiveHud, ModuleFact, OpenPhone } from '@/lib/detective-store'
 import type { Sound } from '../cell-rescue/sound';
 import { nameTag } from '../cell-rescue/world';
 import { dice } from './leopard';
+import type { Night, Phone } from './nights';
 import { video } from './school';
 import { TOWER, lights, u, type Roof, type Town } from './town';
 
-interface Phone { id: string; from: string | null; x: number; z: number; /** minutes after 7 pm */ at: number; name: string; words: string; many?: number }
-/** The way back is gate, bus, news, market, cricket, corner; every other phone got the video later than the one it hangs on. */
-export const PHONES: Phone[] = [
-  { id: 'gate', from: 'bus', x: -3.5, z: -3, at: 156, name: 'Colony gate group', words: 'LEOPARD IN OUR SCHOOL! 100% TRUE! Lock your doors NOW!' },
-  { id: 'bus', from: 'news', x: -12, z: -9, at: 134, name: 'Bus stop group', words: 'Confirmed!! A leopard is inside the school.' },
-  { id: 'news', from: 'market', x: -4.5, z: -21, at: 107, name: 'Town news group', words: 'BREAKING: a leopard walks in the school!', many: 214 },
-  { id: 'market', from: 'cricket', x: 9, z: -23, at: 86, name: 'Market group', words: 'They say a leopard was seen in the school.' },
-  { id: 'cricket', from: 'corner', x: 20, z: -14, at: 69, name: 'Cricket club group', words: 'Is this our school? I am not sure.' },
-  { id: 'corner', from: null, x: 14, z: -2, at: 52, name: 'Phone on the corner roof', words: 'Look at this video!' },
-  { id: 'night', from: 'gate', x: -9.5, z: 2, at: 159, name: 'Night market group', words: 'Everyone knows it. Stay inside!' },
-  { id: 'tea', from: 'bus', x: -20, z: -4, at: 142, name: 'Tea stall group', words: 'My friend says it is 100% true.' },
-  { id: 'auto', from: 'bus', x: -21, z: -15, at: 151, name: 'Auto stand group', words: 'Do not go out tonight!!' },
-  { id: 'old', from: 'news', x: -14, z: -25, at: 115, name: 'Old town group', words: 'The news group has it, so it must be true.' },
-  { id: 'dance', from: 'old', x: -21, z: -31, at: 138, name: 'Dance class group', words: '100% true. Everyone is saying it.' },
-  { id: 'lake', from: 'news', x: -9, z: -34, at: 122, name: 'Lake side group', words: 'A leopard in the school, confirmed.' },
-  { id: 'rail', from: 'news', x: 3.5, z: -33, at: 125, name: 'Railway colony group', words: 'Share this with everyone!' },
-  { id: 'flower', from: 'market', x: 14, z: -33, at: 100, name: 'Flower shop group', words: 'A leopard? In the school?' },
-  { id: 'station', from: 'market', x: 21, z: -26, at: 112, name: 'Station road group', words: 'They are sure it is a leopard.' },
-  { id: 'chess', from: 'cricket', x: 24, z: -5, at: 93, name: 'Chess club group', words: 'Someone saw a leopard.' },
-  { id: 'kite', from: 'corner', x: 6, z: 1.5, at: 80, name: 'Kite club group', words: 'Is this real?' },
-];
 const pm = (at: number) => `${7 + Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')} pm`;
 const REACH = 3.3;
 
@@ -44,7 +24,7 @@ export function playVideo(g: CanvasRenderingContext2D, x: number, y: number, w: 
 }
 
 export interface JobContext {
-  scene: THREE.Scene; town: Town; sound: Sound; low: boolean;
+  scene: THREE.Scene; town: Town; sound: Sound; low: boolean; night: Night;
   say: (tone: 'good' | 'wrong' | 'info', text: string, fact?: ModuleFact) => void;
   burst: (at: THREE.Vector3, color: string, n: number, speed?: number) => void;
   show: (patch: Partial<DetectiveHud>) => void;
@@ -123,14 +103,15 @@ export class FollowJob {
     this.c = c;
     const body = new RoundedBoxGeometry(0.78, 1.36, 0.1, 3, 0.05), face = new THREE.PlaneGeometry(0.68, 1.24), dark = new THREE.MeshStandardMaterial({ color: '#141a28', roughness: 0.3, metalness: 0.4 });
     const art = this.screenArt();
-    this.stands = PHONES.map((p, i) => {
+    const { phones } = c.night, began = Math.min(...phones.map((p) => p.at));
+    this.stands = phones.map((p, i) => {
       const roof = c.town.phones[i], g = new THREE.Group(), screen = new THREE.Mesh(face, new THREE.MeshBasicMaterial({ map: art, color: new THREE.Color(2.1, 0.42, 0.46) }));
       screen.position.z = 0.056; g.add(new THREE.Mesh(body, dark), screen);
       const at = new THREE.Vector3(roof.x, roof.h + 1.0, roof.z + roof.d * 0.12);
       g.position.copy(at); c.scene.add(g);
-      return { p, roof, at, g, screen, tag: null, open: false, first: null, shake: 0, born: (p.at - 52) / 120 };
+      return { p, roof, at, g, screen, tag: null, open: false, first: null, shake: 0, born: (p.at - began) / 120 };
     });
-    const hub = this.stand('news'); u.uHub.value.set(hub.at.x, hub.at.z);
+    const hub = this.stands.find((s) => s.p.many)!; u.uHub.value.set(hub.at.x, hub.at.z);
     this.glow = lights(this.stands.flatMap((s) => [{ x: s.at.x, y: s.at.y, z: s.at.z, size: 4.2, c: new THREE.Color(0, 0, 0) }, { x: s.at.x, y: s.roof.h + 0.2, z: s.at.z + 0.3, size: 2.4, c: new THREE.Color(0, 0, 0) }]), c.town.glow);
     c.scene.add(this.glow);
 
@@ -146,11 +127,13 @@ export class FollowJob {
   }
 
   private stand(id: string): Stand { return this.stands.find((s) => s.p.id === id)!; }
-  /** How far the video has come: 0-1 in the opening (7:52 to 9:40 pm), 1-2 while the student plays. */
+  /** How far the video has come: 0-1 in the opening (about two hours), 1-2 while the student plays. */
   spread(v: number): void { this.lu.uSpread.value = v; this.far.geometry.setDrawRange(0, 2 * Math.floor(Math.max(0, v - 0.86) * (this.far.geometry.attributes.position.count / 2) * 0.95)); }
-  get start(): THREE.Vector3 { return this.stand('gate').at; }
+  get start(): THREE.Vector3 { return this.stand(this.c.night.start).at; }
   /** The first phone. */
-  get home(): THREE.Vector3 { return this.stand('corner').at; }
+  get home(): THREE.Vector3 { return this.stands.find((s) => !s.p.from)!.at; }
+  /** The way the video took to the phone where the student starts, from the first phone on. */
+  private get route(): Stand[] { const out: Stand[] = []; for (let s: Stand | null = this.stand(this.c.night.start); s; s = s.p.from ? this.stand(s.p.from) : null) out.unshift(s); return out; }
 
   private screenArt(): THREE.CanvasTexture {
     const k = document.createElement('canvas'); k.width = 256; k.height = 468;
@@ -235,9 +218,8 @@ export class FollowJob {
     // the way back lights up, phone by phone; then the words are compared
     if (this.party >= 0) {
       const was = this.party; this.party += dt;
-      const way = ['corner', 'cricket', 'market', 'news', 'bus', 'gate'];
-      way.forEach((id, i) => { const t = 0.5 + i * 0.45; if (was < t && this.party >= t) { this.c.sound.give(i); this.c.burst(this.stand(id).at, '#ffc36a', 14, 4); } });
-      if (was < 9 && this.party >= 9) { this.c.say('good', 'Look back: “I am not sure” became “100% true”. Nobody checked it. Each phone only sounded more sure.', 'retelling'); this.c.done(); }
+      this.route.forEach((s, i) => { const t = 0.5 + i * 0.45; if (was < t && this.party >= t) { this.c.sound.give(i); this.c.burst(s.at, '#ffc36a', 14, 4); } });
+      if (was < 9 && this.party >= 9) { this.c.say('good', this.c.night.grew, 'retelling'); this.c.done(); }
     }
     this.flash.left = Math.max(0, this.flash.left - dt);
     // job 5: the message goes from phone to phone

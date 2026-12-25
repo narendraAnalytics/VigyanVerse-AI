@@ -15,6 +15,7 @@ import { HowSteps, KeyPanel } from '../cell-rescue/HowToPlay';
 import { leave, Sheet, Tool } from '../cell-rescue/parts';
 import { DetectiveEngine } from './engine';
 import { playVideo } from './follow';
+import { MADE, REAL, type Night } from './nights';
 import { video } from './school';
 import '../cell-rescue/cell-rescue.css';
 import './detective.css';
@@ -26,17 +27,22 @@ const STEPS: { id: DetectiveStep; text: string }[] = [
   { id: 'machine', text: 'Enter the AI machine' },
   { id: 'tell', text: 'Tell the town' },
 ];
+/** The name of job 4 would tell the answer, so it stays closed until the student is there. */
+const stepName = (i: number, at: number) => (i === 3 && at < 3 ? 'One last test' : STEPS[i].text);
 
 export default function DetectiveScreen() {
   const [round, setRound] = useState(0);
+  // the first game is always the first night
+  const [night, setNight] = useState<Night>(MADE);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
   // the opening plays once per visit, not on "Start again"
-  return createPortal(<Round key={round} opening={round === 0} again={() => setRound((r) => r + 1)} />, document.body);
+  return createPortal(<Round key={round} night={night} opening={round === 0} again={(next) => { if (next) setNight(next); setRound((r) => r + 1); }} />, document.body);
 }
 
-function Round({ again, opening }: { again: () => void; opening: boolean }) {
+function Round({ again: start, opening, night }: { again: (next?: Night) => void; opening: boolean; night: Night }) {
+  const again = () => start();
   const host = useRef<HTMLDivElement>(null), prompt = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null);
   const engine = useRef<DetectiveEngine | null>(null);
   const [down, setDown] = useState<ReadonlySet<string>>(new Set());
@@ -55,14 +61,14 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
   useEffect(() => {
     if (!host.current || !prompt.current) return;
     try {
-      engine.current = new DetectiveEngine({ host: host.current, promptEl: prompt.current, low: isLowPower(), reduced, opening, onKey });
+      engine.current = new DetectiveEngine({ night, host: host.current, promptEl: prompt.current, low: isLowPower(), reduced, opening, onKey });
     } catch (e) {
       console.error('[ai-detective] 3D could not start', e);
       detectiveHud.set({ phase: 'broken' }); gameDrawn();
     }
     root.current?.focus({ preventScroll: true });
     return () => { engine.current?.dispose(); engine.current = null; };
-  }, [onKey, reduced, opening]);
+  }, [onKey, reduced, opening, night]);
 
   // dev only: read the state from the console, for screenshots
   useEffect(() => { if (process.env.NODE_ENV !== 'production') (window as unknown as { __detective?: unknown }).__detective = engine; }, []);
@@ -102,7 +108,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
         </div>
       )}
       {inPlay && hud.phone && !hud.inside && <Phone key={hud.phone.id} phone={hud.phone} />}
-      {inPlay && hud.inside && <TheVideo tool={hud.tool} />}
+      {inPlay && hud.inside && <TheVideo tool={hud.tool} cm={hud.cm} />}
       {inPlay && hud.place && !hud.inside && <PlaceCard key={hud.place.id} place={hud.place} />}
       {inPlay && hud.message && <MessageCard m={hud.message} choose={(i) => engine.current?.choose(i)} />}
       <div className={clsx('ad-dark', hud.dark && 'is-on')} aria-hidden />
@@ -126,6 +132,8 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
             <button type="button" className="cr-btn" onClick={again}><RotateCcw aria-hidden /> Start again</button>
             <button type="button" className="cr-btn" onClick={leave}>Leave the game</button>
           </div>
+          {/* TEMPORARY, localhost only: the way into the new night until all its jobs are built */}
+          {process.env.NODE_ENV !== 'production' && <div className="cr-row"><button type="button" className="cr-btn" onClick={() => start(night === MADE ? REAL : MADE)}>Test: {night === MADE ? 'play the new night (case 2)' : 'back to the first night (case 1)'}</button></div>}
         </Sheet>
       )}
       {hud.phase === 'won' && <Won hud={hud} again={again} />}
@@ -149,12 +157,12 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
 const ROOFS = 'M0 26 V15 H14 V9 H27 V17 H36 V6 H41 V3 H49 V6 H55 V14 H70 V8 H84 V18 H93 V11 H110 V4 H122 V16 H134 V9 H141 V6 H149 V9 H156 V18 H170 V10 H186 V15 H196 V7 H210 V26 Z';
 function RedTown({ red }: { red: number }) {
   return (
-    <div className="ad-town" role="img" aria-label={`${red}% of the town believes the video`}>
+    <div className="ad-town" role="img" aria-label={`${red}% of the town is sure without checking`}>
       <svg viewBox="0 0 210 26" aria-hidden>
         <defs><clipPath id="ad-red"><rect width={2.1 * red} height="26" /></clipPath></defs>
         <path d={ROOFS} fill="#2d6470" /><path d={ROOFS} fill="#ff4a50" clipPath="url(#ad-red)" />
       </svg>
-      <span aria-hidden>Believe the video <b>{red}%</b></span>
+      <span aria-hidden>Sure without checking <b>{red}%</b></span>
     </div>
   );
 }
@@ -222,7 +230,7 @@ function MessageCard({ m, choose }: { m: TownMessage; choose: (i: number) => voi
 }
 
 /** In the corridor: the video in the student's hand, to compare. At the clock it shows the clock; while measuring, the length of the light. */
-function TheVideo({ tool }: { tool: DetectiveHud['tool'] }) {
+function TheVideo({ tool, cm }: { tool: DetectiveHud['tool']; cm: number }) {
   const ref = useRef<HTMLCanvasElement>(null), kind = tool?.kind, at = tool?.value ?? 0, clockView = kind === 'clock';
   useEffect(() => {
     const g = ref.current?.getContext('2d'), art = clockView ? video.clock : video.still;
@@ -233,11 +241,12 @@ function TheVideo({ tool }: { tool: DetectiveHud['tool'] }) {
     g.strokeStyle = '#0fa392'; g.lineWidth = 7; g.beginPath(); g.arc(188 + Math.sin(a) * r, 188 - Math.cos(a) * r, 29, 0, 7); g.stroke();
   }, [clockView, at]);
   return (
-    <section className="ad-phone is-video" aria-hidden>
+    <section className={clsx('ad-phone is-video', kind && 'is-tool')} aria-hidden>
       <div className="ad-glass">
         <p className="ad-bar"><i>▶</i>{clockView ? 'The clock in the video' : 'The video'}</p>
         <div className="ad-msg"><canvas key={clockView ? 'clock' : 'still'} ref={ref} width={376} height={clockView ? 376 : 236} /></div>
-        {(kind === 'print' || kind === 'chart') && <p className="ad-read"><span>{kind === 'print' ? 'Your light' : 'Your print'}</span><b>{kind === 'print' ? at.toFixed(1) : '7'} cm</b></p>}
+        {(kind === 'print' || kind === 'chart') && <p className="ad-read"><span>{kind === 'print' ? 'Your light' : 'Your print'}</span><b>{kind === 'print' ? at.toFixed(1) : cm} cm</b></p>}
+        {clockView && <p className="ad-read"><span>Looked at</span><b>{tool?.seen ?? 0} of 12</b></p>}
         {!kind && <p className="ad-ask">Does it fit this corridor?</p>}
       </div>
     </section>
@@ -251,7 +260,7 @@ function MissionCard({ hud }: { hud: DetectiveHud }) {
     <section className="cr-card" aria-label="Mission">
       <p className="cr-card-head"><b>Mission 4</b> The AI Detective</p>
       <ol className="cr-steps">
-        {STEPS.map((s, i) => <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')} aria-current={i === at ? 'step' : undefined}><span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>{s.text}</li>)}
+        {STEPS.map((s, i) => <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')} aria-current={i === at ? 'step' : undefined}><span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>{stepName(i, at)}</li>)}
       </ol>
       {hud.step === 'corridor' && hud.inside ? (
         <p className="ad-case">{CLUES.map(([id, name]) => <Fragment key={id}><span>{name}</span><b className={clsx(hud.clues[id] && 'is-found')}>{hud.clues[id] ?? (id === 'print' && hud.cm ? `${hud.cm} cm, whose?` : '–')}</b></Fragment>)}</p>
@@ -308,12 +317,12 @@ function TimeUp({ hud, again }: { hud: DetectiveHud; again: () => void }) {
   const at = STEPS.findIndex((s) => s.id === hud.step);
   return (
     <Sheet title="Time is up. So close!">
-      <p>The whole town believes the video now, and nobody knows if it is true. You completed <b>{at} of {STEPS.length}</b> jobs.</p>
+      <p>The whole town is sure now, and nobody knows if the video is true. You completed <b>{at} of {STEPS.length}</b> jobs.</p>
       <ol className="cr-status">
         {STEPS.map((s, i) => (
           <li key={s.id} className={clsx(i < at && 'is-done', i === at && 'is-now')}>
             <span className="cr-tick" aria-hidden>{i < at ? <Check /> : i + 1}</span>
-            <span>{s.text}{i === at && s.id === 'follow' && <small>{hud.earliest ? `earliest time found: ${hud.earliest}` : 'no phone opened'}</small>}{i === at && s.id === 'corridor' && <small>{CLUES.filter(([id]) => hud.clues[id]).length} of 3 clues found</small>}{i === at && s.id === 'sources' && <small>{hud.lamps} of 2 lamps lit</small>}{i === at && s.id === 'machine' && <small>{hud.hall ? `${hud.rings} of 5 rings` : 'on the way to the first phone'}</small>}{i === at && s.id === 'tell' && <small>{hud.said} of 3 lines set</small>}</span>
+            <span>{stepName(i, at)}{i === at && s.id === 'follow' && <small>{hud.earliest ? `earliest time found: ${hud.earliest}` : 'no phone opened'}</small>}{i === at && s.id === 'corridor' && <small>{CLUES.filter(([id]) => hud.clues[id]).length} of 3 clues found</small>}{i === at && s.id === 'sources' && <small>{hud.lamps} of 2 lamps lit</small>}{i === at && s.id === 'machine' && <small>{hud.hall ? `${hud.rings} of 5 rings` : 'on the way to the first phone'}</small>}{i === at && s.id === 'tell' && <small>{hud.said} of 3 lines set</small>}</span>
             <b>{i < at ? 'Done' : i === at ? 'Stopped here' : 'Not reached'}</b>
           </li>
         ))}
@@ -347,6 +356,7 @@ function Keys({ hud, down, press }: { hud: DetectiveHud; down: ReadonlySet<strin
         </div>
         <span className="cr-key-name">{hud.tool ? <>{hud.tool.turn}<br /><small>{hud.tool.kind === 'read' ? 'W: up, S: down' : 'S: step back'}</small></> : 'Fly'}</span>
         {key('act', 'Space', hud.tool?.act ?? (hud.running ? 'Through the ring' : hud.hall ? (hud.rings > 4 ? 'Say it' : 'Load / start') : hud.inside ? 'Take a look' : hud.step === 'sources' ? 'Listen / ask' : hud.step === 'tell' ? 'Write' : 'Open / say'), 'cr-cap-wide', 'Space')}
+        {hud.tool?.other && key('drop', 'X', hud.tool.other, '', 'KeyX')}
         {!hud.tool && key('dash', 'Shift', 'Dash', 'cr-cap-mid', 'ShiftLeft', 'ShiftRight')}
         {(hud.step === 'sources' || (hud.hall && !hud.running && hud.rings < 5)) && key('drop', 'X', hud.hall ? 'Take out' : 'Drop', '', 'KeyX')}
       </div>

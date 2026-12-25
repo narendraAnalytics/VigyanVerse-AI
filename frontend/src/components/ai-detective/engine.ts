@@ -13,19 +13,18 @@ import { Sound } from '../cell-rescue/sound';
 import { nameTag } from '../cell-rescue/world';
 import { CorridorJob } from './corridor';
 import { makeDrone } from './drone';
-import { FollowJob, PHONES } from './follow';
+import { FollowJob } from './follow';
 import { Leopard } from './leopard';
 import { HALL, MachineJob } from './machine';
+import type { Night } from './nights';
 import { FILMED, School } from './school';
 import { SITES, SourcesJob, sizeTag } from './sources';
 import { TOWER_SITE, TellJob } from './tell';
 import { FOG, SCHOOL, TOWER, Town, u } from './town';
 
 const LINE = {
-  follow: 'A video says that a leopard is walking in the school. Is it true? First find out where it came from: follow the red lines back to the first phone.',
   corridor: 'Now we know where the video started. Next, the place it shows: fly to the school and go in.',
   search: 'This is the corridor in the video, and only one lamp is on. Compare what you find here with the video.',
-  sources: 'The corridor does not fit the video. But are we right? Bring the word of two places that did not copy each other.',
   machine: 'Two real sources say: no leopard. So how can such a video exist? Fly back to the first phone, and dive into the video.',
   hall: 'We are inside a machine that makes videos. The order is: “A leopard walks in a school corridor.” Which two sets of pictures does it need?',
   tell: 'You have your clues. Now tell the town what you know, and how sure you are. Fly to the tower in the middle of the town.',
@@ -38,7 +37,7 @@ const FIELD = { x0: -25, x1: 25, back: 5, front: -36 }, ROOM = { x0: -2.1, x1: 2
 /** Before the school's door, and how high and how large the drone is in the corridor. */
 const DOOR = new THREE.Vector3(SCHOOL.x, 2.6, SCHOOL.z + 2.6), LOW = 1.9, SMALL = 0.3, MIDDLE = 0.42;
 
-export interface DetectiveOptions { host: HTMLElement; promptEl: HTMLElement; low: boolean; reduced: boolean; opening: boolean; onKey: (code: string, down: boolean) => void }
+export interface DetectiveOptions { night: Night; host: HTMLElement; promptEl: HTMLElement; low: boolean; reduced: boolean; opening: boolean; onKey: (code: string, down: boolean) => void }
 const { clamp, damp, lerp } = THREE.MathUtils;
 const smooth = (t: number) => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
 
@@ -118,7 +117,7 @@ export class DetectiveEngine {
     o.host.appendChild(r.domElement);
 
     u.uCalm.value = 0; u.uRed.value = 0; u.uSafe.value = 0; u.uTold.value = 0; u.uEase.value = 0;
-    this.town = new Town(o.low, PHONES, [...SITES, TOWER_SITE]);
+    this.town = new Town(o.low, o.night.phones, [...SITES, TOWER_SITE]);
     this.leopard = new Leopard(o.low ? 14000 : 32000);
     this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.town.glow, color: '#ff6a12', transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.drone.group.scale.setScalar(SCALE);
@@ -138,14 +137,14 @@ export class DetectiveEngine {
     pts.frustumCulled = false; this.scene.add(pts); this.spray = pts;
 
     // the corridor first: the video on the phones is a picture of it
-    this.school = new School(this.leopard, this.town.glow, r, o.low);
+    this.school = new School(this.leopard, this.town.glow, r, o.low, o.night.room);
     this.room = new CorridorJob({
-      school: this.school, sound: this.sound, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
+      school: this.school, sound: this.sound, night: o.night.room, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => { if (!this.way) this.go(); },
     });
 
     this.job = new FollowJob({
-      scene: this.scene, town: this.town, sound: this.sound, low: o.low, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
+      scene: this.scene, town: this.town, sound: this.sound, low: o.low, night: o.night, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => { this.sound.step(); detectiveHud.set({ step: 'corridor', line: LINE.corridor }); },
     });
 
@@ -173,7 +172,7 @@ export class DetectiveEngine {
     r.domElement.addEventListener('pointerdown', this.onPointer); r.domElement.addEventListener('pointermove', this.onPointerMove); r.domElement.addEventListener('webglcontextlost', this.onLost);
 
     const opening = o.opening && !o.reduced;
-    detectiveHud.set({ ...NEW_HUD, phase: opening ? 'opening' : 'intro', line: LINE.follow });
+    detectiveHud.set({ ...NEW_HUD, phase: opening ? 'opening' : 'intro', line: o.night.line.follow });
     if (!opening) this.show = o.reduced ? 99 : SHOTS[1];
     this.sound.muted = detectiveHud.get().muted; this.sound.start(); // the student has just pressed Play
     this.raf = requestAnimationFrame(this.frame);
@@ -224,7 +223,7 @@ export class DetectiveEngine {
   press(what: 'act' | 'dash' | 'drop'): void { if (detectiveHud.get().phase !== 'play') return; if (what === 'act') this.act(); else if (what === 'dash') this.dash(); else this.drop(); }
   /** A click on the message of job 5. */
   choose(i: number): void { if (detectiveHud.get().phase === 'play') this.tell.choose(i); }
-  private drop(): void { if (this.way) return; if (this.hall) this.machine!.drop(); else if (this.ask.on) this.ask.drop(); }
+  private drop(): void { if (this.way) return; if (this.inside) this.room.fits(); else if (this.hall) this.machine!.drop(); else if (this.ask.on) this.ask.drop(); }
   private get inside(): boolean { return this.where === 'school'; }
   private get hall(): boolean { return this.where === 'hall'; }
   /** The job that is played over the roofs. */
@@ -262,7 +261,11 @@ export class DetectiveEngine {
     if (this.inside) { this.pos.set(0.2, LOW, 4.2); this.eye.set(0.2, 3.1, 8.4); this.look.set(0, 1.9, 0); this.aim.set(0, 0.4, 0); } else { this.pos.set(DOOR.x, CRUISE, DOOR.z + 2); this.focus.set(DOOR.x, 0, DOOR.z + 2); }
     this.camera.near = this.inside ? 0.05 : 0.3; this.camera.updateProjectionMatrix();
     if (this.inside) { this.room.enter(); detectiveHud.set({ line: LINE.search, dark: false }); }
-    else { this.sound.step(); this.job.quiet = true; detectiveHud.set({ inside: false, dark: false, tool: null, phone: null, step: 'sources', line: LINE.sources }); this.ask.count(detectiveHud.get().wrong); this.ask.enter(); }
+    else {
+      this.sound.step(); this.job.quiet = true; detectiveHud.set({ inside: false, dark: false, tool: null, phone: null, step: 'sources', line: this.o.night.line.sources });
+      if (this.o.night.jobs < 3) { this.clockOn = false; this.say('info', 'TEST: this night is built up to here. Its job 3 comes next.'); } // TEMPORARY
+      else { this.ask.count(detectiveHud.get().wrong); this.ask.enter(); }
+    }
   }
   /** The last job begins. */
   private last5(): void { this.job.call = false; detectiveHud.set({ step: 'tell', line: LINE.tell }); this.tell.enter(detectiveHud.get().wrong); }
@@ -339,7 +342,7 @@ export class DetectiveEngine {
       if (this.show >= SHOTS[2]) detectiveHud.set({ phase: 'play' });
     }
     const playing = detectiveHud.get().phase === 'play';
-    // 7:52 to 9:40 pm in the opening, then on with the clock
+    // about two hours in the opening, then on with the clock
     const told = smooth((this.show - 1.6) / (SHOTS[1] - 2.0)), run = this.clock / TOWN_TIME;
     this.job.spread(told + run);
     u.uRed.value = told * 17 + run * 86;
@@ -379,14 +382,14 @@ export class DetectiveEngine {
     const before = TOWN_TIME - this.clock;
     this.clock = Math.min(TOWN_TIME, this.clock + dt);
     const left = TOWN_TIME - this.clock;
-    if (before > 60 && left <= 60) this.say('info', 'One minute left! Soon the whole town will believe the video.');
+    if (before > 60 && left <= 60) this.say('info', 'One minute left! Soon the whole town will be sure, and nobody has checked it.');
     if (left < 10 && left > 0 && Math.ceil(before) !== Math.ceil(left)) this.sound.tick();
     if (left > 0) return;
     this.clockOn = false; this.keys.clear(); this.pointer = null; this.noteOff = 0; this.sound.timeUp();
     detectiveHud.set({ phase: 'lost', seconds: TOWN_TIME, red: 100, note: null, prompt: null });
   }
 
-  /** The leopard of light: near in the opening; then far behind the town, always walking, as long as the town believes in it. */
+  /** The leopard of light: near in the opening; then far behind the town, always walking, as long as the town talks about it. */
   private moveLeopard(): void {
     const { points, u: k } = this.leopard, near = this.show < SHOTS[0] + 1.3;
     let glow: number;

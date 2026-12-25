@@ -5,7 +5,7 @@ import { onStudentChange } from './student-switch';
 import { ncertBadge, type FactId } from './cell-rescue-store';
 import pages from '@/components/ai-detective/module-pages.json';
 
-/** Seconds until the whole town believes the video. The clock starts with the first move. */
+/** Seconds until the whole town is sure without checking. The clock starts with the first move. */
 export const TOWN_TIME = 480;
 /** Stars (owner 2026-12-24): the town is told / at most 3 wrong moves / at least 1 minute left. */
 export const TOWN_STAR_WRONG = 3, TOWN_STAR_LEFT = 60;
@@ -45,7 +45,7 @@ export interface DetectiveHud {
   shot: 0 | 1 | 2;
   step: DetectiveStep;
   line: string;
-  /** how much of the town believes the video, in percent */
+  /** how much of the town is sure without checking, in percent */
   red: number;
   /** the phone beside the drone, if it is open */
   phone: OpenPhone | null;
@@ -54,7 +54,7 @@ export interface DetectiveHud {
   earliest: string | null; home: string | null;
   /** job 2: in the school corridor; the screen is dark for a moment on the way in and out */
   inside: boolean; dark: boolean;
-  tool: { kind: ToolKind | /** job 5: writing, reading */ 'sure' | 'read'; /** cm of light, the print or the number pointed at */ value: number; /** what A / D and Space do now */ turn: string; act: string } | null;
+  tool: { kind: ToolKind | /** job 5: writing, reading */ 'sure' | 'read'; /** cm of light, the print or the number pointed at */ value: number; /** what A / D, Space and (at the clock) X do now */ turn: string; act: string; other?: string; /** the clock: how many numbers were looked at */ seen?: number } | null;
   /** the measured print in cm, 0 = not yet */ cm: number;
   clues: Clues;
   /** job 3: the place beside the drone, the words on board, the places asked, the lamps that burn */

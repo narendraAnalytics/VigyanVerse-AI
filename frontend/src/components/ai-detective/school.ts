@@ -1,9 +1,10 @@
 // The AI Detective, job 2: the school corridor at night, made in code, in true sizes: 1 unit = 50 cm, so a paw print of 7 cm is 0.14
-// long. Only one lamp burns, on the left wall. The leopard video is a picture of this same corridor, taken once with another
-// clock and with the shadow on the wrong side: the student compares the two.
+// long. Only one lamp burns, on the left wall. The leopard video is a picture of this same corridor, taken once as the night has it
+// (nights.ts): with a wrong clock and a wrong shadow, or true but dark and blurry. The student compares the two.
 import * as THREE from 'three';
 import type { Leopard } from './leopard';
 import { dice, FLAT } from './leopard';
+import type { Animal, Night } from './nights';
 
 export const CM = 0.02;
 export const LAMP = new THREE.Vector3(-2.62, 3.4, -14);
@@ -11,17 +12,21 @@ export const LAMP = new THREE.Vector3(-2.62, 3.4, -14);
 export const PLACE = { leopard: new THREE.Vector3(0.45, 0, -14), print: new THREE.Vector3(0.7, 0, -9.55), clock: new THREE.Vector3(-2.93, 4.25, -21.6), chart: new THREE.Vector3(-2.95, 2.75, -4.8) };
 /** Where the camera stood that filmed the video. */
 export const FILMED = { eye: new THREE.Vector3(1.0, 2.7, -5.2), look: new THREE.Vector3(0.74, 2.08, -14) };
-export const PRINTS = [
+export const PRINTS: { name: Animal; cm: number; size: string; claws: boolean }[] = [
   { name: 'Jungle cat', cm: 3.5, size: '3 to 4 cm', claws: false }, { name: 'Leopard', cm: 10.5, size: '10 to 11 cm', claws: false }, { name: 'Dog', cm: 7, size: 'about 7 cm, dogs differ', claws: true },
 ];
 export const CHART = { w: 1.02, h: 0.56, step: 0.325, y: 0.035 };
-/** Wrong numbers on the clock in the video: place on the clock -> what stands there. */
-export const ODD: Record<number, string> = { 4: '6', 10: '11' };
-
 /** The video, for the phones and for the card beside the game. */
 export const video: { still: HTMLCanvasElement | null; clock: HTMLCanvasElement | null; /** the corridor alone, for the picture wall of job 4 */ empty: HTMLCanvasElement | null } = { still: null, clock: null, empty: null };
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
+/** What a poor camera makes of a picture in the dark: few points, little light, grain. `soft` = how many times fewer points. */
+function poor(c: HTMLCanvasElement, soft: number, dark: number): void {
+  const [s, a] = canvas(Math.round(c.width / soft), Math.round(c.height / soft)), g = c.getContext('2d')!, r = dice(7);
+  a.imageSmoothingQuality = 'high'; a.drawImage(c, 0, 0, s.width, s.height); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, c.width, c.height);
+  g.fillStyle = `rgba(5,11,20,${dark})`; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < (c.width * c.height) / 34; i++) { g.fillStyle = `rgba(190,210,235,${(r() * 0.13).toFixed(3)})`; g.fillRect(r() * c.width, r() * c.height, 2, 2); }
+}
 const texture = (c: HTMLCanvasElement): THREE.CanvasTexture => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 /** A paw print, toes to the right. `long` = from the heel to the tip of the longest toe; the heel is at (x, y). */
@@ -104,7 +109,7 @@ export class School {
   private readonly cam = new THREE.PerspectiveCamera(50, 376 / 236, 0.1, 80);
   private readonly maps: THREE.Texture[] = [];
 
-  constructor(leopard: Leopard, glow: THREE.Texture, renderer: THREE.WebGLRenderer, low: boolean) {
+  constructor(leopard: Leopard, glow: THREE.Texture, renderer: THREE.WebGLRenderer, low: boolean, private readonly night: Night['room']) {
     this.build(glow, low); this.dark.background = new THREE.Color(0.006, 0.008, 0.012);
     const face = texture(drawClock(512, 9, 48, {})), chart = texture(drawChart()); this.maps.push(face, chart); this.face = face;
     this.clock = new THREE.MeshBasicMaterial({ map: face, color: new THREE.Color(0.62, 0.60, 0.56) });
@@ -129,20 +134,20 @@ export class School {
     this.outline.position.copy(PLACE.leopard).setY(0.012); this.outline.scale.setScalar(0.74); this.outline.rotation.y = -0.42; this.scene.add(this.outline);
     this.scene.add(this.ring, this.rays, this.ruler);
 
-    const odd = drawClock(512, 7, 40, ODD); this.odd = texture(odd); this.maps.push(this.odd);
+    const odd = drawClock(512, ...night.hands, night.odd); this.odd = texture(odd); this.maps.push(this.odd);
     this.film(renderer, odd);
     fur.visible = false;
     this.cat.visible = this.shade.visible = this.ring.visible = this.ruler.visible = false;
   }
 
-  /** The corridor as the video has it: a wrong clock, a wrong shadow, nothing of the game in it. false = as it really is. */
+  /** The corridor as the video has it: its clock, its shadow, nothing of the game in it. false = as it really is. */
   private staged(on: boolean): void {
     for (const x of [this.cat, this.ring, this.ruler, this.outline, ...Object.values(this.marks)]) x.visible = !on;
     this.clock.map = on ? this.odd : this.face; if (on) this.clock.color.setRGB(0.7, 0.67, 0.6); else this.clock.color.setRGB(0.62, 0.60, 0.56);
-    this.turned.value.set(on ? 2 * PLACE.leopard.x - LAMP.x : LAMP.x, LAMP.y, LAMP.z); // as if the lamp hung on the other side
+    this.turned.value.set(on && !this.night.shadow ? 2 * PLACE.leopard.x - LAMP.x : LAMP.x, LAMP.y, LAMP.z); // as if the lamp hung on the other side
     if (on) this.u.uSpot.value.set(0, -50, 0, 1);
   }
-  /** The video: this corridor, seen once from where the camera stood, with a leopard, a wrong clock and a wrong shadow. */
+  /** The video: this corridor, seen once from where the camera stood, with a leopard, and with the clock and the shadow of this night. */
   private film(r: THREE.WebGLRenderer, odd: HTMLCanvasElement): void {
     this.staged(true); this.cam.position.copy(FILMED.eye); this.cam.lookAt(FILMED.look);
     r.setPixelRatio(1); r.setSize(752, 472, false);
@@ -150,10 +155,11 @@ export class School {
       this.fur.visible = this.shade.visible = cat; r.render(this.scene, this.cam);
       const [c, g] = canvas(752, 472); g.filter = 'brightness(1.15) saturate(0.9)'; g.drawImage(r.domElement, 0, 0, 752, 472); g.filter = 'none';
       const v = g.createRadialGradient(376, 236, 170, 376, 236, 470); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(4,8,14,.6)'); g.fillStyle = v; g.fillRect(0, 0, 752, 472);
+      if (this.night.dim) poor(c, 4.4, 0.4);
       return c;
     };
     video.empty = shot(false); video.still = shot(true);
-    const [k, h] = canvas(376, 376); h.fillStyle = '#c9b48c'; h.fillRect(0, 0, 376, 376); h.filter = 'blur(0.7px) saturate(0.85)'; h.drawImage(odd, 14, 14, 348, 348); video.clock = k;
+    const [k, h] = canvas(376, 376); h.fillStyle = '#c9b48c'; h.fillRect(0, 0, 376, 376); h.filter = 'blur(0.7px) saturate(0.85)'; h.drawImage(odd, 14, 14, 348, 348); h.filter = 'none'; if (this.night.dim) poor(k, 2.3, 0.36); video.clock = k;
     this.staged(false);
   }
   /** Job 4: what the student's machine has made, as it moves. room = false: it was never shown a corridor, so all round is dark. */
@@ -243,9 +249,10 @@ export class School {
 
   /** Muddy prints from the arches to the classroom door; the student measures the one at PLACE.print. */
   private trail(): void {
-    const [c, g] = canvas(512, 512), k = 512 / 0.26; paw(g, 256 - 3.5 * CM * k, 256, 7 * CM * k, true, '#fff');
+    const { cm, claws } = this.night.print, [c, g] = canvas(512, 512), k = 512 / 0.26; paw(g, 256 - (cm / 2) * CM * k, 256, cm * CM * k, claws, '#fff');
     const t = texture(c), m = new THREE.MeshBasicMaterial({ map: t, color: '#1c0f07', transparent: true, opacity: 0.9, depthWrite: false }), plane = new THREE.PlaneGeometry(0.26, 0.26).rotateX(-Math.PI / 2); this.maps.push(t);
-    for (let i = -4; i <= 3; i++) { const p = new THREE.Mesh(plane, m); p.position.set(PLACE.print.x + i * 0.62, 0.006, PLACE.print.z + (i ? i * 0.09 + (i % 2 ? 0.17 : 0) : 0)); p.rotation.y = i ? -0.14 : 0; p.renderOrder = 2; this.scene.add(p); }
+    const long = claws ? 0.62 : 0.88; // a larger animal, longer steps
+    for (let i = claws ? -4 : -3; i <= (claws ? 3 : 2); i++) { const p = new THREE.Mesh(plane, m); p.position.set(PLACE.print.x + i * long, 0.006, PLACE.print.z + (i ? i * 0.09 + (i % 2 ? 0.17 : 0) : 0)); p.rotation.y = i ? -0.14 : 0; p.renderOrder = 2; this.scene.add(p); }
   }
 
   /** A strip of light with a mark at every centimetre; it is cut off at `long` (in cm). */
@@ -261,7 +268,8 @@ export class School {
   /** Lays the ruler: its left end at `at`, `cm` long, flat on the floor or upright on the wall. */
   lay(at: THREE.Vector3, cm: number, floor: boolean): void {
     this.long.value = cm; this.ruler.visible = true; this.ruler.position.copy(at); this.ruler.rotation.set(floor ? -Math.PI / 2 : 0, floor ? 0 : Math.PI / 2, 0);
-    const [strip, end] = this.ruler.children; strip.scale.x = Math.max(0.001, cm * CM); end.position.x = cm * CM;
+    const [strip, end, start] = this.ruler.children, low = floor ? this.night.print.cm * CM * 0.5 + 0.025 : 0.095; // under the print, not on its toes
+    strip.position.y = -low; end.scale.y = start.scale.y = low / 0.095; strip.scale.x = Math.max(0.001, cm * CM); end.position.x = cm * CM;
   }
   /** Rays from the lamp to the leopard; `through` = on to the floor behind it. */
   shine(through: boolean): void {
