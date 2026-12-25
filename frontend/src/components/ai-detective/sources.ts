@@ -1,27 +1,24 @@
 // The AI Detective, job 3: ask two real sources (NCERT's Check 3, Compare). Six places in the town have something to say. At each one
 // the student listens, asks "How do you know?" and may take its word on board (two at most). Two dark lamps at the school gate each
-// need the word of a place that looked for itself. A place that only copied leads back, by a red thread, to the same video. The most
-// certain voice is a trap: the AI helper names a report that was never written. Places only, no people (owner's rule).
+// need the word of a place that looked for itself. A place that only copied leads back, by a red thread, to one phone. The most certain
+// voice is a trap: the AI helper names a source that does not hold. The places stay where they are, what they say belongs to the night
+// (nights.ts): one night the copies say "leopard", another night "fake". Places only, no people (owner's rule).
 import * as THREE from 'three';
 import type { AnyFact, DetectiveHud } from '@/lib/detective-store';
 import type { Sound } from '../cell-rescue/sound';
 import { nameTag } from '../cell-rescue/world';
 import { playVideo, threads } from './follow';
+import type { Night, PlaceId, Said } from './nights';
 import { SCHOOL, lights, u, type Site, type Town } from './town';
 
-type PlaceId = 'guard' | 'forest' | 'screen' | 'stall' | 'web' | 'ai';
-interface Place {
-  id: PlaceId; x: number; z: number; /** the height that the drone comes down to */ up: number;
-  name: string; short: string; who: string; words: string; how: string;
-  /** where it has the story from; null = it looked for itself */ from: PlaceId | 'video' | null;
-}
+interface Place { id: PlaceId; x: number; z: number; /** the height that the drone comes down to */ up: number; name: string; short: string; who: string }
 export const PLACES: Place[] = [
-  { id: 'guard', x: 4.2, z: -8.9, up: 2.1, name: 'School guard’s hut', short: 'Guard', who: 'The school guard', from: null, words: 'No leopard came here tonight. I saw only our school dog.', how: 'I was here all evening. I walk through that corridor every hour.' },
-  { id: 'forest', x: 21.1, z: -21, up: 2.5, name: 'Forest office', short: 'Forest', who: 'The forest office', from: null, words: 'There is no sign of a leopard at the school.', how: 'Our team went there tonight. We searched the ground and watched the road cameras. We wrote no report about a leopard.' },
-  { id: 'screen', x: -7.6, z: -12.6, up: 3.3, name: 'News screen', short: 'News', who: 'The news screen', from: 'video', words: 'LEOPARD IN SCHOOL! Stay at home!', how: 'A viewer sent us the video. We showed it at once.' },
-  { id: 'stall', x: -4.1, z: -4.2 * 2, up: 2.2, name: 'Tea stall', short: 'Tea', who: 'The tea stall', from: 'video', words: 'It is true. Everybody here knows it.', how: 'The video came in our phone group. All our customers have it too.' },
-  { id: 'web', x: 19.6, z: -7.2, up: 3.3, name: 'Town web page', short: 'Web', who: 'The town web page', from: 'screen', words: 'Leopard in the school: CONFIRMED.', how: 'The news screen showed it, so we wrote it too.' },
-  { id: 'ai', x: 4.7, z: -21, up: 2.3, name: 'AI helper', short: 'AI', who: 'The AI helper', from: 'web', words: 'Yes, a leopard was in the school. I am 100% sure.', how: 'My source is the report of the forest office.' },
+  { id: 'guard', x: 4.2, z: -8.9, up: 2.1, name: 'School guard’s hut', short: 'Guard', who: 'The school guard' },
+  { id: 'forest', x: 21.1, z: -21, up: 2.5, name: 'Forest office', short: 'Forest', who: 'The forest office' },
+  { id: 'screen', x: -7.6, z: -12.6, up: 3.3, name: 'News screen', short: 'News', who: 'The news screen' },
+  { id: 'stall', x: -4.1, z: -4.2 * 2, up: 2.2, name: 'Tea stall', short: 'Tea', who: 'The tea stall' },
+  { id: 'web', x: 19.6, z: -7.2, up: 3.3, name: 'Town web page', short: 'Web', who: 'The town web page' },
+  { id: 'ai', x: 4.7, z: -21, up: 2.3, name: 'AI helper', short: 'AI', who: 'The AI helper' },
 ];
 const GATE = new THREE.Vector3(SCHOOL.x, 2.2, SCHOOL.z + 6.9), LAMPS = [-1.5, 1.5].map((x) => new THREE.Vector3(GATE.x + x, 2.52, GATE.z));
 const REACH = 3.1, CARRY = 2, SEE = 6.5;
@@ -51,13 +48,13 @@ export const SITES: Site[] = [
 ];
 
 interface AskContext {
-  scene: THREE.Scene; town: Town; sound: Sound; /** the first phone, where the video started */ home: THREE.Vector3;
+  scene: THREE.Scene; town: Town; sound: Sound; night: Night['ask']; /** the phone where every copy begins */ start: THREE.Vector3;
   say: (tone: 'good' | 'wrong' | 'info', text: string, fact?: AnyFact) => void;
   burst: (at: THREE.Vector3, color: string, n: number, speed?: number) => void;
   show: (patch: Partial<DetectiveHud>) => void;
   done: () => void;
 }
-interface Spot { p: Place; at: THREE.Vector3; tag: THREE.Sprite; column: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; /** 0 = new, 1 = its words, 2 = how it knows */ heard: number; since: number; state: 'free' | 'carried' | 'copy' | 'real' }
+interface Spot { p: Place & Said; at: THREE.Vector3; tag: THREE.Sprite; column: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; /** 0 = new, 1 = its words, 2 = how it knows */ heard: number; since: number; state: 'free' | 'carried' | 'copy' | 'real' }
 const { clamp, damp } = THREE.MathUtils;
 
 function sheet(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
@@ -108,7 +105,8 @@ export class SourcesJob {
   constructor(c: AskContext) {
     this.c = c;
     const glow = c.town.glow, add = <T extends THREE.Object3D>(o: T): T => { c.scene.add(o); return o; };
-    this.spots = PLACES.map((p) => {
+    this.spots = PLACES.map((place) => {
+      const p = { ...place, ...c.night.says[place.id] };
       const at = new THREE.Vector3(p.x, p.up, p.z), tag = add(nameTag(p.name, '#fff3dcf2', '#0f4a55', 0.82));
       tag.position.set(p.x, p.up + 1.75, p.z); tag.material.opacity = 0;
       // a soft pillar of light, the same for all: here somebody has something to say
@@ -146,25 +144,30 @@ export class SourcesJob {
     });
     this.bubbles = [0, 1].map(() => { const s = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: word, transparent: true, depthWrite: false, toneMapped: false }))); s.visible = false; s.renderOrder = 16; return s; });
 
-    this.start = add(nameTag('The same video', '#ffe3dcf4', '#8f1d24', 0.82)); this.start.position.copy(c.home).setY(c.home.y + 1.5); this.start.material.opacity = 0;
+    this.start = add(nameTag(c.night.tag, '#ffe3dcf4', '#8f1d24', 0.82)); this.start.position.copy(c.start).setY(c.start.y + 1.5); this.start.material.opacity = 0;
 
-    // who has it from whom, back to the video: seen only when the student has trusted a copy
-    const top = (id: PlaceId | 'video') => (id === 'video' ? c.home : this.spot(id).at.clone().setY(this.spot(id).at.y + 0.4));
-    const net = add(threads(this.spots.flatMap((s, i) => (s.p.from ? [{ a: top(s.p.from), b: top(s.p.id), line: i, born: s.p.from === 'video' ? 0 : s.p.from === 'screen' ? 0.11 : 0.22 }] : [])), this.lu)); net.renderOrder = 6;
+    // who has it from whom, back to the one phone: seen only when the student has trusted a copy
+    const top = (id: PlaceId | 'start') => (id === 'start' ? c.start : this.spot(id).at.clone().setY(this.spot(id).at.y + 0.4));
+    const net = add(threads(this.spots.flatMap((s, i) => (s.p.from ? [{ a: top(s.p.from), b: top(s.p.id), line: i, born: (this.trail(s).length - 1) * 0.11 }] : [])), this.lu)); net.renderOrder = 6;
   }
 
   private spot(id: PlaceId): Spot { return this.spots.find((s) => s.p.id === id)!; }
+  /** The place and all those it has the story from, back to the one phone. */
+  private trail(s: Spot): Spot[] { const { from } = s.p; return from && from !== 'start' ? [s, ...this.trail(this.spot(from))] : [s]; }
 
   /** The big news screen with its running line, and the board of the town web page. */
   private boards(add: <T extends THREE.Object3D>(o: T) => T): THREE.CanvasTexture {
     const font = (g: CanvasRenderingContext2D, size: number, text: string, x: number, y: number, color: string) => { g.fillStyle = color; g.font = `700 ${size}px Georgia, serif`; g.fillText(text, x, y); };
     const plane = (map: THREE.Texture, w: number, h: number, x: number, y: number, z: number, gain: number) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(gain, gain, gain) }))); m.position.set(x, y, z); this.panels.push(m.material); };
-    const news = sheet(720, 376, (g) => { playVideo(g, 0, 0, 720, 376); g.fillStyle = '#c4202a'; g.fillRect(0, 22, 250, 62); font(g, 40, 'BREAKING', 20, 67, '#fff'); });
-    const line = sheet(1400, 72, (g) => { g.fillStyle = '#c4202a'; g.fillRect(0, 0, 1400, 72); font(g, 46, 'LEOPARD IN SCHOOL!   •   STAY AT HOME!   •   SHARE THIS NOW!   •', 14, 52, '#fff'); });
+    const { stamp, run, page: [about, verdict] } = this.c.night.board;
+    const news = sheet(720, 376, (g) => { playVideo(g, 0, 0, 720, 376); g.fillStyle = '#c4202a'; g.fillRect(0, 22, 250, 62); font(g, 40, 'BREAKING', 20, 67, '#fff');
+      if (stamp) { g.translate(400, 222); g.rotate(-0.16); g.lineWidth = 12; g.strokeStyle = '#ff4a50'; g.fillStyle = 'rgba(30,4,8,.62)'; g.beginPath(); g.roundRect(-215, -78, 430, 156, 18); g.fill(); g.stroke(); g.textAlign = 'center'; font(g, 128, stamp, 0, 45, '#ff5a5e'); }
+    });
+    const line = sheet(1400, 72, (g) => { g.fillStyle = '#c4202a'; g.fillRect(0, 0, 1400, 72); font(g, 46, run, 14, 52, '#fff'); });
     line.wrapS = THREE.RepeatWrapping; line.repeat.x = 0.55;
     const page = sheet(600, 390, (g) => {
       g.fillStyle = '#f4f1e6'; g.fillRect(0, 0, 600, 390); g.fillStyle = '#12636a'; g.fillRect(0, 0, 600, 70); font(g, 42, 'Town Today', 22, 50, '#fff3dc');
-      font(g, 46, 'Leopard in school:', 22, 128, '#1f2a2a'); font(g, 46, 'CONFIRMED', 22, 180, '#b3261e'); playVideo(g, 300, 206, 278, 166);
+      font(g, 46, about, 22, 128, '#1f2a2a'); font(g, 46, verdict, 22, 180, '#b3261e'); playVideo(g, 300, 206, 278, 166);
       g.fillStyle = '#9aa7a2'; for (const [y, w] of [[214, 250], [242, 232], [270, 250], [298, 190], [326, 238]]) g.fillRect(22, y, w, 12);
     });
     const s = PLACES[2], w = PLACES[4];
@@ -197,12 +200,12 @@ export class SourcesJob {
   get over(): boolean { return this.party >= 0; }
   /** The student flies on: the eye comes back to the drone. */
   moved(): void { if (this.see < SEE - 1.2) this.see = 0; }
-  /** The whole picture for a while: every thread back to the video, or the streets that turn calm. Its middle and half its width. */
+  /** The whole picture for a while: every thread back to the one phone, or the streets that turn calm. Its middle and half its width. */
   get view(): { x: number; z: number; half: number } | null {
     if (this.rest > 0 || this.see <= 0) return null;
     if (this.over) return { x: SCHOOL.x, z: SCHOOL.z + 3, half: 15 };
-    const ends = [this.c.home, ...this.spots.filter((_, i) => this.lit[i] >= 0).map((s) => s.at)], x = ends.map((e) => e.x), z = ends.map((e) => e.z), mid = (l: number[]) => (Math.min(...l) + Math.max(...l)) / 2;
-    return { x: mid(x), z: mid(z), half: (Math.max(...x) - Math.min(...x)) / 2 + 5 };
+    const ends = [this.c.start, ...this.spots.filter((_, i) => this.lit[i] >= 0).map((s) => s.at)], x = ends.map((e) => e.x), z = ends.map((e) => e.z), mid = (l: number[]) => (Math.min(...l) + Math.max(...l)) / 2;
+    return { x: mid(x), z: mid(z), half: (Math.max(...x) - Math.min(...x)) / 2 + 5 + (Math.max(...z) - Math.min(...z)) * 0.3 }; // a deep trail: its near end needs more room
   }
 
   private find(pos: THREE.Vector3): Spot | 'gate' | null {
@@ -250,9 +253,9 @@ export class SourcesJob {
   private how(s: Spot): void {
     s.heard = 2; s.since = this.time; this.idle = 0;
     this.c.sound.grab(1); this.card();
-    const ai = this.spot('ai'), forest = this.spot('forest');
-    if (s === forest && ai.heard > 1) this.c.say('info', 'Wait: the AI helper named a report of this office. But this office wrote none.', 'aiInvents');
-    else if (s === ai && forest.heard > 1) this.c.say('info', 'It names the forest office. You were there. What did they say about a report?', 'goToSource');
+    const n = this.c.night.ai, ai = this.spot('ai'), source = this.spot(n.source);
+    if (s === source && ai.heard > 1) this.c.say('info', ...n.there);
+    else if (s === ai && source.heard > 1) this.c.say('info', n.met, 'goToSource');
     else if (s === ai) this.c.say('info', 'It names a source. You can fly to that source and ask.', 'goToSource');
     else if (this.spots.filter((k) => k.heard > 1).length === 1) this.c.say('info', 'Did it look for itself, or did it only hear about it? If you trust its word, take it with you.');
   }
@@ -278,16 +281,16 @@ export class SourcesJob {
     if (!copies.length) { this.win(); return; }
 
     this.wrongs += 1; this.flash = 8; this.lu.uSpread.value = 0; this.c.sound.wrong(); this.c.burst(GATE, '#ff5a62', 26, 5);
-    for (const s of copies) for (let k: Spot | null = s; k; k = k.p.from && k.p.from !== 'video' ? this.spot(k.p.from) : null) this.lit[this.spots.indexOf(k)] = 1;
+    for (const s of copies) for (const k of this.trail(s)) this.lit[this.spots.indexOf(k)] = 1;
     this.c.show({ wrong: this.wrongs }); this.card();
-    const one = real.length ? ' The other one looked: one lamp is on.' : '', name = (s: Spot) => s.p.who.replace(/^The/, 'the');
-    if (copies.some((s) => s.p.id === 'ai')) this.c.say('wrong', `The AI helper named a report of the forest office. No such report was ever written.${one}`, 'aiInvents');
-    else if (copies.length > 1) this.c.say('wrong', `Look at the red threads: ${name(copies[0])} and ${name(copies[1])} lead back to the same video. Two copies are only one source.`, 'notSamePage');
-    else this.c.say('wrong', `${copies[0].p.who} did not look for itself. The red thread leads back to the same video.${one}`, 'twoSources');
+    const one = real.length ? ' The other one looked: one lamp is on.' : '', name = (s: Spot) => s.p.who.replace(/^The/, 'the'), { origin, ai: { wrong: [why, fact] } } = this.c.night;
+    if (copies.some((s) => s.p.id === 'ai')) this.c.say('wrong', `${why}${one}`, fact);
+    else if (copies.length > 1) this.c.say('wrong', `Look at the red threads: ${name(copies[0])} and ${name(copies[1])} lead back to ${origin}. Two copies are only one source.`, 'notSamePage');
+    else this.c.say('wrong', `${copies[0].p.who} did not look for itself. The red thread leads back to ${origin}.${one}`, 'twoSources');
   }
   private win(): void {
     this.party = 0; this.c.sound.step(); this.card();
-    this.c.say('good', 'Both looked for themselves, and neither copied the other. Both say: no leopard. Now the word is strong.', 'twoSources');
+    this.c.say('good', this.c.night.won, 'twoSources');
   }
   /** Wrong moves of the jobs before are counted on from here. */
   count(n: number): void { this.wrongs = n; }
@@ -304,11 +307,11 @@ export class SourcesJob {
       if (this.party >= 0) {
         const was = this.party; this.party += dt;
         u.uSafe.value = damp(u.uSafe.value, this.afraid ? 0 : 17, this.afraid ? 2.6 : 1.3, dt);
-        if (was < 6.5 && this.party >= 6.5) this.c.say('good', 'And the guard saw only the school dog. That fits the 7 cm paw print from the corridor.');
+        if (was < 6.5 && this.party >= 6.5) this.c.say('good', this.c.night.fits);
         if (was < 12 && this.party >= 12) this.c.done();
       }
     }
-    // the threads run out from the video, stay bright for a while, then dim
+    // the threads run out from the one phone, stay bright for a while, then dim
     this.flash = Math.max(0, this.flash - dt); if (this.rest <= 0) this.lu.uSpread.value = Math.min(1, this.lu.uSpread.value + dt * 0.24);
     this.lu.uCalm.value = this.calm; this.lu.uWide.value = damp(this.lu.uWide.value, this.flash > 0 ? 2.3 : 0.7, 3, dt); this.lu.uGain.value = damp(this.lu.uGain.value, this.flash > 0 ? 1.5 : 0.5, 3, dt);
     this.lit.forEach((v, i) => { if (v >= 0) this.lit[i] = damp(v, this.flash > 0 ? 1.45 : 0.35, 3, dt); });

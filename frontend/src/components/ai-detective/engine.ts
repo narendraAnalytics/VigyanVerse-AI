@@ -25,7 +25,6 @@ import { FOG, SCHOOL, TOWER, Town, u } from './town';
 const LINE = {
   corridor: 'Now we know where the video started. Next, the place it shows: fly to the school and go in.',
   search: 'This is the corridor in the video, and only one lamp is on. Compare what you find here with the video.',
-  machine: 'Two real sources say: no leopard. So how can such a video exist? Fly back to the first phone, and dive into the video.',
   hall: 'We are inside a machine that makes videos. The order is: “A leopard walks in a school corridor.” Which two sets of pictures does it need?',
   tell: 'You have your clues. Now tell the town what you know, and how sure you are. Fly to the tower in the middle of the town.',
 };
@@ -148,11 +147,15 @@ export class DetectiveEngine {
       done: () => { this.sound.step(); detectiveHud.set({ step: 'corridor', line: LINE.corridor }); },
     });
 
-    this.ask = new SourcesJob({
-      scene: this.scene, town: this.town, sound: this.sound, home: this.job.home, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
-      done: () => { this.sound.step(); this.job.call = true; detectiveHud.set({ step: 'machine', line: LINE.machine }); },
-    });
     const phone = (id: string) => this.job.stands.find((s) => s.p.id === id)!.at;
+    this.ask = new SourcesJob({
+      scene: this.scene, town: this.town, sound: this.sound, night: o.night.ask, start: phone(o.night.ask.start), say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
+      done: () => {
+        this.sound.step(); detectiveHud.set({ line: o.night.line.next });
+        if (o.night.jobs < 4) { this.say('info', 'TEST: this night is built up to here. Its job 4 comes next.'); return; } // TEMPORARY
+        this.job.call = true; detectiveHud.set({ step: 'machine' });
+      },
+    });
     this.tell = new TellJob({
       scene: this.scene, town: this.town, sound: this.sound, home: this.job.home, others: ['news', 'market', 'gate'].map(phone), helper: this.ask.helper, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => this.win(),
@@ -263,8 +266,7 @@ export class DetectiveEngine {
     if (this.inside) { this.room.enter(); detectiveHud.set({ line: LINE.search, dark: false }); }
     else {
       this.sound.step(); this.job.quiet = true; detectiveHud.set({ inside: false, dark: false, tool: null, phone: null, step: 'sources', line: this.o.night.line.sources });
-      if (this.o.night.jobs < 3) { this.clockOn = false; this.say('info', 'TEST: this night is built up to here. Its job 3 comes next.'); } // TEMPORARY
-      else { this.ask.count(detectiveHud.get().wrong); this.ask.enter(); }
+      this.ask.count(detectiveHud.get().wrong); this.ask.enter();
     }
   }
   /** The last job begins. */

@@ -84,7 +84,8 @@ export class CorridorJob {
   private take(k: ToolKind): void {
     const s = this.c.school;
     this.tool = k; this.idle = 0; this.taken = this.time; this.c.sound.grab(1);
-    this.value = k === 'print' ? 3 : k === 'chart' ? 1 : k === 'clock' ? 12 : this.c.night.shadow ? 0 : Math.PI; // the shadow starts where the video has it
+    // the chart opens on a print that does not fit: Space alone is never the answer; the shadow starts where the video has it
+    this.value = k === 'print' ? 3 : k === 'chart' ? (this.c.night.print.animal === 'Leopard' ? 2 : 1) : k === 'clock' ? 12 : this.c.night.shadow ? 0 : Math.PI;
     s.cat.visible = s.shade.visible = k === 'shadow'; s.ring.visible = k === 'clock';
     this.draw();
     if (k === 'print') this.c.say('info', 'Stretch the light from the heel to the tip of the longest toe.');
