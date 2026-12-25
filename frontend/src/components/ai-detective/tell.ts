@@ -1,13 +1,15 @@
 // The AI Detective, job 5: tell the town (NCERT's Checks 4 and 5, Pause and Confidence). At the tower in the middle of the town the
 // student writes a message of three lines and says for each one how sure we are. Then the AI helper offers a "nicer" version with one
 // small change, and it has to be read again before it goes out. A wrong move is seen in the town: too sure = a red rumour runs to the
-// first phone, not sure enough = the streets turn red again. At the end the message runs along the same red lines, phone by phone.
+// first phone (on another night: people come out into the dark, tell-world.ts), not sure enough = the streets turn red again. At the end the message runs along the same red lines, phone by phone.
 import * as THREE from 'three';
 import { SURE, type AnyFact, type DetectiveHud, type Sure } from '@/lib/detective-store';
 import type { Sound } from '../cell-rescue/sound';
 import { nameTag } from '../cell-rescue/world';
 import { threads } from './follow';
+import type { Night } from './nights';
 import { sizeTag } from './sources';
+import { DOORS, Outside } from './tell-world';
 import { SCHOOL, TOWER, lights, u, type Site, type Town } from './town';
 
 /** What the town builds for this job. */
@@ -16,23 +18,12 @@ export const TOWER_SITE: Site = { x: TOWER.x, z: TOWER.z, boxes: [
   { x: 0, z: 0, y: 5.64, w: 0.95, h: 0.8, d: 0.95, c: '#fff0d2' }, { x: 0, z: 0, y: 6.44, w: 1.5, h: 0.14, d: 1.5, c: '#d2603f' }, { x: 0, z: 0, y: 6.58, w: 0.95, h: 0.25, d: 0.95, c: '#d2603f' }, { x: 0, z: 0, y: 6.83, w: 0.45, h: 0.25, d: 0.45, c: '#d2603f' }, { x: 0, z: 0, y: 7.08, w: 0.06, h: 0.7, d: 0.06, c: '#8a97a8' },
 ] };
 
-interface Line { claim: string; /** what was found, without a hint how sure that makes us */ found: string; right: Sure; yes: string; fact?: AnyFact; low: string; high: string }
-const LINES: Line[] = [
-  { claim: 'No leopard was in the school tonight.', found: 'A dog’s paw print. The guard and the forest office looked for themselves.', right: 2,
-    yes: 'Yes. You measured it, and two places looked for themselves. This we can say with a full voice.', low: 'You checked this yourself: the paw print, the guard, the forest office. If you sound unsure, the town stays afraid.', high: '' },
-  { claim: 'A machine made the video.', found: 'A wrong clock and a wrong shadow. Your machine made a video like it.', right: 1, fact: 'letJudge',
-    yes: 'Yes. Strong clues, but no proof. “Very likely” tells the town exactly that.', low: 'You know more than that: the clock is wrong, the shadow is wrong, and a machine can make such a video.', high: 'Strong clues, but nobody saw a machine make it. Say more than you know, and a clue looks like a proof.' },
-  { claim: 'The owner of the first phone made it.', found: 'The video started on that phone.', right: 0,
-    yes: 'Yes. “We do not know” is not weak. It protects someone who may have done nothing.', low: '', high: 'You know where the video started, not who made it. Look: now a rumour runs to that phone.' },
-];
-/** The line that the AI helper changes. */
-const CHANGED = 1;
 const AT = new THREE.Vector3(TOWER.x, 4.9, TOWER.z), TOP = new THREE.Vector3(TOWER.x, 7.85, TOWER.z), REACH = 5, SEE = 5.2, END = 13;
 const COLOR = [new THREE.Color(0.85, 0.7, 2.2), new THREE.Color(2.3, 1.35, 0.4), new THREE.Color(0.35, 2.0, 1.35)], OFF = new THREE.Color(0.10, 0.13, 0.2);
 const { clamp, damp } = THREE.MathUtils;
 
 interface TellContext {
-  scene: THREE.Scene; town: Town; sound: Sound; /** the first phone */ home: THREE.Vector3; /** three other phones that a wrong message reaches */ others: THREE.Vector3[]; /** the AI helper, a ball of light */ helper: THREE.Object3D;
+  scene: THREE.Scene; town: Town; sound: Sound; night: Night['tell']; /** the phone where a rumour runs */ home: THREE.Vector3; /** three other phones that a wrong message reaches */ others: THREE.Vector3[]; /** the AI helper, a ball of light */ helper: THREE.Object3D;
   say: (tone: 'good' | 'wrong' | 'info', text: string, fact?: AnyFact) => void;
   burst: (at: THREE.Vector3, color: string, n: number, speed?: number) => void;
   show: (patch: Partial<DetectiveHud>) => void;
@@ -51,7 +42,8 @@ export class TellJob {
   private changed = true;
   /** seconds until the AI helper comes with its version */ private wait = 0;
   /** seconds that the eye still rests on what a wrong move does */ private see = 0;
-  private what: 'rumour' | 'many' | 'fear' = 'rumour';
+  private what: 'rumour' | 'many' | 'out' | 'fear' = 'rumour';
+  /** the night when the leopard was real: people who come out, and the forest at the end */ private readonly outside: Outside | null;
   private t = 0;
   private wrongs = 0;
   private readonly rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
@@ -63,7 +55,7 @@ export class TellJob {
   private readonly lu = { uTime: u.uTime, uTold: { value: 0 }, uCalm: { value: 0 }, uSpread: { value: 0 }, uWide: { value: 2.2 }, uGain: { value: 1.5 }, uLit: { value: this.lit } };
 
   constructor(c: TellContext) {
-    this.c = c; this.rest = c.helper.position.clone();
+    this.c = c; this.rest = c.helper.position.clone(); this.outside = c.night.does === 'out' ? new Outside(c.scene, c.town) : null;
     const add = <T extends THREE.Object3D>(o: T): T => { c.scene.add(o); return o; }, light = () => new THREE.MeshBasicMaterial({ color: OFF.clone() });
     this.rings = [4.5, 3.6, 2.7].map((y) => { const m = add(new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.055, 10, 64).rotateX(Math.PI / 2), light())); m.position.set(TOWER.x, y, TOWER.z); return m; });
     this.beacon = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), light())); this.beacon.position.copy(TOP);
@@ -89,12 +81,12 @@ export class TellJob {
   /** What a wrong move does in the town: its middle and half its width. */
   get view(): { x: number; z: number; half: number } | null {
     if (this.see <= 0 || this.see > SEE - 0.5) return null;
-    return this.what === 'fear' ? { x: SCHOOL.x - 3, z: SCHOOL.z + 3, half: 15 } : this.what === 'many' ? { x: 0, z: -14, half: 16 } : { x: this.c.home.x - 2, z: -7, half: 17 };
+    return this.what === 'out' ? DOORS : this.what === 'fear' ? { x: SCHOOL.x - 3, z: SCHOOL.z + 3, half: 15 } : this.what === 'many' ? { x: 0, z: -14, half: 16 } : { x: this.c.home.x - 2, z: -7, half: 17 };
   }
   /** The eye while the message is written, and at the end over the whole town. */
   shot(aspect: number, eye: THREE.Vector3, look: THREE.Vector3): boolean {
     if (!this.busy) return false;
-    if (this.over && this.t > 1.2) { eye.set(-2.4 + this.t * 0.3, 14.5, aspect < 1 ? 15 : 9); look.set(0, aspect < 1 ? 2.5 : 9.2, -18); return true; }
+    if (this.over && this.t > 1.2) { eye.set(-2.4 + this.t * 0.3, 14.5, aspect < 1 ? 15 : 9); look.set(0, aspect < 1 ? (this.outside ? 2.5 + 8 * clamp((this.t - 3) / 2.6, 0, 1) ** 2 : 2.5) : 9.2, -18); return true; }
     if (aspect < 1) { eye.set(TOWER.x, 8, TOWER.z + 15); look.set(TOWER.x, 8.8, TOWER.z); } else { eye.set(TOWER.x + 1.5, 7.3, TOWER.z + 9.4); look.set(TOWER.x + 1.5, 5.2, TOWER.z); }
     return true;
   }
@@ -104,8 +96,8 @@ export class TellJob {
     this.c.show({
       said: this.set.filter((s) => s !== null).length, sent: this.over,
       message: !open ? null : {
-        mode: this.over ? 'sent' : read ? 'read' : 'write', at: this.over ? -1 : this.at, pick: this.pick,
-        lines: LINES.map((l, i) => ({ claim: l.claim, found: l.found, sure: this.set[i], word: read && this.changed && i === CHANGED ? '100% proven' : this.set[i] === null ? null : SURE[this.set[i]!], out: [...this.out[i]] })),
+        mode: this.over ? 'sent' : read ? 'read' : 'write', watch: this.see > 0, at: this.over ? -1 : this.at, pick: this.pick,
+        lines: this.c.night.lines.map((l, i) => ({ claim: l.claim, found: l.found, sure: this.set[i], word: read && this.changed && i === this.c.night.changed ? this.c.night.word : this.set[i] === null ? null : SURE[this.set[i]!], out: [...this.out[i]] })),
       },
       tool: this.mode === 'write' ? { kind: 'sure', value: this.at, turn: 'How sure?', act: 'Set this line' } : read ? { kind: 'read', value: this.at, turn: 'Choose a line', act: this.at === 3 ? 'Send it' : 'Put it back' } : null,
     });
@@ -131,15 +123,15 @@ export class TellJob {
   }
 
   act(): void {
-    if (this.see > 0) { if (this.see < SEE - 1.4) this.see = 0; return; }
+    if (this.see > 0) { if (this.see < SEE - 1.4) { this.see = 0; this.card(); } return; }
     if (this.mode === 'fly') { if (!this.near) { this.c.sound.bump(); this.c.say('info', 'Fly closer to the tower, then press Space.'); return; } this.mode = 'write'; this.at = Math.max(0, this.set.indexOf(null)); this.pick = null; this.c.sound.grab(0); this.c.show({ line: 'How sure are we of each line? A and D choose, Space sets it.' }); this.c.say('info', 'Three lines. For each one: do we have a proof, strong clues, or neither?', 'sayHowSure'); this.card(); return; }
     if (this.wait > 0 || this.over) return;
     if (this.mode === 'read') { this.check(); return; }
-    const l = LINES[this.at], k = this.pick, ring = this.rings[this.at].position;
+    const l = this.c.night.lines[this.at], k = this.pick, ring = this.rings[this.at].position;
     if (k === null) { this.c.sound.bump(); this.c.say('info', 'First choose how sure we are, with A and D. Then press Space.'); return; }
     if (k !== l.right) {
       this.out[this.at].push(k); this.pick = null;
-      this.wrong(k > l.right ? 'rumour' : 'fear', k > l.right ? l.high : l.low, k > l.right ? 'soundSurer' : 'sayHowSure');
+      this.wrong(k > l.right ? l.does ?? 'rumour' : 'fear', k > l.right ? l.high : l.low, k > l.right ? 'soundSurer' : 'sayHowSure');
       return;
     }
     this.set[this.at] = k; this.pick = null; this.c.sound.give(this.at * 2); this.c.burst(ring, ['#c9b8ff', '#ffd28a', '#8ff5e4'][k], 26, 3); this.c.say('good', l.yes, l.fact);
@@ -148,12 +140,13 @@ export class TellJob {
   }
   /** Check 4, Pause: Space on a line puts it back, Space on "Send it" sends. The marker starts on "Send it". */
   private check(): void {
-    if (this.at === 3) { if (this.changed) { this.at = 0; this.wrong('many', 'You sent a line that is not yours. Nobody has proved it. Read every line again.', 'rereadFirst'); } else this.send(); return; }
-    if (this.at !== CHANGED || !this.changed) { this.c.sound.bump(); this.c.say('info', 'This line is as you wrote it.'); return; }
-    this.changed = false; this.at = 3; this.c.sound.step(); this.c.burst(this.rings[CHANGED].position, '#ffd28a', 26, 3);
-    this.c.say('good', 'Good eyes! “Very likely” had become “100% proven”. One small change, and a clue looks like a proof. Now you can send it.', 'soundSurer'); this.card();
+    const { night } = this.c;
+    if (this.at === 3) { if (this.changed) { this.at = 0; this.wrong(night.does, night.unread, 'rereadFirst'); } else this.send(); return; }
+    if (this.at !== night.changed || !this.changed) { this.c.sound.bump(); this.c.say('info', 'This line is as you wrote it.'); return; }
+    this.changed = false; this.at = 3; this.c.sound.step(); this.c.burst(this.rings[night.changed].position, '#ffd28a', 26, 3);
+    this.c.say('good', night.good, 'soundSurer'); this.card();
   }
-  private wrong(what: 'rumour' | 'many' | 'fear', text: string, fact: AnyFact): void {
+  private wrong(what: 'rumour' | 'many' | 'out' | 'fear', text: string, fact: AnyFact): void {
     this.what = what; this.see = SEE; this.wrongs += 1; this.lu.uSpread.value = 0; this.lu.uCalm.value = 0;
     this.lit.fill(-1); if (what === 'rumour') this.lit[0] = 2.9 - 1.5; if (what === 'many') this.lit.fill(1.4, 1, 4);
     this.c.sound.wrong(); this.c.burst(TOP, '#ff5a62', 26, 5); this.c.show({ wrong: this.wrongs }); this.c.say('wrong', text, fact); this.card();
@@ -169,7 +162,7 @@ export class TellJob {
       this.near = this.mode === 'fly' ? (playing ? Math.hypot(pos.x - TOWER.x, pos.z - TOWER.z) < REACH : this.near) : false;
       // beside the tower, so that it hides nothing
       if (this.busy) { pos.x = damp(pos.x, TOWER.x - 2.0, 2.2, dt); pos.z = damp(pos.z, TOWER.z + 1.3, 2.2, dt); }
-      this.see = Math.max(0, this.see - dt);
+      if (this.see > 0 && (this.see = Math.max(0, this.see - dt)) === 0) this.card();
       if (this.wait > 0 && playing && (this.wait -= dt) <= 0) {
         this.mode = 'read'; this.at = 3; this.c.sound.grab(1); this.card();
         this.c.show({ line: 'Pause before you send it. It goes out in your name: is every line still what you know?' }); this.c.say('info', 'The AI helper: “I made your message nicer. Just send it!”', 'myName');
@@ -179,9 +172,10 @@ export class TellJob {
       const was = this.t; this.t += dt; const t = this.t;
       u.uTold.value = t < 1.4 ? 0 : t < 6.4 ? 5.2 * (t - 1.4) : 26 + 9 * (t - 6.4) ** 2; u.uEase.value = clamp((t - 2) / 6, 0, 1);
       if (was < 2.4 && t >= 2.4) this.card();
-      if (was < 8.2 && t >= 8.2) this.c.say('good', 'No phone says “100% true” any more. Each one says how sure we are.', 'sayHowSure');
+      if (was < 8.2 && t >= 8.2) this.c.say('good', this.c.night.heard, 'sayHowSure');
       if (was < END && t >= END) this.c.done();
     }
+    if (this.outside) { this.outside.out = this.see > 0 && this.what === 'out'; this.outside.update(dt, time); }
     // the AI helper comes to the tower with its version, and goes home again
     const h = this.c.helper.position, here = this.mode === 'read';
     h.x = damp(h.x, here ? TOWER.x + 1.7 : this.rest.x, 2.4, dt); h.z = damp(h.z, here ? TOWER.z + 1.5 : this.rest.z, 2.4, dt); h.y = damp(this.high, here ? 5.9 : this.rest.y, 2.4, dt); this.high = h.y; h.y += 0.08 * Math.sin(time * 1.7);

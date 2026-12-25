@@ -5,7 +5,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Check, Maximize, Pause, Play, RotateCcw, Send, Star, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Maximize, Moon, Pause, Play, RotateCcw, Send, Star, Volume2, VolumeX, X } from 'lucide-react';
 import { clock, gameDrawn } from '@/lib/cell-rescue-store';
 import { SURE, SURE_MEANS, TOWN_STAR_LEFT, TOWN_STAR_WRONG, TOWN_TIME, badgeOf, detectiveHud, type AskedPlace, type DetectiveHud, type DetectiveStep, type ModuleFact, type OpenPhone, type PrintLook, type TownMessage } from '@/lib/detective-store';
 import { useStore } from '@/lib/store';
@@ -134,11 +134,9 @@ function Round({ again: start, opening, night }: { again: (next?: Night) => void
             <button type="button" className="cr-btn" onClick={again}><RotateCcw aria-hidden /> Start again</button>
             <button type="button" className="cr-btn" onClick={leave}>Leave the game</button>
           </div>
-          {/* TEMPORARY, localhost only: the way into the new night until all its jobs are built */}
-          {process.env.NODE_ENV !== 'production' && <div className="cr-row"><button type="button" className="cr-btn" onClick={() => start(night === MADE ? REAL : MADE)}>Test: {night === MADE ? 'play the new night (case 2)' : 'back to the first night (case 1)'}</button></div>}
         </Sheet>
       )}
-      {hud.phase === 'won' && <Won hud={hud} again={again} />}
+      {hud.phase === 'won' && <Won hud={hud} night={night} again={start} />}
       {hud.phase === 'lost' && <TimeUp hud={hud} night={night} again={again} />}
       {hud.phase === 'broken' && (
         <Sheet title="The 3D view could not start">
@@ -223,7 +221,7 @@ function PrintCard({ look }: { look: PrintLook }) {
 function MessageCard({ m, choose }: { m: TownMessage; choose: (i: number) => void }) {
   const read = m.mode === 'read', press = (i: number) => (e: React.PointerEvent) => { e.preventDefault(); choose(i); };
   return (
-    <section className={clsx('ad-phone is-message', read && 'is-read')} aria-label="The message to the town">
+    <section className={clsx('ad-phone is-message', read && 'is-read', m.watch && 'is-watch')} aria-label="The message to the town">
       <div className="ad-glass">
         <p className="ad-bar"><i>{read ? 'AI' : <Send aria-hidden />}</i>{read ? 'The AI helper’s version' : 'Message to the town'}</p>
         {read && <p className="ad-dear">Good evening, dear town!</p>}
@@ -310,28 +308,34 @@ function TimeLeft({ seconds }: { seconds: number }) {
 }
 
 /** NCERT's Five Checks, as the student has just done them. */
-const REPORT: { name: string; text: string; fact: ModuleFact }[] = [
+const report = ({ won }: Night): { name: string; text: string; fact: ModuleFact }[] => [
   { name: 'Source', text: 'You followed the video back to the first phone.', fact: 'knowPath' },
-  { name: 'Claim type', text: 'A paw print, a clock and a shadow can be checked. They did not fit the video.', fact: 'specificCheck' },
-  { name: 'Compare', text: 'Two places had looked for themselves. The others only had a copy.', fact: 'twoSources' },
+  { name: 'Claim type', text: won.claim, fact: 'specificCheck' },
+  { name: 'Compare', text: won.compare, fact: 'twoSources' },
   { name: 'Pause', text: 'You read the message again, and found the changed line.', fact: 'rereadFirst' },
   { name: 'Confidence', text: 'You said how sure we are, and what we do not know.', fact: 'sayHowSure' },
 ];
-function Won({ hud, again }: { hud: DetectiveHud; again: () => void }) {
+function Won({ hud, night, again }: { hud: DetectiveHud; night: Night; again: (next?: Night) => void }) {
+  const { won } = night, first = night === MADE;
   const why = [
     { ok: true, text: 'The town knows' },
     { ok: hud.wrong <= TOWN_STAR_WRONG, text: hud.wrong ? `${hud.wrong} wrong move${hud.wrong > 1 ? 's' : ''}${hud.wrong > TOWN_STAR_WRONG ? ` (${TOWN_STAR_WRONG} or fewer for the star)` : ''}` : 'No wrong moves' },
     { ok: TOWN_TIME - hud.seconds >= TOWN_STAR_LEFT, text: 'At least 1 minute left' },
   ];
   return (
-    <Sheet title="The town can sleep again!" wide>
+    <Sheet title={won.title} wide>
       <div className="cr-stars" role="img" aria-label={`${hud.stars} of 3 stars`}>{why.map((w, i) => <Star key={w.text} className={clsx(w.ok && 'is-on')} style={{ animationDelay: `${0.25 + i * 0.22}s` }} />)}</div>
       <ul className="cr-why">{why.map((w) => <li key={w.text} className={w.ok ? 'is-ok' : undefined}>{w.text}</li>)}<li className="is-ok">Time used {clock(hud.seconds)}</li></ul>
-      <div className="ad-told"><p><b>We checked it:</b> no leopard was in the school tonight.</p><p><b>Very likely:</b> a machine made the video.</p><p><b>We do not know</b> who made it.</p></div>
+      <div className="ad-told"><p><b>We checked it:</b> {won.told[0]}</p><p><b>Very likely:</b> {won.told[1]}</p><p><b>We do not know</b> {won.told[2]}</p></div>
+      {won.think && <p className="ad-think">{won.think}</p>}
       <h3>Your five checks</h3>
-      <ol className="cr-learned">{REPORT.map((r) => <li key={r.name}><span><b>{r.name}.</b> {r.text}</span><span className="cr-badge">{badgeOf(r.fact)}</span></li>)}</ol>
+      <ol className="cr-learned">{report(night).map((r) => <li key={r.name}><span><b>{r.name}.</b> {r.text}</span><span className="cr-badge">{badgeOf(r.fact)}</span></li>)}</ol>
+      {won.care && <p className="cr-lost-tip"><b>In real life:</b> {won.care}</p>}
+      {first && <p className="cr-cheer">A new night, and a new video goes round the town. Is it true?</p>}
       <div className="cr-row">
-        <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Play again</button>
+        {first && <button type="button" className="cr-btn cr-btn-main" onClick={() => again(REAL)}><Moon aria-hidden /> Next night</button>}
+        <button type="button" className={clsx('cr-btn', !first && 'cr-btn-main')} onClick={() => again()}><RotateCcw aria-hidden /> Play again</button>
+        {!first && <button type="button" className="cr-btn" onClick={() => again(MADE)}>The first night</button>}
         <button type="button" className="cr-btn" onClick={leave}>Back to the book</button>
       </div>
     </Sheet>

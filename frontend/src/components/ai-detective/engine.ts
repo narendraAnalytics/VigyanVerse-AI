@@ -21,6 +21,7 @@ import type { Night } from './nights';
 import { FILMED, School } from './school';
 import { SITES, SourcesJob, sizeTag } from './sources';
 import { TOWER_SITE, TellJob } from './tell';
+import { Outside } from './tell-world';
 import { FOG, SCHOOL, TOWER, Town, u } from './town';
 import { TrailJob } from './trail';
 
@@ -155,14 +156,14 @@ export class DetectiveEngine {
 
     const phone = (id: string) => this.job.stands.find((s) => s.p.id === id)!.at;
     this.ask = new SourcesJob({
-      scene: this.scene, town: this.town, sound: this.sound, night: o.night.ask, start: phone(o.night.ask.start), say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
+      scene: this.scene, town: this.town, sound: this.sound, night: o.night.ask, tell: o.night.tell, start: phone(o.night.ask.start), say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => {
         this.sound.step(); detectiveHud.set({ line: o.night.line.next });
         this.job.call = o.night.id === 'made'; detectiveHud.set({ step: 'machine' });
       },
     });
     this.tell = new TellJob({
-      scene: this.scene, town: this.town, sound: this.sound, home: this.job.home, others: ['news', 'market', 'gate'].map(phone), helper: this.ask.helper, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
+      scene: this.scene, town: this.town, sound: this.sound, night: o.night.tell, home: phone(o.night.tell.rumour), others: ['news', 'market', 'gate'].map(phone), helper: this.ask.helper, say: (...a) => this.say(...a), burst: (...a) => this.burst(...a), show: (patch) => detectiveHud.set(patch),
       done: () => this.win(),
     });
     if (o.night.id === 'made') this.first.position.copy(this.job.home).setY(this.job.home.y + 1.7); else this.first.position.copy(BACK).setY(5.2);
@@ -267,7 +268,7 @@ export class DetectiveEngine {
     }
     if (from === 'hall') {
       const h = this.o.night.id === 'made' ? this.job.home : BACK; this.pos.set(h.x - 2.4, CRUISE, h.z + 1.6); this.focus.set(this.pos.x, 0, this.pos.z); this.sound.step(); detectiveHud.set({ hall: false, trail: null, dark: false });
-      if (this.o.night.jobs < 5) this.say('info', 'TEST: this night is built up to here. Its job 5 comes next.'); else this.last5(); // TEMPORARY
+      this.last5();
       return;
     }
     if (this.inside) { this.pos.set(0.2, LOW, 4.2); this.eye.set(0.2, 3.1, 8.4); this.look.set(0, 1.9, 0); this.aim.set(0, 0.4, 0); } else { this.pos.set(DOOR.x, CRUISE, DOOR.z + 2); this.focus.set(DOOR.x, 0, DOOR.z + 2); }
@@ -416,11 +417,12 @@ export class DetectiveEngine {
       k.uStep.value = this.time * 0.40; points.scale.setScalar(4.6); points.position.set(x + this.focus.x * 0.5, 4.2, this.focus.z - 54); points.rotation.y = -0.12;
       k.uGone.value = 1 - edge; k.uSize.value = 0.040; glow = edge * smooth((this.show - SHOTS[1] + 0.8) / 1.2) * 0.95;
     }
-    // the end: it stands over the town once more, and breaks into dots
+    // the end: it stands over the town once more, and breaks into dots; on another night it walks back into the forest
     const end = this.tell.end;
     if (end >= 0) {
       glow *= 1 - smooth(end / 0.6);
-      if (end > 0.8) { k.uStep.value = this.time * 0.40; k.uGone.value = smooth((end - 6.4) / 3.8); points.scale.setScalar(4.4); points.position.set(-7 + end * 0.9, 5.4 + 2 * k.uGone.value, -47); glow = 0.95 * smooth((end - 0.8) / 1.4) * (1 - smooth((end - 9.4) / 2.4)); }
+      if (this.o.night.id === 'real') glow = end > 0.8 ? Outside.walk(end, this.time, points, k) : glow;
+      else if (end > 0.8) { k.uStep.value = this.time * 0.40; k.uGone.value = smooth((end - 6.4) / 3.8); points.scale.setScalar(4.4); points.position.set(-7 + end * 0.9, 5.4 + 2 * k.uGone.value, -47); glow = 0.95 * smooth((end - 0.8) / 1.4) * (1 - smooth((end - 9.4) / 2.4)); }
     }
     k.uAlpha.value = glow * 0.62;
     this.aura.position.copy(points.position).add(this.tmp.set(0, 1.25 * points.scale.x, -2)); this.aura.scale.setScalar(points.scale.x * 7); this.aura.material.opacity = 0.11 * glow;

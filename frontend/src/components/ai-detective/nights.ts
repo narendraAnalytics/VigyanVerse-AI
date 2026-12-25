@@ -2,7 +2,7 @@
 // way through the town and other clues. First night: a machine made the video. Another night: the video is dark, blurry and true, and
 // only the words around it grow. Nothing on the screen ever says which night it is: the student has to check.
 
-import type { ModuleFact } from '@/lib/detective-store';
+import type { AnyFact, ModuleFact, Sure } from '@/lib/detective-store';
 
 export interface Phone { id: string; from: string | null; x: number; z: number; /** minutes after 7 pm */ at: number; name: string; words: string; many?: number }
 export type Animal = 'Jungle cat' | 'Leopard' | 'Dog';
@@ -10,9 +10,14 @@ export type Animal = 'Jungle cat' | 'Leopard' | 'Dog';
 export type PlaceId = 'guard' | 'forest' | 'screen' | 'stall' | 'web' | 'ai';
 export interface Said { words: string; how: string; /** where it has the story from; null = it looked for itself */ from: PlaceId | 'start' | null }
 
+/** Job 5: a line of the message. */
+export interface TellLine {
+  claim: string; /** what was found, without a hint how sure that makes us */ found: string; right: Sure; yes: string; fact?: AnyFact;
+  /** said when it is set not sure enough, too sure; what "too sure" does in the town: a rumour runs to a phone, or people come out */ low: string; high: string; does?: 'rumour' | 'out';
+}
+
 export interface Night {
   id: 'made' | 'real';
-  /** jobs that can be played; TEMPORARY, until all five are built */ jobs: 4 | 5;
   phones: Phone[]; /** the phone beside the drone at the start, the end of the way back */ start: string;
   /** Arjun Sir's lines that differ */ line: { follow: string; sources: string; /** after job 3 */ next: string };
   /** job 4: its name (hidden until the student is there), the name sign and the words where it begins, and the tip when the time was up in it */
@@ -36,6 +41,16 @@ export interface Night {
     ai: { source: PlaceId; met: string; there: [string, ModuleFact]; wrong: [string, ModuleFact] };
     won: string; /** one more thing that fits, a little later */ fits: string;
   };
+  tell: {
+    lines: TellLine[];
+    /** the line that the AI helper changes, and how sure it makes it */ changed: number; word: string;
+    /** the phone where a rumour runs */ rumour: string;
+    /** sent without reading it again; what that does in the town; the change is found */ unread: string; does: 'many' | 'out'; good: string;
+    /** the town has heard it */ heard: string;
+    /** the news screen's running line and the town web page, when they take their words back */ run: string; page: [string, string];
+  };
+  /** the last sheet */
+  won: { title: string; /** we checked it / very likely / we do not know */ told: [string, string, string]; claim: string; compare: string; /** what this night shows */ think?: string; /** and in real life */ care?: string };
 }
 
 /** Where the phones stand, every night. */
@@ -48,7 +63,7 @@ const phone = (id: string, from: string | null, at: number, words: string, more:
 
 /** The way back is gate, bus, news, market, cricket, corner; every other phone got the video later than the one it hangs on. */
 export const MADE: Night = {
-  id: 'made', jobs: 5, start: 'gate',
+  id: 'made', start: 'gate',
   test: { step: 'Enter the AI machine', sign: 'The first phone', prompt: 'Dive into the video', way: 'on the way to the first phone', tip: 'Read the order on the board and load just the two sets it names. Then go to every ring, from 1 to 5, and press Space.' },
   phones: [
     phone('gate', 'bus', 156, 'LEOPARD IN OUR SCHOOL! 100% TRUE! Lock your doors NOW!'),
@@ -107,12 +122,31 @@ export const MADE: Night = {
     won: 'Both looked for themselves, and neither copied the other. Both say: no leopard. Now the word is strong.',
     fits: 'And the guard saw only the school dog. That fits the 7 cm paw print from the corridor.',
   },
+  tell: {
+    lines: [
+      { claim: 'No leopard was in the school tonight.', found: 'A dog’s paw print. The guard and the forest office looked for themselves.', right: 2,
+        yes: 'Yes. You measured it, and two places looked for themselves. This we can say with a full voice.', low: 'You checked this yourself: the paw print, the guard, the forest office. If you sound unsure, the town stays afraid.', high: '' },
+      { claim: 'A machine made the video.', found: 'A wrong clock and a wrong shadow. Your machine made a video like it.', right: 1, fact: 'letJudge',
+        yes: 'Yes. Strong clues, but no proof. “Very likely” tells the town exactly that.', low: 'You know more than that: the clock is wrong, the shadow is wrong, and a machine can make such a video.', high: 'Strong clues, but nobody saw a machine make it. Say more than you know, and a clue looks like a proof.' },
+      { claim: 'The owner of the first phone made it.', found: 'The video started on that phone.', right: 0,
+        yes: 'Yes. “We do not know” is not weak. It protects someone who may have done nothing.', low: '', high: 'You know where the video started, not who made it. Look: now a rumour runs to that phone.' },
+    ],
+    changed: 1, word: '100% proven', rumour: 'corner', does: 'many',
+    unread: 'You sent a line that is not yours. Nobody has proved it. Read every line again.',
+    good: 'Good eyes! “Very likely” had become “100% proven”. One small change, and a clue looks like a proof. Now you can send it.',
+    heard: 'No phone says “100% true” any more. Each one says how sure we are.',
+    run: 'NO LEOPARD IN THE SCHOOL   •   WE CHECKED IT   •   SLEEP WELL   •', page: ['Leopard in school:', 'NOT TRUE'],
+  },
+  won: {
+    title: 'The town can sleep again!', told: ['no leopard was in the school tonight.', 'a machine made the video.', 'who made it.'],
+    claim: 'A paw print, a clock and a shadow can be checked. They did not fit the video.', compare: 'Two places had looked for themselves. The others only had a copy.',
+  },
 };
 
 /** The way back is kite, cricket, station, market, lake, dance. One leopard becomes five on it. The bus stop group only guesses that it is
  *  a trick, and in job 3 that guess has become "FAKE" on the news screen beside it. */
 export const REAL: Night = {
-  id: 'real', jobs: 4, start: 'kite',
+  id: 'real', start: 'kite',
   test: { step: 'Follow the paw prints', sign: 'The back door', prompt: 'Go out through the back door', way: 'on the way to the back door', tip: 'Look closely at both tracks before you follow one. Its size, its claws, its toes and its edges tell you what you need.' },
   phones: [
     phone('kite', 'cricket', 157, 'FIVE LEOPARDS are walking in our town! Lock your doors NOW!'),
@@ -170,5 +204,26 @@ export const REAL: Night = {
     },
     won: 'Both looked for themselves, and neither copied the other. Both say: a leopard was here. Now the word is strong.',
     fits: 'And the guard saw it a little after eight. The clock in the video shows 8:09. That fits too.',
+  },
+  tell: {
+    lines: [
+      { claim: 'A leopard was in the school tonight.', found: 'A 10.5 cm print with no claws. The guard saw it, and the forest office has a picture of it.', right: 2,
+        yes: 'Yes. You measured its print, and two places looked for themselves. This we can say with a full voice.', low: 'You checked this yourself: the paw print, the guard, the forest office. If you sound unsure, the town believes the news screen: “You can all go out!”', high: '' },
+      { claim: 'There are more leopards.', found: 'The phones said “five leopards”. You found the prints of one.', right: 0,
+        yes: 'Yes. The prints of one leopard cannot tell us if there are others. “We do not know” is the honest word.', low: '', high: 'Many phones said it, but nobody had looked, and you found the prints of only one. Look: the rumour runs again.' },
+      { claim: 'It has left the school.', found: 'Fresh prints lead into the forest. Nobody saw it go.', right: 1, fact: 'letJudge',
+        yes: 'Yes. Strong clues, but no proof. “Very likely” tells the town: stay careful tonight.', low: 'You know more than that: the prints are fresh, and their toes point to the forest.', high: 'Strong clues, but nobody saw it go. Look what happens: people feel safe, and come out into the dark.', does: 'out' },
+    ],
+    changed: 2, word: '100% safe', rumour: 'kite', does: 'out',
+    unread: 'You sent a line that is not yours. Look: people come out into the dark, and nobody has checked it. Read every line again.',
+    good: 'Good eyes! “Very likely” had become “100% safe”. One small change, and people would walk out into the dark. Now you can send it.',
+    heard: 'Nobody shouts “five leopards” or “fake” any more. The streets stay empty and quiet, so the leopard can go home.',
+    run: 'A LEOPARD WAS HERE   •   VERY LIKELY IT HAS LEFT   •   STAY INSIDE TONIGHT   •', page: ['Leopard video:', 'IT IS REAL'],
+  },
+  won: {
+    title: 'The town knows what to do!', told: ['a leopard was in the school tonight.', 'it has left.', 'if there are more.'],
+    claim: 'A paw print, a clock and a shadow can be checked. This time they all fitted the video.', compare: 'Two places had looked for themselves. The others only had a guess, or a copy of it.',
+    think: 'Dark and blurry, and still true. “It looks fake” is a guess too. That is why a detective checks every time.',
+    care: 'If you ever see a leopard: do not go near it, and do not make a crowd. Go inside, and tell an adult to call the forest office.',
   },
 };

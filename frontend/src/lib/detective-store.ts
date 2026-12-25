@@ -34,7 +34,7 @@ export type ToolKind = 'print' | 'chart' | 'clock' | 'shadow';
 /** Job 5: how sure we are of a line. */
 export type Sure = 0 | 1 | 2;
 export const SURE = ['We do not know', 'Very likely', 'We checked it'], SURE_MEANS = ['no proof, and no strong clue', 'strong clues, but no proof', 'we have a proof'];
-export interface TownMessage { mode: 'write' | 'read' | 'sent'; /** the line in hand; 3 = "Send it" */ at: number; pick: Sure | null; lines: { claim: string; found: string; sure: Sure | null; /** how sure it says it is */ word: string | null; out: Sure[] }[] }
+export interface TownMessage { mode: 'write' | 'read' | 'sent'; /** a wrong move is seen in the town: a small screen hides the card */ watch: boolean; /** the line in hand; 3 = "Send it" */ at: number; pick: Sure | null; lines: { claim: string; found: string; sure: Sure | null; /** how sure it says it is */ word: string | null; out: Sure[] }[] }
 /** Job 3: a place that was asked, what it says and how it knows. */
 export interface AskedPlace { id: string; name: string; words: string; how: string | null; state: 'free' | 'carried' | 'copy' | 'real' }
 /** Job 4 on a night when the leopard was real: a paw print behind the school. cat = like the one in the corridor, old = the same, but from days ago. */

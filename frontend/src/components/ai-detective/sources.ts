@@ -48,7 +48,7 @@ export const SITES: Site[] = [
 ];
 
 interface AskContext {
-  scene: THREE.Scene; town: Town; sound: Sound; night: Night['ask']; /** the phone where every copy begins */ start: THREE.Vector3;
+  scene: THREE.Scene; town: Town; sound: Sound; night: Night['ask']; /** what the screens say at the end */ tell: Night['tell']; /** the phone where every copy begins */ start: THREE.Vector3;
   say: (tone: 'good' | 'wrong' | 'info', text: string, fact?: AnyFact) => void;
   burst: (at: THREE.Vector3, color: string, n: number, speed?: number) => void;
   show: (patch: Partial<DetectiveHud>) => void;
@@ -177,10 +177,10 @@ export class SourcesJob {
 
   /** Job 5: the message has reached the screens. */
   private correct(): void {
-    this.corrected = true;
+    this.corrected = true; const { tell } = this.c;
     const say = (w: number, h: number, paper: string, rows: [string, number, number, number, string][]) => sheet(w, h, (g) => { g.fillStyle = paper; g.fillRect(0, 0, w, h); for (const [text, size, x, y, color] of rows) { g.fillStyle = color; g.font = `700 ${size}px Georgia, serif`; g.fillText(text, x, y); } });
-    const line = say(1400, 72, '#0f6b66', [['NO LEOPARD IN THE SCHOOL   •   WE CHECKED IT   •   SLEEP WELL   •', 46, 14, 52, '#fff']]); line.wrapS = THREE.RepeatWrapping; line.repeat.x = 0.55; this.ticker = line;
-    const maps = [say(720, 376, '#0f4a55', [['We are sorry', 84, 60, 150, '#fff3dc'], ['We did not check', 54, 60, 232, '#bfe9df'], ['the video.', 54, 60, 298, '#bfe9df']]), line, say(600, 390, '#f4f1e6', [['Town Today', 46, 22, 62, '#12636a'], ['Leopard in school:', 50, 22, 180, '#1f2a2a'], ['NOT TRUE', 62, 22, 256, '#1d7a5c']])];
+    const line = say(1400, 72, '#0f6b66', [[tell.run, 46, 14, 52, '#fff']]); line.wrapS = THREE.RepeatWrapping; line.repeat.x = 0.55; this.ticker = line;
+    const maps = [say(720, 376, '#0f4a55', [['We are sorry', 84, 60, 150, '#fff3dc'], ['We did not check', 54, 60, 232, '#bfe9df'], ['the video.', 54, 60, 298, '#bfe9df']]), line, say(600, 390, '#f4f1e6', [['Town Today', 46, 22, 62, '#12636a'], [tell.page[0], 50, 22, 180, '#1f2a2a'], [tell.page[1], 62, 22, 256, '#1d7a5c']])];
     this.panels.forEach((m, i) => { m.map?.dispose(); m.map = maps[i]; });
   }
 
