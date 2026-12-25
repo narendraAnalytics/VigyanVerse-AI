@@ -97,7 +97,8 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
         </div>
       )}
 
-      {inPlay && <div className="cr-top"><LiveChart hud={hud} /></div>}
+      {inPlay && <div className={clsx('sb-dark', hud.dark && 'is-on')} aria-hidden />}
+      {inPlay && !hud.samples && <div className="cr-top"><LiveChart hud={hud} /></div>}
       {inPlay && (
         // the words stand under the mission list, never over the dish (owner 2026-12-25)
         <div className="sb-side">
@@ -107,6 +108,7 @@ function Round({ again, opening }: { again: () => void; opening: boolean }) {
               <span className="cr-face"><TeacherAvatar teacher="tulsi" size={26} mood={hud.note?.tone === 'wrong' ? 'thinking' : 'happy'} /></span>
               <p><small>Tulsi Ma&rsquo;am, your AI teacher</small>{hud.line}</p>
             </div>
+            {hud.sample && <div key={hud.sample.name} className="cr-note sb-sample"><p><b>Sample {hud.sample.name}</b>{hud.sample.text}</p></div>}
             {hud.note && <div key={hud.note.id} className={clsx('cr-note', `is-${hud.note.tone}`)}><p>{hud.note.text}</p>{hud.note.fact && <span className="cr-badge">{badgeOf(hud.note.fact)}</span>}</div>}
           </div>
         </div>
@@ -181,7 +183,12 @@ function MissionCard({ hud }: { hud: BugHud }) {
           <p className="cr-count is-mark"><span>Marked</span><span className="cr-dots" aria-hidden>{Array.from({ length: ODD_ONES }, (_, i) => <i key={i} className={i < hud.marked ? 'is-in' : undefined} />)}</span><b>{hud.marked}/{ODD_ONES}</b></p>
         </div>
       )}
-      {hud.race && (
+      {hud.samples && (
+        <ul className="sb-samples">
+          {hud.samples.map((s) => <li key={s.name} className={`is-${s.state}`}><b>{s.name}</b><span>{s.state === 'new' ? 'not seen yet' : s.state === 'seen' ? 'seen' : s.state === 'out' ? 'the dose did not help' : 'the dose helped'}</span></li>)}
+        </ul>
+      )}
+      {hud.race && !hud.samples && (
         <div className="sb-race">
           {hud.race.left && <p className="sb-race-time"><span>Catch them!</span><b>{hud.race.left}</b></p>}
           <p className="is-caught"><span>Caught</span><i aria-hidden><em style={{ transform: `scaleX(${Math.min(1, hud.race.caught / hud.race.full)})` }} /></i><b>{hud.race.caught}</b></p>
@@ -232,6 +239,7 @@ function TimeUp({ hud, again }: { hud: BugHud; again: () => void }) {
       {hud.step === 'odd' && <p className="cr-lost-tip"><b>Next time:</b> Fly over the dish in rows, and look at the wall of each bacterium in your lamp, not at what is inside it.</p>}
       {hud.step === 'medicine' && <p className="cr-lost-tip"><b>Next time:</b> When the dropper comes, press Space. Your probe flies there by itself and lets the drop fall.</p>}
       {hud.step === 'empty' && <p className="cr-lost-tip"><b>Next time:</b> Nobody can catch them all. Keep flying, and press Space when one has a ring round it.</p>}
+      {hud.step === 'enemy' && <p className="cr-lost-tip"><b>Next time:</b> Read the note of each sample, and ask: is it an infection, and does it come from bacteria?</p>}
       <p className="cr-cheer">Good try! You know what to look for now, so the next dish will be faster. Try again?</p>
       <div className="cr-row">
         <button type="button" className="cr-btn cr-btn-main" onClick={again}><RotateCcw aria-hidden /> Try again</button>
@@ -257,7 +265,7 @@ function Keys({ hud, down, press }: { hud: BugHud; down: ReadonlySet<string>; pr
           {MOVE.map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')}>{k}</kbd>)}
         </div>
         <span className="cr-key-name">{hud.ask ? 'Choose' : 'Fly'}</span>
-        {key('act', 'Space', hud.ask ? 'Say it' : hud.step === 'odd' ? 'Mark' : hud.prompt === 'Go on' ? 'Go on' : hunt ? 'Catch' : 'Drop', clsx('cr-cap-wide', idle && 'is-idle'), hud.ask ? hud.ask.at >= 0 : !!hud.prompt, 'Space')}
+        {key('act', 'Space', hud.ask ? 'Say it' : hud.step === 'odd' ? 'Mark' : hud.prompt === 'Go on' ? 'Go on' : hunt ? 'Catch' : hud.prompt?.startsWith('Look') ? 'Look' : hud.samples ? 'Give' : 'Drop', clsx('cr-cap-wide', idle && 'is-idle'), hud.ask ? hud.ask.at >= 0 : !!hud.prompt, 'Space')}
         {key('dash', 'Shift', 'Dash', 'cr-cap-mid', false, 'ShiftLeft', 'ShiftRight')}
       </div>
     </div>

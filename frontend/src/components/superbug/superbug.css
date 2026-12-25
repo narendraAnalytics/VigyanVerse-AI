@@ -34,6 +34,13 @@
   .is-asking .cr-a, .is-asking .cr-d { background: #ffe3a0; } .is-asking .cr-w, .is-asking .cr-s, .is-superbug .cr-cap.is-idle { opacity: 0.4; }
 
   .is-odd { --cr-step: #0f6b80; } .is-medicine { --cr-step: #5b3a9a; } .is-empty { --cr-step: #b04318; } .is-enemy { --cr-step: #8a2f7d; } .is-chain { --cr-step: #2c7a36; }
+  /* job 4: the three samples, the note of the one below the probe, the dark moment while the plate is changed */
+  .sb-samples { display: grid; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #d5c193; font-size: 0.84rem; } .sb-samples li { display: flex; align-items: center; gap: 8px; }
+  .sb-samples b { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 5px; background: #d9ceb0; color: #4b3d1d; font-size: 0.78rem; } .sb-samples .is-new span { color: var(--cr-soft); }
+  .sb-samples .is-seen b { background: #0f7f78; color: #fff; } .sb-samples .is-out b { background: #c8452a; color: #fff; } .sb-samples .is-out span { color: #a63518; } .sb-samples .is-right b { background: var(--cr-leaf); color: #fff; } .sb-samples .is-right span { color: #2c6b22; font-weight: 700; }
+  .sb-side .sb-sample { background: #effaf6; border-color: #0f7f78; } .sb-sample b { display: block; color: #0b5b57; }
+  .sb-dark { position: absolute; inset: 0; background: #020d10; opacity: 0; transition: opacity 0.45s; pointer-events: none; } .sb-dark.is-on { opacity: 1; }
+
   /* job 3: caught against swimming */
   .sb-race { display: grid; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #d5c193; font-size: 0.84rem; font-weight: 600; }
   .sb-race p { display: grid; grid-template-columns: 74px 1fr 2em; align-items: center; gap: 6px; } .sb-race b { text-align: right; font-variant-numeric: tabular-nums; }
@@ -42,7 +49,8 @@
   .sb-race .sb-race-time { grid-template-columns: 1fr auto; color: #b04318; } .sb-race-time b { font-size: 1.05rem; }
 
   /* one slim column on the left: the mission list, what Tulsi Ma'am says, the reason. The dish stays free. */
-  .sb-side { position: absolute; left: 16px; top: 16px; width: 236px; display: grid; gap: 8px; pointer-events: none; } .sb-talk { display: grid; gap: 8px; }
+  .sb-side { position: absolute; left: 16px; top: 16px; width: 236px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; pointer-events: none; } .sb-talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sb-side .cr-badge { white-space: normal; border-radius: 10px; } .sb-talk:has(.cr-note.is-wrong, .cr-note.is-good) .sb-sample { display: none; }
   .sb-side .cr-card { position: static; width: auto; }
   .sb-side .cr-say { align-items: flex-start; gap: 8px; max-width: none; padding: 8px 12px 9px 8px; border-radius: 4px 14px 14px 14px; } .sb-side .cr-face { width: 34px; height: 34px; }
   .sb-side .cr-say p { font-size: 0.92rem; line-height: 1.3; } .sb-side .cr-say small { font-size: 0.7rem; }
@@ -64,7 +72,7 @@
     .sb-side { display: contents; } .sb-side .cr-card { position: absolute; } .is-superbug .cr-top { bottom: auto; top: 172px; }
     .sb-talk { position: absolute; left: 16px; right: 16px; bottom: 122px; gap: 6px; pointer-events: none; }
     .is-superbug:has(.sb-ask) .sb-talk { bottom: auto; top: 226px; }
-    .cr-card:has(.sb-race) .cr-card-head { display: none; } .is-superbug:has(.sb-race) .cr-top { top: 198px; } .is-superbug:has(.sb-race):has(.sb-ask) .sb-talk { top: 254px; } .is-superbug:has(.sb-ask) .cr-say { display: none; }
+    .cr-card:has(.sb-race, .sb-samples) .cr-card-head { display: none; } .sb-samples { grid-template-columns: repeat(3, 1fr); } .sb-samples li { align-items: flex-start; font-size: 0.76rem; line-height: 1.2; } .sb-samples b { flex: none; } .sb-talk:has(.sb-sample) .cr-say { display: none; } .is-superbug:has(.sb-race) .cr-top { top: 198px; } .is-superbug:has(.sb-race):has(.sb-ask) .sb-talk { top: 254px; } .is-superbug:has(.sb-ask) .cr-say { display: none; }
     .cr-shelf:has(li:nth-child(5)) { grid-template-columns: 1fr 1fr; }
   }
 }

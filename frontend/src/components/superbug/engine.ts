@@ -1,6 +1,6 @@
 // Superbug Survival, mission 5: the game itself (three.js, one class, no React inside the loop). So far: the opening (opening.ts),
-// the living dish (colony.ts, world.ts), job 1 "Find the odd ones" (odd.ts), job 2 "Drop the medicine" (medicine.ts) and job 3
-// "The empty dish" (empty.ts).
+// the living dish (colony.ts, world.ts), job 1 "Find the odd ones" (odd.ts), job 2 "Drop the medicine" (medicine.ts), job 3
+// "The empty dish" (empty.ts) and job 4 "Right medicine, right enemy" (enemy.ts).
 // The arrow shows the way to the dropper, never which bacterium is odd and never which answer is right.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -14,6 +14,7 @@ import { KEEP, glowTexture, makeProbe } from '../cell-rescue/world';
 import { noiseTexture } from '../the-race/world';
 import { Colony } from './colony';
 import { EmptyJob } from './empty';
+import { EnemyJob } from './enemy';
 import { MedicineJob } from './medicine';
 import { OddJob, type JobTools } from './odd';
 import { DishOpening, OPENING_SECONDS } from './opening';
@@ -24,6 +25,7 @@ const LINE = {
   medicine: 'Remember these three. Now let us see what a medicine does in this dish.',
   empty: 'The medicine is gone, and the dish is almost empty. Three bacteria have all the food and all the space for themselves.',
   enemy: 'Now this medicine is useless in this dish. This is how bacteria become superbugs.',
+  chain: 'The right medicine, for the right enemy, as the doctor says: then it helps, and it stays strong for the next time.',
 };
 /** How high the probe flies over the bacteria. */
 const FLY = 1.5;
@@ -66,6 +68,7 @@ export class SuperbugEngine {
   private readonly odd: OddJob;
   private readonly med: MedicineJob;
   private readonly empty: EmptyJob;
+  private readonly enemy: EnemyJob;
   private tried = false;
   private readonly dust: THREE.Points;
   private readonly sparks: { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; c: THREE.Color }[] = [];
@@ -103,7 +106,7 @@ export class SuperbugEngine {
     this.ratio = Math.min(window.devicePixelRatio || 1, o.low ? 1 : 1.5);
     o.host.appendChild(r.domElement);
 
-    u.uNoise.value = this.noise; u.uWave.value = u.uMist.value = u.uWide.value = 0;
+    u.uNoise.value = this.noise; u.uWave.value = u.uMist.value = u.uWide.value = 0; u.uWaveAt.value.set(0, 0); u.uReach.value = 99;
     this.colony = new Colony(DISH, o.low ? 240 : 380, ODD_ONES, o.low);
     const key = new THREE.DirectionalLight('#e6fffa', 1.5); key.position.set(-6, 14, 6);
     // the probe's light as a soft cone down to the bacteria
@@ -127,7 +130,7 @@ export class SuperbugEngine {
     pts.frustumCulled = false; pts.renderOrder = 12; this.scene.add(pts);
 
     const tools: JobTools = { scene: this.scene, colony: this.colony, sound: this.sound, say: (tone, text, fact) => this.say(tone, text, fact), burst: (at, color, k, speed) => this.burst(at, color, k, speed), clock: () => this.clock };
-    const changed = () => bugHud.set({ marked: this.odd.marks.length, wrong: this.odd.wrong + this.med.wrong });
+    const changed = () => bugHud.set({ marked: this.odd.marks.length, wrong: this.odd.wrong + this.med.wrong + this.enemy.wrong });
     this.odd = new OddJob(tools, changed, () => {
       this.sound.step(); this.colony.growth = 0;
       bugHud.set({ step: 'medicine', line: LINE.medicine, prompt: null }); this.count(true);
@@ -135,7 +138,8 @@ export class SuperbugEngine {
       this.med.start();
     });
     this.med = new MedicineJob(tools, this.glowMap, o.low, this.odd.marks, changed, () => { bugHud.set({ step: 'empty', line: LINE.empty }); this.empty.start(); });
-    this.empty = new EmptyJob(tools, this.med, o.low, () => { this.odd.hideMarks(); this.med.hideTimes(); }, () => { this.clockOn = false; bugHud.set({ step: 'enemy', line: LINE.enemy, seconds: Math.floor(this.clock) }); });
+    this.empty = new EmptyJob(tools, this.med, o.low, () => { this.odd.hideMarks(); this.med.hideTimes(); }, () => { bugHud.set({ step: 'enemy', line: LINE.enemy }); this.enemy.start(); });
+    this.enemy = new EnemyJob(tools, this.med, o.low, changed, () => { this.clockOn = false; bugHud.set({ step: 'chain', line: LINE.chain, seconds: Math.floor(this.clock) }); });
 
     if (!o.low) {
       this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType, samples: 2 }));
@@ -239,7 +243,7 @@ export class SuperbugEngine {
     this.noteOff = this.time + (tone === 'info' ? 7.5 : 8.5);
     bugHud.set({ note: { id: ++this.noteId, tone, text, fact } });
   }
-  private act(): void { const { step } = bugHud.get(); if (step === 'odd') this.odd.act(); else if (step === 'medicine') this.med.act(this.pos); else if (step === 'empty') this.empty.act(this.pos); else this.say('info', 'You finished jobs 1, 2 and 3. Job 4, “Right medicine, right enemy”, is not built yet.'); }
+  private act(): void { const { step } = bugHud.get(); if (step === 'odd') this.odd.act(); else if (step === 'medicine') this.med.act(this.pos); else if (step === 'empty') this.empty.act(this.pos); else if (step === 'enemy') this.enemy.act(); else this.say('info', 'You finished jobs 1 to 4. Job 5, “Break the chain”, is not built yet.'); }
   private dash(): void {
     if (this.dashWait > 0) return;
     this.dashWait = 1.1;
@@ -302,13 +306,14 @@ export class SuperbugEngine {
     this.time += dt; u.uTime.value = this.time;
     if (this.intro < this.introLen) this.intro += dt; else if (bugHud.get().phase === 'intro') bugHud.set({ phase: 'play' });
     const { phase, step, ask } = bugHud.get(), playing = phase === 'play';
-    const far = this.empty.on ? this.empty.wide : this.med.wide, rest = this.empty.on ? this.empty.locked : !!far;
+    const job = this.enemy.on ? this.enemy : this.empty.on ? this.empty : null, far = job ? job.wide : this.med.wide, rest = job ? job.locked : !!far;
     this.wide = damp(this.wide, far, far > this.wide ? 1.5 : 1.1, dt); u.uWide.value = smooth(this.wide);
     this.moveProbe(dt, playing && !ask && !rest);
     this.colony.update(dt, this.pos);
     this.odd.update(dt, this.time, this.pos, playing && step === 'odd', this.wide);
     this.med.update(dt, this.time, playing, this.wide);
     this.empty.update(dt, this.time, playing, this.pos, this.probe.group.position);
+    this.enemy.update(dt, this.time, playing, this.pos);
     // the pumps are never still: now and then something is thrown out (only in the light of the lamp)
     for (const b of this.colony.bugs) if (b.strong && !b.dead && Math.random() < dt * 2.2 && Math.hypot(b.x - this.pos.x, b.z - this.pos.z) < 4.4) { const k = (Math.random() - 0.5) * 1.7 * b.half; this.burst(this.tmp.set(b.x + Math.cos(b.way) * k, 0.45, b.z - Math.sin(b.way) * k), '#a8641c', 1, 1.8); }
     this.moveSparks(dt); this.moveCamera(dt);
@@ -328,7 +333,7 @@ export class SuperbugEngine {
       if (k.has('KeyS') || k.has('ArrowDown')) dir.z += 1;
       if (!dir.lengthSq() && this.pointer) { const p = this.toWorld(this.pointer.x, this.pointer.y); if (p && p.sub(this.pos).setY(0).length() > 0.9) dir.copy(p); }
     }
-    if (on && this.med.auto) { dir.copy(this.pos).setY(0).negate(); if (dir.length() < 1.6) { dir.set(0, 0, 0); this.med.act(this.pos); } } // to the dropper, and the drop falls
+    if (on && this.med.auto) { dir.copy(this.med.center).sub(this.pos).setY(0); if (dir.length() < 1.6) { dir.set(0, 0, 0); this.med.act(this.pos); } } // to the dropper, and the drop falls
     if (dir.lengthSq()) { dir.normalize(); if (!this.clockOn && !this.clock) this.clockOn = true; }
     this.vel.addScaledVector(dir, 40 * dt).multiplyScalar(Math.exp(-4.2 * dt)); this.pos.addScaledVector(this.vel, dt);
     this.dashWait = Math.max(0, this.dashWait - dt);
@@ -356,14 +361,14 @@ export class SuperbugEngine {
   }
 
   private guide(on: boolean): void {
-    const drop = on ? this.med.goal() : null, goal = drop ?? (on ? this.empty.goal(this.pos) : null), k = this.time;
+    const drop = on ? this.med.goal() : null, goal = drop ?? (on ? this.empty.goal(this.pos) ?? this.enemy.goal(this.pos) : null), k = this.time;
     this.ring.visible = !!drop; this.arrow.visible = false;
     if (goal) {
       this.ring.position.set(goal.x, GROUND + 0.4, goal.z); this.ring.scale.setScalar(1 + 0.07 * Math.sin(k * 4));
       const dx = goal.x - this.pos.x, dz = goal.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
       this.arrow.visible = d > 4; this.arrow.position.set(this.pos.x + (dx / d) * 2.2, FLY, this.pos.z - BEHIND + (dz / d) * 2.2); this.arrow.rotation.set(-Math.PI / 2, 0, Math.atan2(-dx, -dz)); this.arrow.scale.setScalar(1 + 0.1 * Math.sin(k * 6));
     }
-    const step = bugHud.get().step, p = !on ? null : step === 'odd' ? this.odd.prompt() : step === 'empty' ? this.empty.prompt(this.pos) : this.med.prompt(this.pos), text = p?.text ?? null;
+    const step = bugHud.get().step, p = !on ? null : step === 'odd' ? this.odd.prompt() : step === 'empty' ? this.empty.prompt(this.pos) : step === 'enemy' ? this.enemy.prompt(this.pos) : step === 'chain' ? null : this.med.prompt(this.pos), text = p?.text ?? null;
     if (bugHud.get().prompt !== text) bugHud.set({ prompt: text });
     if (!p) return;
     const q = this.tmp.set(p.at.x, -0.4, p.at.z + 1.9).project(this.camera), c = this.renderer.domElement;
@@ -372,7 +377,7 @@ export class SuperbugEngine {
 
   private moveCamera(dt: number): void {
     const slim = this.camera.aspect < 1.2 ? 1.2 / this.camera.aspect : 1, k = smooth(this.wide), aim = this.tmp.copy(this.pos).addScaledVector(this.vel, 0.22);
-    const near = this.med.state === 'ready' && Math.hypot(this.pos.x, this.pos.z) < 7 ? 0.8 : 0; // the dropper needs room above it
+    const near = this.med.state === 'ready' && Math.hypot(this.pos.x - this.med.center.x, this.pos.z - this.med.center.z) < 7 ? 0.8 : 0; // the dropper needs room above it
     this.focus.x = damp(this.focus.x, aim.x, 3.2, dt); this.focus.z = damp(this.focus.z, aim.z - 1.6 - near * 1.4, 3.2, dt);
     const fx = this.focus.x * (1 - k), q = smooth((this.aside = damp(this.aside, this.med.asking || this.empty.asking ? 1 : 0, 1.6, dt))), low = window.innerWidth <= 1080, fz = lerp(this.focus.z, 1.5 + (window.innerWidth <= 720 ? -2 : low ? 11 : 0) * q, k); // on a small screen the question lies below the dish, else beside it
     u.uFocus.value.set(fx, 0, fz);

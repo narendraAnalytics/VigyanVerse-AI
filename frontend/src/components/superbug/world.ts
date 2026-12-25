@@ -14,6 +14,7 @@ export const u = {
   /** how far the probe's lamp reaches */ uLampR: { value: 6.2 },
   /** 0 = the camera is near, 1 = it sees the whole dish: then nothing hides in the dark */ uWide: { value: 0 },
   /** how far the medicine has come from the middle, and how much of it is left in the water */ uWave: { value: 0 }, uMist: { value: 0 },
+  /** where it was dropped, and how far it may run (job 4: only inside one sample) */ uWaveAt: { value: new THREE.Vector2() }, uReach: { value: 99 },
   uNoise: { value: null as THREE.Texture | null },
 };
 
@@ -22,7 +23,7 @@ const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n
 
 export function makeGround(): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CircleGeometry(DISH + 1.4, 96), new THREE.ShaderMaterial({ uniforms: u, vertexShader: PLAIN, fragmentShader: /* glsl */ `
-    uniform float uTime, uLampR, uWide, uWave, uMist; uniform vec3 uProbe, uFocus, uFog; uniform sampler2D uNoise; varying vec3 vW;
+    uniform float uTime, uLampR, uWide, uWave, uMist, uReach; uniform vec2 uWaveAt; uniform vec3 uProbe, uFocus, uFog; uniform sampler2D uNoise; varying vec3 vW;
     void main() {
       vec2 p = vW.xz; float r = length(p), n = texture2D(uNoise, p * 0.021 + uTime * 0.0016).r, m = texture2D(uNoise, p * 0.085 - uTime * 0.004).g, f = texture2D(uNoise, p * 0.42).b;
       vec3 c = mix(vec3(0.0004, 0.0032, 0.0046), vec3(0.0016, 0.0125, 0.0155), n * 0.75 + m * 0.25) * (0.72 + 0.5 * f);
@@ -34,8 +35,8 @@ export function makeGround(): THREE.Mesh {
       // the shadows of the water's surface
       c += vec3(0.0025, 0.0150, 0.0165) * pow(1.0 - abs(texture2D(uNoise, p * 0.05 + vec2(uTime * 0.006, 0.0)).a * 2.0 - 1.0), 9.0) * 0.55;
       // the medicine: a front of violet light, and what it leaves behind
-      float front = exp(-pow((r - uWave) * 0.42, 2.0)) + 0.55 * exp(-pow((r - uWave) * 0.13, 2.0)), inside = 1.0 - smoothstep(uWave - 1.5, uWave + 0.4, r);
-      c += step(0.01, uWave) * uMist * (vec3(0.30, 0.23, 0.72) * front * 0.40 + vec3(0.018, 0.012, 0.050) * inside * (0.4 + 0.9 * m));
+      float q = distance(p, uWaveAt), front = exp(-pow((q - uWave) * 0.42, 2.0)) + 0.55 * exp(-pow((q - uWave) * 0.13, 2.0)), inside = 1.0 - smoothstep(uWave - 1.5, uWave + 0.4, q);
+      c += step(0.01, uWave) * (1.0 - smoothstep(uReach - 0.3, uReach + 0.3, q)) * uMist * (vec3(0.30, 0.23, 0.72) * front * 0.40 + vec3(0.018, 0.012, 0.050) * inside * (0.4 + 0.9 * m));
       c = mix(c, uFog, max(smoothstep(17.0, 34.0, distance(p, uFocus.xz)) * (1.0 - uWide), smoothstep(${(DISH - 0.6).toFixed(1)}, ${(DISH + 1.2).toFixed(1)}, r) * 0.6));
       gl_FragColor = vec4(c, 1.0);${END}` }));
   m.rotation.x = -Math.PI / 2; m.position.y = GROUND;
@@ -45,13 +46,13 @@ export function makeGround(): THREE.Mesh {
 /** The glass: it is drawn as light only (the edges shine, the rest is clear). `k` = how strong. */
 export function glass(k: number, tint = '#9ff5ea'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...u, uK: { value: k }, uTint: { value: new THREE.Color(tint) } }, vertexShader: PLAIN, fragmentShader: /* glsl */ `
-    uniform float uK, uWide, uWave, uMist; uniform vec3 uTint, uFocus; varying vec3 vW, vN; varying vec2 vUv;
+    uniform float uK, uWide, uWave, uMist, uReach; uniform vec2 uWaveAt; uniform vec3 uTint, uFocus; varying vec3 vW, vN; varying vec2 vUv;
     void main() {
       vec3 N = normalize(vN), V = normalize(cameraPosition - vW); float e = pow(1.0 - abs(dot(N, V)), 2.4), a = atan(vW.z, vW.x);
       // two windows of the lab are mirrored in the glass
       float shine = pow(max(0.0, sin(a * 1.0 + 2.2)), 18.0) + 0.6 * pow(max(0.0, sin(a + 5.0)), 40.0) + 0.35 * pow(max(0.0, sin(a * 3.0 + 1.0)), 12.0);
       vec3 c = uTint * (e * (0.05 + 0.75 * shine) + 0.0035) * uK;
-      c += vec3(0.55, 0.42, 1.2) * exp(-pow((length(vW.xz) - uWave) * 0.4, 2.0)) * step(0.01, uWave) * uMist * 0.5;
+      c += vec3(0.55, 0.42, 1.2) * exp(-pow((distance(vW.xz, uWaveAt) - uWave) * 0.4, 2.0)) * step(0.01, uWave) * (1.0 - smoothstep(uReach + 1.0, uReach + 2.0, distance(vW.xz, uWaveAt))) * uMist * 0.5;
       gl_FragColor = vec4(c * (1.0 - smoothstep(20.0, 42.0, distance(vW.xz, uFocus.xz)) * (1.0 - uWide) * 0.8), 1.0);${END}` });
 }
 
@@ -82,7 +83,7 @@ export function makeGrains(low: boolean): THREE.Points {
   for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (DISH - 0.8); pos.set([Math.cos(a) * r, -0.6 + Math.random() * 2.4, Math.sin(a) * r], i * 3); seed[i] = Math.random(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
   const p = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...u, uPx: { value: 700 } },
-    vertexShader: 'attribute float aSeed; uniform float uTime, uWave, uMist, uPx; varying float vA; void main() { vec3 p = position; float t = uTime * 0.5 + aSeed * 60.0; p += vec3(sin(t * 1.3), sin(t * 0.9) * 0.5, cos(t * 1.1)) * 0.55; float r = length(position.xz), in1 = smoothstep(0.0, 2.2, uWave - r + aSeed * 1.2); vA = step(0.01, uWave) * in1 * uMist * (0.45 + 0.55 * sin(t * 4.0)) * (0.5 + exp(-pow((uWave - r) * 0.35, 2.0)) * 1.6); vec4 m = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = vA < 0.004 ? 0.0 : uPx * (0.13 + 0.17 * aSeed) / -m.z; }',
+    vertexShader: 'attribute float aSeed; uniform float uTime, uWave, uMist, uPx, uReach; uniform vec2 uWaveAt; varying float vA; void main() { vec3 p = position; float t = uTime * 0.5 + aSeed * 60.0; p += vec3(sin(t * 1.3), sin(t * 0.9) * 0.5, cos(t * 1.1)) * 0.55; float r = distance(position.xz, uWaveAt), in1 = smoothstep(0.0, 2.2, uWave - r + aSeed * 1.2) * step(r, uReach); vA = step(0.01, uWave) * in1 * uMist * (0.45 + 0.55 * sin(t * 4.0)) * (0.5 + exp(-pow((uWave - r) * 0.35, 2.0)) * 1.6); vec4 m = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = vA < 0.004 ? 0.0 : uPx * (0.13 + 0.17 * aSeed) / -m.z; }',
     fragmentShader: `varying float vA; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = exp(-r * r * 5.0) + 0.9 * exp(-r * r * 40.0); if (r > 1.0) discard; gl_FragColor = vec4(vec3(0.62, 0.52, 1.25) * a * vA * 0.85, 1.0);${END}` }));
   p.frustumCulled = false; p.renderOrder = 7;
   return p;
@@ -109,6 +110,23 @@ export function makeDropper(glow: THREE.Texture): Dropper {
   light.scale.setScalar(6); light.position.y = -0.3; tube.renderOrder = 10; inside.renderOrder = 9; light.renderOrder = 8;
   group.add(inside, tube, drop, light); group.visible = false;
   return { group, drop, light };
+}
+
+/** Soft living stuff (viruses, cells of the body, white blood cells): the edge shines, the inside is clear. */
+export function jelly(edge: [number, number, number], deep: [number, number, number], wobble: number, alpha: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: alpha > 0.94, uniforms: { ...u, uEdge: { value: new THREE.Vector3(...edge) }, uDeep: { value: new THREE.Vector3(...deep) }, uWob: { value: wobble }, uAlpha: { value: alpha } },
+    vertexShader: `uniform float uTime, uWob; varying vec3 vW, vN; void main() {
+      #ifdef USE_INSTANCING
+        mat4 M = modelMatrix * instanceMatrix;
+      #else
+        mat4 M = modelMatrix;
+      #endif
+      vec3 at = M[3].xyz, p = position; float k = sin(p.x * 2.1 + uTime * 1.3 + at.x) * sin(p.y * 1.9 - uTime * 1.1) + sin(p.z * 2.3 + uTime * 0.9 + at.z) * 0.6; p += normal * k * uWob;
+      vec4 w = M * vec4(p, 1.0); vW = w.xyz; vN = mat3(M) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uAlpha, uWide; uniform vec3 uEdge, uDeep, uProbe; varying vec3 vW, vN; void main() {
+      vec3 N = normalize(vN + vec3(0.0, 0.0001, 0.0)), V = normalize(cameraPosition - vW); float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 1.7), lamp = 1.0 - smoothstep(3.0, 7.0, distance(vW.xz, uProbe.xz));
+      vec3 c = (uDeep + uEdge * rim) * (0.55 + 0.65 * lamp + 0.35 * uWide) + vec3(0.9, 1.0, 1.0) * pow(max(dot(reflect(-normalize(vec3(-0.45, 0.85, -0.3)), N), V), 0.0), 24.0) * (0.12 + 0.3 * lamp);
+      gl_FragColor = vec4(c, uAlpha + (1.0 - uAlpha) * rim);${END}` });
 }
 
 /** A ring of light on the ground: the mark a student sets, or the bacterium in the lamp. */

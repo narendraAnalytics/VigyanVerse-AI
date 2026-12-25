@@ -8,7 +8,10 @@ export const THICK = 0.4;
 const YOUNG = 0.52, GROWN = 1.02;
 const MAX = 900, CELL = 2.6;
 
+/** A round part of the plate its bacteria cannot leave (job 4). */
+export interface Home { x: number; z: number; r: number }
 export interface Bug {
+  home?: Home; /** it neither grows nor splits */ still?: boolean;
   x: number; z: number; /** where it swims to */ way: number;
   /** half the straight part of its body */ half: number;
   /** 0-1 while it pinches in two, else 0 */ pinch: number;
@@ -108,7 +111,7 @@ const VERT = /* glsl */ `
   }`;
 
 const FRAG = /* glsl */ `
-  uniform float uTime; uniform vec3 uProbe; uniform vec3 uFocus; uniform vec3 uFog; uniform float uWide; uniform float uWave; uniform float uMist; uniform sampler2D uNoise;
+  uniform float uTime; uniform vec3 uProbe; uniform vec3 uFocus; uniform vec3 uFog; uniform float uWide; uniform float uWave; uniform float uMist; uniform float uReach; uniform vec2 uWaveAt; uniform sampler2D uNoise;
   varying vec3 vN; varying vec3 vW; varying vec3 vO; varying vec4 vLife; varying vec4 vKind; varying float vPart; varying float vLamp; varying float vEnd; varying float vFright;
   void main() {
     vec3 N = normalize(vN), V = normalize(cameraPosition - vW); float face = clamp(dot(N, V), 0.0, 1.0), dead = vLife.z;
@@ -138,7 +141,7 @@ const FRAG = /* glsl */ `
     } else if (vPart < 1.5) { c = edge * glow * 0.62; a = (1.0 - vEnd) * mix(0.30, 0.72, lamp) * (1.0 - far); }
     else { c = mix(vec3(0.30, 0.105, 0.012), vec3(0.95, 0.47, 0.09), vEnd) * (0.35 + 0.75 * face) * (0.9 + 0.9 * vKind.w); }
     // the light of the medicine as it passes
-    float ring = exp(-pow((length(vW.xz) - uWave) * 0.55, 2.0)) * step(0.01, uWave) * uMist; c += vec3(0.34, 0.27, 0.72) * ring;
+    float q = distance(vW.xz, uWaveAt), ring = exp(-pow((q - uWave) * 0.55, 2.0)) * step(0.01, uWave) * step(q, uReach) * uMist; c += vec3(0.34, 0.27, 0.72) * ring;
     c = mix(c, uFog, far);
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
@@ -193,6 +196,18 @@ export class Colony {
     return { x, z, way: rnd() * Math.PI * 2, half: YOUNG + rnd() * (GROWN - YOUNG) * 0.9, pinch: 0, strong, grains: !strong && rnd() < 0.07, speed: 0, turn: 0, run: rnd() * 2, pace: 0.7 + rnd() * 0.7, seed: rnd(), y: (rnd() - 0.5) * 0.26, dead: 0, fuse: -1, mark: 0, tint: 0, fright: 0, busy: 0, lift: 0 };
   }
 
+  /** Job 4: a new plate. The old ones are gone; each sample gets its own bacteria. */
+  plate(samples: { home: Home; ordinary: number; strong: number }[]): void {
+    this.bugs.length = 0; this.growth = 0; this.haste = this.lively = 1; this.strongGrow = false;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    for (const { home, ordinary, strong } of samples) for (let i = 0, n = ordinary + strong; i < n; i++) {
+      const r = Math.sqrt((i + 0.5) / n) * (home.r - 0.9), a = i * golden, b = this.born(home.x + Math.cos(a) * r, home.z + Math.sin(a) * r, i % Math.floor(n / strong) === 1 && i < Math.floor(n / strong) * strong);
+      b.home = home; b.still = true; this.bugs.push(b);
+    }
+    for (let i = 0; i < 40; i++) this.push();
+    this.draw();
+  }
+
   get ordinary(): number { let n = 0; for (const b of this.bugs) if (!b.strong && !b.dead && !b.lift) n++; return n; }
   get strong(): number { let n = 0; for (const b of this.bugs) if (b.strong && !b.dead && !b.lift) n++; return n; }
 
@@ -239,8 +254,8 @@ export class Colony {
       b.x += Math.cos(b.way) * b.speed * dt; b.z -= Math.sin(b.way) * b.speed * dt;
       b.fright = Math.max(0, b.fright - dt * 0.9); b.tint = damp(b.tint, b.mark, 3.2, dt);
       // near the rim they turn back
-      const r = Math.hypot(b.x, b.z);
-      if (r > radius - 1.4) { const home = Math.atan2(b.z, -b.x), t = Math.atan2(Math.sin(home - b.way), Math.cos(home - b.way)); b.way += t * Math.min(1, dt * 1.6); const over = r - (radius - 1.2); if (over > 0) { b.x -= (b.x / r) * over; b.z -= (b.z / r) * over; } }
+      const hx = b.home?.x ?? 0, hz = b.home?.z ?? 0, hr = b.home?.r ?? radius, bx = b.x - hx, bz = b.z - hz, r = Math.hypot(bx, bz);
+      if (r > hr - 1.4) { const home = Math.atan2(bz, -bx), t = Math.atan2(Math.sin(home - b.way), Math.cos(home - b.way)); b.way += t * Math.min(1, dt * 1.6); const over = r - (hr - 1.2); if (over > 0) { b.x -= (bx / r) * over; b.z -= (bz / r) * over; } }
       // grow, pinch, split: each half gets everything its parent had, pumps too
       if (b.pinch) {
         b.pinch += (dt / 1.5) * this.haste;
@@ -249,8 +264,8 @@ export class Colony {
           b.half = c.half = YOUNG; b.pinch = c.pinch = 0; c.x = b.x - dx; c.z = b.z - dz; b.x += dx; b.z += dz; b.way += (rnd() - 0.5) * 0.5; c.way += Math.PI + (rnd() - 0.5) * 0.5; born.push(c);
         }
       } else {
-        b.half += dt * this.haste * this.growth * (b.strong && !this.strongGrow ? 0 : 1) * free * 0.11 * (0.7 + 0.6 * b.seed);
-        if (b.half >= GROWN) { b.half = GROWN; if (this.growth * free > 0.01 && (!b.strong || this.strongGrow)) b.pinch = 0.001; }
+        b.half += dt * this.haste * this.growth * (b.still || (b.strong && !this.strongGrow) ? 0 : 1) * free * 0.11 * (0.7 + 0.6 * b.seed);
+        if (b.half >= GROWN) { b.half = GROWN; if (this.growth * free > 0.01 && !b.still && (!b.strong || this.strongGrow)) b.pinch = 0.001; }
       }
     }
     bugs.push(...born); this.fresh = born;

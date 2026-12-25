@@ -24,6 +24,9 @@ export class MedicineJob {
   private readonly curtain = makeCurtain();
   readonly grains: THREE.Points;
   private readonly tags: { s: THREE.Sprite; m: Mark; row: number }[] = [];
+  /** where the drop falls, and how far the medicine runs (job 4: one sample) */
+  readonly center = new THREE.Vector3();
+  private reach = 0;
   private t0 = 0;
   private y = HIGH + 8;
   private fall = 0;
@@ -39,8 +42,9 @@ export class MedicineJob {
 
   start(): void { this.state = 'guess'; this.t0 = 0; }
   /** Job 3: the same dropper and the same medicine a second time. `line` = what is said while it runs, `done` = when it has passed. */
-  again(line: string, done: () => void): void {
-    this.second = { line, done }; this.state = 'ready'; this.auto = false; this.t0 = 0; this.y = HIGH + 8; u.uWave.value = u.uMist.value = 0;
+  again(line: string, done: () => void, at?: { x: number; z: number }, reach?: number): void {
+    if (at && reach) { this.center.set(at.x, 0, at.z); this.reach = reach; u.uWaveAt.value.set(at.x, at.z); u.uReach.value = reach; }
+    this.second = { line, done }; this.state = 'ready'; this.auto = !!at; this.t0 = 0; this.y = HIGH + 8; u.uWave.value = u.uMist.value = 0;
     const { group, drop, light } = this.dropper; group.visible = drop.visible = light.visible = true; drop.position.y = 0;
   }
   /** Job 3 begins: the times over the three go away. */
@@ -48,15 +52,15 @@ export class MedicineJob {
   /** the camera sees the whole dish while the medicine works */
   get asking(): boolean { return this.state === 'look' || this.state === 'why'; }
   get wide(): number { return this.state === 'wave' ? 1 : this.asking ? 1 : 0; }
-  goal(): THREE.Vector3 | null { return this.state === 'ready' ? this.spot.set(0, 0, 0) : null; }
+  goal(): THREE.Vector3 | null { return this.state === 'ready' ? this.spot.copy(this.center) : null; }
   /** Wherever Space does something here, its label says so. */
   prompt(p: THREE.Vector3): { text: string; at: THREE.Vector3 } | null {
     if (this.waiting) return { text: 'Go on', at: this.spot.copy(p) };
-    return this.state === 'ready' && !this.auto ? { text: 'Drop the medicine', at: this.near(p) ? this.spot.set(0, 0, 0) : this.spot.copy(p) } : null;
+    return this.state === 'ready' && !this.auto ? { text: 'Drop the medicine', at: this.spot.copy(this.near(p) ? this.center : p) } : null;
   }
   /** all three are marked, the question is about to come */
   private get waiting(): boolean { return this.state === 'guess' && !bugHud.get().ask && this.t0 > 0.5; }
-  private near(p: THREE.Vector3): boolean { return this.state === 'ready' && Math.hypot(p.x, p.z) < 3.4; }
+  private near(p: THREE.Vector3): boolean { return this.state === 'ready' && Math.hypot(p.x - this.center.x, p.z - this.center.z) < 3.4; }
 
   act(p: THREE.Vector3): void {
     if (this.waiting) { this.t0 = 99; return; }
@@ -98,7 +102,7 @@ export class MedicineJob {
     if (this.state === 'guess' && playing && !bugHud.get().ask && this.t0 > 3.2) bugHud.set({ ask: { ...GUESS, at: -1, out: [] }, line: 'All three are marked. Now think ahead: what will the medicine do to them, and to the others?' });
     if (group.visible) {
       const up = this.state === 'ready' || this.state === 'fall' ? READY : HIGH + 14;
-      this.y = THREE.MathUtils.damp(this.y, up, this.state === 'ready' ? 2.2 : 1.1, dt); group.position.set(0, this.y + Math.sin(time * 1.2) * 0.08, 0);
+      this.y = THREE.MathUtils.damp(this.y, up, this.state === 'ready' ? 2.2 : 1.1, dt); group.position.set(this.center.x, this.y + Math.sin(time * 1.2) * 0.08, this.center.z);
       if (this.state !== 'ready' && this.state !== 'fall' && this.y > HIGH + 12) group.visible = false;
       const k = 1 + 0.05 * Math.sin(time * 3.1); drop.scale.set(1 / k, k, 1 / k); light.material.opacity = 0.42 + 0.12 * Math.sin(time * 3.1);
     }
@@ -108,19 +112,19 @@ export class MedicineJob {
       if (group.position.y + drop.position.y < GROUND + 0.4) this.splash();
     }
     if (this.state === 'wave') {
-      const was = u.uWave.value, r = (u.uWave.value = was + dt * (5.2 + was * 0.12));
-      this.curtain.scale.set(r, 3.4, r); this.curtain.position.y = GROUND + 1.7; u.uMist.value = 1 - 0.35 * THREE.MathUtils.smoothstep(r, DISH * 0.8, DISH * 1.4);
+      const was = u.uWave.value, r = (u.uWave.value = was + dt * (this.reach ? 3.4 : 5.2 + was * 0.12)), edge = this.reach || DISH;
+      this.curtain.scale.set(r, 3.4, r); this.curtain.position.set(this.center.x, GROUND + 1.7, this.center.z); this.curtain.visible = !this.reach || r < this.reach; u.uMist.value = 1 - 0.35 * THREE.MathUtils.smoothstep(r, edge * 0.8, edge * 1.4);
       for (const b of t.colony.bugs) {
-        const d = Math.hypot(b.x, b.z); if (d >= r - 0.6 || b.dead || b.fuse >= 0) continue;
+        const d = Math.hypot(b.x - this.center.x, b.z - this.center.z); if (d >= r - 0.6 || (this.reach && d > this.reach) || b.dead || b.fuse >= 0) continue;
         if (b.strong) { if (d >= was - 0.6) b.busy = 1; continue; }
         b.fuse = 0.05 + Math.random() * 0.5;
         if (Math.random() < 0.4) { t.burst(this.spot.set(b.x, 0.4, b.z), '#b9a4ff', 3, 3.4); if (++this.pops % 5 === 0) t.sound.pop(this.pops); }
       }
-      if (r > DISH + 9) { this.state = 'look'; this.t0 = 0; this.curtain.visible = false; }
+      if (r > (this.reach ? this.reach + 3 : DISH + 9)) { this.state = 'look'; this.t0 = 0; this.curtain.visible = false; }
     }
     if (this.state === 'look' || this.state === 'why' || this.state === 'done') u.uMist.value = Math.max(0, u.uMist.value - dt * 0.055);
     // the pumps throw the medicine out again: violet sparks, away from the wall
-    const crowd = this.second ? t.colony.bugs : null, every = crowd ? 0.45 : 16; // in the full dish all of them work, each one shows less
+    const crowd = this.second ? t.colony.bugs : null, every = this.reach ? 6 : crowd ? 0.45 : 16; // in the full dish all of them work, each one shows less
     for (const b of crowd ?? this.marks.map((m) => m.bug)) {
       b.busy = Math.max(0, b.busy - dt * 0.05);
       if (b.busy > 0.05 && u.uMist.value > 0.05 && Math.random() < dt * every) { const k = (Math.random() - 0.5) * 1.8 * b.half; t.burst(this.spot.set(b.x + Math.cos(b.way) * k, 0.5, b.z - Math.sin(b.way) * k), '#a78bff', 2, 4.5); }
@@ -144,7 +148,7 @@ export class MedicineJob {
     const { t } = this;
     this.dropper.drop.visible = false; this.dropper.light.visible = false;
     this.state = 'wave'; this.t0 = 0; u.uWave.value = 0.05; u.uMist.value = 1; this.curtain.visible = true; this.grains.visible = true;
-    t.sound.wash(); t.burst(this.spot.set(0, 0, 0), '#c9b8ff', 60, 11);
+    t.sound.wash(); t.burst(this.spot.copy(this.center), '#c9b8ff', 60, this.reach ? 6 : 11);
     bugHud.set({ line: this.second?.line ?? 'The medicine runs through the whole dish. Watch what it does!', prompt: null });
   }
 }

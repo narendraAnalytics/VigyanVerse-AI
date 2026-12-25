@@ -19,6 +19,8 @@ export type BugStep = 'odd' | 'medicine' | 'empty' | 'enemy' | 'chain';
 
 /** A question over the dish. A guess is never a wrong move; `out` = answers that were tried and are wrong. */
 export interface Ask { id: 'guess' | 'why' | 'again'; title: string; hint: string; options: string[]; at: number; out: number[] }
+/** Job 4: not seen yet, seen, had a dose that did not help, had the dose and it helped. */
+export type SampleState = 'new' | 'seen' | 'out' | 'right';
 /** One point of the live chart, every second. */
 export interface Count { ordinary: number; strong: number }
 
@@ -36,6 +38,8 @@ export interface BugHud {
   works: number | 'open' | null;
   /** job 3: caught against swimming; `left` = the time to catch, `full` = the bars end here */
   race: { caught: number; here: number; left: string | null; full: number } | null;
+  /** job 4: the three samples, the note of the one below the probe, and the dark moment while the plate is changed */
+  samples: { name: string; state: SampleState }[] | null; sample: { name: string; text: string } | null; dark: boolean;
   ask: Ask | null;
   wrong: number;
   prompt: string | null;
@@ -45,7 +49,7 @@ export interface BugHud {
 }
 
 export const NEW_BUG_HUD: Omit<BugHud, 'muted'> = {
-  phase: 'opening', shot: 0, step: 'odd', line: '', marked: 0, now: { ordinary: 0, strong: 0 }, past: [], works: null, race: null, ask: null, wrong: 0, prompt: null, note: null, seconds: 0,
+  phase: 'opening', shot: 0, step: 'odd', line: '', marked: 0, now: { ordinary: 0, strong: 0 }, past: [], works: null, race: null, samples: null, sample: null, dark: false, ask: null, wrong: 0, prompt: null, note: null, seconds: 0,
 };
 export const bugHud = createStore<BugHud>({ ...NEW_BUG_HUD, muted: false });
 

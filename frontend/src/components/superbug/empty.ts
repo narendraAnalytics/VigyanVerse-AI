@@ -133,7 +133,7 @@ export class EmptyJob {
       if (!this.said && this.t0 > 1.6) { this.said = true; t.say('info', `You caught ${this.caught}, and still about ${Math.round(n / 10) * 10} are swimming. They split faster than anybody can catch them.`); }
       if (this.t0 > 6.5) { c.growth = 0; this.state = 'guess'; this.show(true); bugHud.set({ ask: { ...AGAIN, at: -1, out: [] }, line: 'Before the medicine, only three had pumps. Now all of them have. What will the same medicine do?' }); }
     }
-    if (this.state === 'after' && this.t0 > 6) { this.state = 'done'; bugHud.set({ race: null }); }
+    if (this.state === 'after' && this.t0 > 6) { this.state = 'done'; }
 
     const b = this.target; this.aim.visible = !!b;
     if (b) { this.aim.position.set(b.x, GROUND + 0.4, b.z); this.aim.scale.setScalar((b.half + 0.55) * 0.92 * (1 + 0.04 * Math.sin(time * 9))); }
