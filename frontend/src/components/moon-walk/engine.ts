@@ -16,7 +16,10 @@ import { SuitSound } from './sound';
 import { Buggy } from './buggy';
 import { Exhibit } from './exhibit';
 import { Lesson } from './lesson';
-import { PowerJob, YARD_EYE, YARD_LOOK } from './power';
+import { PowerJob } from './power';
+import { AirJob } from './air';
+import { BaseRoom, DOORSTEP } from './base';
+import { AIR_OPEN } from '@/lib/moon-air';
 
 export interface MoonOptions {
   host: HTMLElement; marker: HTMLElement; needle: HTMLElement; blip: HTMLElement; low: boolean;
@@ -71,14 +74,22 @@ export class MoonEngine {
   private readonly lesson = new Lesson();
   private readonly exhibit: Exhibit;
   private readonly job: PowerJob;
+  /** inside the base: built when the student goes in for the first time */
+  private hall: BaseRoom | null = null;
+  private air: AirJob | null = null;
   /** 0 to 1: how near the eye has come to see the plug */
   private lens = 0;
   /** the view shakes after a short circuit: seconds that are left */
   private shake = 0;
   private odd = false;
+  /** in the base: an even 30 pictures a second, once 60 turned out to be too many */
+  private even = false;
+  private pace60 = 0.016;
   private readonly lensAt = new THREE.Vector3();
   /** the dark moment leads to job 1 */
   private toJob = false;
+  /** the dark moment leads into the base, to job 2 */
+  private toAir = false;
   private filming = false;
   /** the eye turns to what she speaks about, and where it was before */
   private gaze: { yaw: number; pitch: number } | null = null;
@@ -206,11 +217,19 @@ export class MoonEngine {
   startJob(): void {
     if (this.leaving) return;
     if (moonHud.get().phase === 'ready') this.sound.start();
-    this.keys.clear(); this.lesson.stop(); this.toJob = true; this.leaving = 0.001; moonHud.set({ phase: 'play', goal: -1, radio: null, jump: null, fade: 'The Sun goes down behind the hills…' });
+    this.keys.clear(); this.lesson.stop(); this.toJob = true; this.toAir = false; this.leaving = 0.001; moonHud.set({ phase: 'play', goal: -1, radio: null, jump: null, fade: 'The Sun goes down behind the hills…' });
   }
-  power(): void { this.job.toggle(); }
-  next(): void { this.job.next(); }
-  hint(): void { this.job.hint(); }
+  /** Job 2: into the base, from anywhere. */
+  startAir(): void {
+    if (this.leaving || !AIR_OPEN) return;
+    if (moonHud.get().phase === 'ready') this.sound.start();
+    this.keys.clear(); this.lesson.stop(); this.toJob = false; this.toAir = true; this.leaving = 0.001; moonHud.set({ phase: 'play', goal: -1, radio: null, jump: null, fade: 'Going inside the base…' });
+  }
+  /** the job the student is in now */
+  private get work(): PowerJob | AirJob { return moonHud.get().part === 'base' && this.air ? this.air : this.job; }
+  power(): void { this.work.toggle(); }
+  next(): void { this.work.next(); }
+  hint(): void { this.work.hint(); }
   clearCables(): void { this.job.clear(); }
 
   /* ---------------------------------------------------------------- input */
@@ -228,14 +247,14 @@ export class MoonEngine {
     this.sound.start();
     this.keys.add(code);
     if (code === 'KeyV') this.nextView();
-    if (/^(Key[WASDV]|Arrow|Space|Shift)/.test(code)) this.job.shot = false;
-    if (this.job.active && !this.leaving) {
-      if (code === 'KeyQ') this.job.toggle();
-      if (code === 'Enter') this.job.next();
-      if (code === 'KeyX' && !this.ride) this.job.take();
+    if (/^(Key[WASDV]|Arrow|Space|Shift)/.test(code)) this.work.shot = false;
+    if (this.work.active && !this.leaving) {
+      if (code === 'KeyQ') this.work.toggle();
+      if (code === 'Enter') this.work.next();
+      if (code === 'KeyX' && !this.ride) this.work.take();
     }
-    if (code === 'KeyE' && (this.ride || !this.grounded || !this.job.press(this.pos)) && (this.ride || !this.job.busy)) this.board();
-    if (code === 'KeyB') this.toggleVoice();
+    if (code === 'KeyE' && (this.ride || !this.grounded || !this.work.press(this.pos)) && (this.ride || !this.work.busy)) this.board();
+    if (code === 'KeyB' && moonHud.get().part !== 'base') this.toggleVoice(); // her Moon lesson is for outside
     if (code === 'KeyF') this.waveTill = this.time + 2.6;
     if (code === 'Space' && moonHud.get().part === 'moon' && !this.ride && this.grounded && !this.winding && !this.jumping) this.winding = 0.001;
     if (code === 'Space' && this.stood && !this.winding && moonHud.get().part === 'space') this.winding = 0.001;
@@ -249,7 +268,7 @@ export class MoonEngine {
     if (!this.drag) return;
     this.yaw -= (e.clientX - this.drag.x) * 0.006;
     this.pitch = clamp(this.pitch + (e.clientY - this.drag.y) * 0.004, -0.9, 1.15);
-    this.drag = { x: e.clientX, y: e.clientY }; this.dragged = 0; this.job.shot = false;
+    this.drag = { x: e.clientX, y: e.clientY }; this.dragged = 0; this.work.shot = false;
   };
   private readonly onWheel = (e: WheelEvent) => { this.far = clamp(this.far + Math.sign(e.deltaY) * 0.5, 3.2, 9); };
   private readonly onLost = (e: Event) => { e.preventDefault(); moonHud.set({ phase: 'broken' }); };
@@ -267,25 +286,29 @@ export class MoonEngine {
   private readonly frame = (now: number) => {
     if (this.dead) return;
     this.raf = requestAnimationFrame(this.frame);
-    const raw = this.last ? (now - this.last) / 1000 : 0.016;
+    const { phase, part } = moonHud.get(), raw = this.last ? (now - this.last) / 1000 : 0.016;
+    // inside the base a small laptop draws an even 30 pictures a second: calmer to look at than 35 to 50, and the chip stays cool
+    if (part === 'base' && this.even && raw < 0.029) return;
     this.last = now;
-    const { phase } = moonHud.get();
+    if (part === 'base' && !this.even && raw < 0.2) { this.pace60 = this.pace60 * 0.97 + raw * 0.03; if (this.pace60 > 0.021) this.even = true; }
     if (phase === 'paused' || phase === 'broken') return;
     this.tick(Math.min(raw, 0.05), phase === 'play');
     // the long shadows of the dark yard hardly move: every second picture is enough for them
-    const still = moonHud.get().part === 'moon' && this.job.active;
+    const still = moonHud.get().part !== 'space' && this.work.active;
     this.renderer.shadowMap.autoUpdate = !still; if (still && (this.odd = !this.odd)) this.renderer.shadowMap.needsUpdate = true;
-    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    if (this.composer && part !== 'base') this.composer.render(); else this.renderer.render(this.scene, this.camera);
     gameDrawn(); this.adapt(raw);
   };
 
-  private get scene(): THREE.Scene { return moonHud.get().part === 'space' ? this.space.scene : this.moon.scene; }
+  private get scene(): THREE.Scene { const { part } = moonHud.get(); return part === 'space' ? this.space.scene : part === 'base' && this.hall ? this.hall.scene : this.moon.scene; }
+  /** what is under the boots: the Moon, or the floor of the base */
+  private get ground(): MoonScene | BaseRoom { return moonHud.get().part === 'base' && this.hall ? this.hall : this.moon; }
 
   /** Slow computer: fewer pixels first, then no glow. */
   private adapt(dt: number): void {
     this.slow = dt > 0.2 ? this.slow : this.slow * 0.98 + (dt > 0.036 ? 0.02 : 0);
     if (this.time < 5) this.slow = 0;
-    const job = moonHud.get().part === 'moon' && this.job.active; // in the dark yard the glow costs most and is missed least
+    const job = moonHud.get().part !== 'space' && this.work.active; // in the dark yard the glow costs most and is missed least
     if (this.slow < (job ? 0.45 : 0.7)) return;
     this.slow = 0;
     if (job && this.composer) { this.composer.dispose(); this.bloom?.dispose(); this.composer = this.bloom = this.pass = null; }
@@ -301,17 +324,18 @@ export class MoonEngine {
     this.lesson.update(dt); this.sound.duck(this.lesson.speaking);
     if (part === 'moon') this.watch(dt);
     this.camera3(dt, part);
-    if (this.job.hit) this.jolted(part);
+    if (this.work.hit) this.jolted(part);
     if (this.shake > 0) { this.shake -= dt; const k = Math.max(0, this.shake / 0.5) ** 2, t = this.time; this.camera.position.x += Math.sin(t * 71) * 0.07 * k; this.camera.position.y += Math.sin(t * 89 + 1) * 0.06 * k; this.camera.rotateZ(Math.sin(t * 63) * 0.012 * k); }
     this.frameView(dt);
     const hud = moonHud.get();
     this.man.root.updateMatrixWorld();
     if (part === 'space') { this.man.clip.getWorldPosition(this.clipAt); this.space.update(dt, this.time, this.clipAt, hud.goal); }
+    else if (part === 'base') { this.serve(dt, playing); this.hall?.update(dt, this.time, this.camera.position, this.air?.step === 'meter' || this.air?.step === 'alarm'); }
     else {
       this.moon.fill.intensity = damp(this.moon.fill.intensity, hud.view === 'front' ? 1.1 : hud.view === 'side' ? 0.45 : 0, 5, dt);
       if (this.job.active) this.moon.hemi.intensity = 0.72 + this.moon.fill.intensity * 0.5;
       this.moon.update(dt, this.time, this.camera.position, this.pos, this.target('moon', hud.goal)?.at ?? null);
-      if (this.job.active) this.serve(dt);
+      if (this.job.active) this.serve(dt, playing);
       this.exhibit.update(dt, this.camera, this.lesson.now, this.lesson.time);
     }
     this.guide(part, hud.goal);
@@ -332,13 +356,14 @@ export class MoonEngine {
   /** The next place, or null. */
   private target(part: MoonHud['part'], goal: number): { at: THREE.Vector3; name: string } | null {
     if (this.leaving) return null;
+    if (part === 'base') return this.air?.place() ?? null;
     if (part === 'moon' && this.job.active) return this.job.place(this.pos);
     return goal < 0 ? null : part === 'space' ? SPACE_GOALS[goal] : MOON_GOALS[goal];
   }
 
-  /** Job 1: the glove that carries a cable or reaches for a socket, the lamp on the helmet, and the machines. */
-  private serve(dt: number): void {
-    const j = this.job, root = this.man.root, g = this.grips[0], eyes = moonHud.get().view === 'eyes';
+  /** A job: the glove that carries something or reaches for it, the lamp on the helmet, and the machines. */
+  private serve(dt: number, playing: boolean): void {
+    const j = this.work, root = this.man.root, g = this.grips[0], eyes = moonHud.get().view === 'eyes';
     j.look(this.pos, !this.ride && this.grounded);
     const way = this.v1.set(Math.sin(this.heading), 0, Math.cos(this.heading));
     if (!this.ride) {
@@ -347,6 +372,7 @@ export class MoonEngine {
       g.k = damp(g.k, to ? 1 : 0, 9, dt); g.rail = true; g.n.set(0, 1, 0); g.dir.copy(way);
       if (j.act?.roll) g.n.applyAxisAngle(way, j.act.roll); // the wrist turns the locking ring
     }
+    if (j instanceof AirJob) { j.update(dt, g.at, this.heading, playing); return; }
     const h = j.helmet; h.position.copy(this.pos).addScaledVector(way, 0.3); h.position.y += 1.85; h.target.position.copy(h.position).addScaledVector(way, 4); h.target.position.y -= 1.5;
     j.update(dt, g.at, this.heading);
   }
@@ -501,17 +527,18 @@ export class MoonEngine {
 
   /** On the Moon: weak grip, so slow to start and slow to stop. Walking goes heel to toe; Shift = long slow hops. */
   private walk(dt: number, playing: boolean): void {
-    if (this.job.act || this.leaving) playing = false; // the hand is busy at a socket
-    const M = this.moon, v = this.vel, p = this.pos;
+    const job = this.work, inside = moonHud.get().part === 'base';
+    if (job.act || this.leaving) playing = false; // the hand is busy at a socket
+    const M = this.ground, v = this.vel, p = this.pos;
     this.was.copy(v);
     const F = this.tmp.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     let ahead = 0, side = 0;
     if (playing) { ahead = this.held('KeyW', 'ArrowUp') - this.held('KeyS', 'ArrowDown'); side = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft'); }
     const move = this.want.set(F.x * ahead - F.z * side, 0, F.z * ahead + F.x * side);
-    const moving = move.lengthSq() > 0, lope = this.held('ShiftLeft', 'ShiftRight') === 1, top = lope ? 2.8 : 1.15;
+    const moving = move.lengthSq() > 0, lope = !inside && this.held('ShiftLeft', 'ShiftRight') === 1, top = lope ? 2.8 : 1.15;
     if (moving) move.normalize();
 
-    const spot = this.job.act?.stand;
+    const spot = job.act?.stand;
     if (this.grounded && spot) {
       // a step up to the socket, so that the hand can reach it
       const dx = spot.x - p.x, dz = spot.z - p.z, d = Math.hypot(dx, dz), go = d > 0.03 ? Math.min(1.6, d * 7) / d : 0;
@@ -529,7 +556,7 @@ export class MoonEngine {
       if (this.winding > LEAP) {
         this.winding = 0; this.grounded = false; v.y = PUSH; this.hop = 0;
         this.jumping = { from: p.y, peak: p.y, t: 0 };
-        M.kick(p, 34, 0.75, v.x, v.z); this.sound.thud(0.6);
+        this.moon.kick(p, 34, 0.75, v.x, v.z); this.sound.thud(0.6);
       }
     } else if (this.grounded && lope && moving && this.time > this.restTill && Math.hypot(v.x, v.z) > 0.45) {
       this.grounded = false; v.y = 0.84; this.hop = 0.001; this.hopTime = (2 * v.y) / MOON_G;
@@ -559,7 +586,7 @@ export class MoonEngine {
     const eyes = moonHud.get().view === 'eyes', to = eyes ? this.yaw + Math.PI : Math.atan2(v.x, v.z);
     if (eyes || (moving && speed > 0.3)) this.heading += Math.atan2(Math.sin(to - this.heading), Math.cos(to - this.heading)) * Math.min(1, dt * (eyes ? 9 : 6));
     if (spot && eyes) this.yaw -= Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)) * Math.min(1, dt * 6);
-    if (this.job.act) { const q = this.job.act.at, a = (spot ? Math.PI : Math.atan2(q.x - p.x, q.z - p.z)) - this.heading; this.heading += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 9); }
+    if (job.act) { const q = job.act.at, a = (spot ? Math.PI : Math.atan2(q.x - p.x, q.z - p.z)) - this.heading; this.heading += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 9); }
     this.tip = damp(this.tip, clamp((speed - this.pace) / Math.max(dt, 0.001) * 0.055, -0.14, 0.14), 4, dt);
     this.pace = speed;
     this.effort = damp(this.effort, clamp(speed / 3.3 + (this.jumping ? 0.4 : 0), 0, 1), 0.7, dt);
@@ -568,16 +595,16 @@ export class MoonEngine {
     this.man.root.rotation.set(0, this.heading, 0);
     this.man.spin.rotation.set(0, 0, 0);
     // standing still beside the flag: a salute, once by itself and then with F
-    const flagAt = Math.hypot(p.x - FLAG.x, p.z - FLAG.z), hud = moonHud.get(), next = this.target('moon', hud.goal)?.at ?? null;
+    const flagAt = inside ? 99 : Math.hypot(p.x - FLAG.x, p.z - FLAG.z), hud = moonHud.get(), next = this.target(hud.part, hud.goal)?.at ?? null;
     this.still = speed < 0.12 && this.grounded ? this.still + dt : 0;
     if (flagAt < 3.6 && this.still > 0.7 && !this.said.has('salute')) { this.said.add('salute'); this.waveTill = this.time + 3.2; }
     const greets = this.waveTill > this.time, salute = greets && flagAt < 3.6 ? 1 : 0;
     if (salute && !eyes) this.heading += Math.atan2(Math.sin(Math.atan2(FLAG.x + 0.5 - p.x, FLAG.z - p.z) - this.heading), Math.cos(Math.atan2(FLAG.x + 0.5 - p.x, FLAG.z - p.z) - this.heading)) * Math.min(1, dt * 3);
     const way = v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading) < -0.2 ? -1 : 1;
     this.man.pose({ step: gait ? this.tread : this.steps + stride, gait, wind: w ? (press > 0 ? -press : smooth(w / BEND)) : 0,
-      walk: speed > 0.12 && !this.jumping && !w ? clamp(speed / 0.95, 0.1, 1) : 0, way, long: lope, air: this.jumping ? 1 : 0, rise: v.y / PUSH, crouch: this.crouch, tip: this.tip * way, float: 0, eyes, time: this.time, salute, ...this.gesture(dt, next), ...(this.job.active ? { grips: this.grips } : {}) }, dt);
+      walk: speed > 0.12 && !this.jumping && !w ? clamp(speed / 0.95, 0.1, 1) : 0, way, long: lope, air: this.jumping ? 1 : 0, rise: v.y / PUSH, crouch: this.crouch, tip: this.tip * way, float: 0, eyes, time: this.time, salute, ...this.gesture(dt, next), ...(job.active ? { grips: this.grips } : {}) }, dt);
     if (flagAt < 5) this.say(LINES.flag, 'flag');
-    const near = !this.leaving && Math.hypot(p.x - this.buggy.pos.x, p.z - this.buggy.pos.z) < 2.9;
+    const near = !this.leaving && !inside && Math.hypot(p.x - this.buggy.pos.x, p.z - this.buggy.pos.z) < 2.9;
     if (near !== hud.near) moonHud.set({ near });
   }
 
@@ -647,9 +674,9 @@ export class MoonEngine {
   private heel(n: number): void {
     const p = this.pos, s = ((n % 2) + 2) % 2 ? 1 : -1, sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     const x = p.x + cos * s * 0.14 + sin * (HEEL + 0.05), z = p.z - sin * s * 0.14 + cos * (HEEL + 0.05);
-    this.steps += 1;
+    this.steps += 1; this.sound.thud(0.24);
+    if (moonHud.get().part === 'base') return; // a clean floor
     this.moon.print(x, z, this.heading); this.moon.kick(this.tmp.set(x, this.moon.height(x, z), z), 6, 0.24, this.vel.x, this.vel.z);
-    this.sound.thud(0.24);
   }
 
   private land(floor: number, speed: number): void {
@@ -694,22 +721,23 @@ export class MoonEngine {
     const was = this.leaving;
     this.leaving += dt;
     if (was < 1.4 && this.leaving >= 1.4) {
-      if (moonHud.get().part === 'space') {
-      this.space.scene.remove(this.man.root); this.moon.scene.add(this.man.root);
-      this.man.visor.envMap = this.envs[1].texture;
-      if (this.pass) this.pass.scene = this.moon.scene;
-      }
+      if (this.toAir && !this.hall) { this.hall = new BaseRoom(this.renderer, this.o.low); this.air = new AirJob(this.hall, this.sound); }
+      if (!this.toAir) this.air?.end();
+      const to = this.toAir && this.hall ? this.hall : null, scene = to ? to.scene : this.moon.scene;
+      scene.add(this.man.root); this.man.visor.envMap = (to ? to.env : this.envs[1]).texture;
+      if (this.pass) this.pass.scene = scene;
       this.keys.clear(); this.sound.jet(0); this.sound.motor(-1);
-      const at = this.toJob ? this.tmp.set(YARD.x + 0.6, 0, YARD.z + 8.4) : SPAWN;
-      this.pos.set(at.x, this.moon.height(at.x, at.z), at.z); this.vel.set(0, 0, 0);
+      const at = to ? DOORSTEP : this.toJob ? this.tmp.set(YARD.x + 0.6, 0, YARD.z + 8.4) : SPAWN;
+      this.pos.set(at.x, to ? 0 : this.moon.height(at.x, at.z), at.z); this.vel.set(0, 0, 0);
       this.ride = null; this.grounded = true; this.jumping = null; this.hop = this.crouch = 0; this.gaze = null;
       this.stood = null; this.winding = this.landing = this.give = this.waveTill = this.tread = 0; this.pull.set(0, 0, 0); this.grips.forEach((g) => { g.k = 0; g.on = false; }); this.up.copy(UP); this.camera.up.copy(UP); this.dodge = this.dodgeTo = 0;
       this.heading = Math.PI; this.yaw = 0.12; this.pitch = 0.1; this.far = 5; this.camY = this.pos.y;
       this.eye.set(1, this.pos.y + 2.1, this.pos.z + 6); this.look.set(0, this.pos.y + 1.4, this.pos.z);
-      moonHud.set({ part: 'moon', goal: this.toJob ? -1 : 0, fade: null, radio: null, ride: false, near: false, stood: false, jump: null });
+      moonHud.set({ part: to ? 'base' : 'moon', goal: to || this.toJob ? -1 : 0, fade: null, radio: null, ride: false, near: false, stood: false, jump: null });
+      if (to) { this.even = false; this.pace60 = 0.016; if (this.ratio > 1) { this.ratio = 1; this.resize(); } this.far = 4; this.pitch = 0.16; this.air!.begin(); this.sound.radio(); }
       if (this.toJob) { this.buggy.put(YARD.x + 8, YARD.z + 6.2, 1.1); this.park(); this.moon.dusk(true); this.job.begin(); this.sound.radio(); }
     }
-    if (this.leaving >= 2.4) { this.leaving = 0; if (this.toJob) this.toJob = false; else { this.lesson.begin(); this.say(LINES.moon); } }
+    if (this.leaving >= 2.4) { this.leaving = 0; if (this.toJob || this.toAir) this.toJob = this.toAir = false; else { this.lesson.begin(); this.say(LINES.moon); } }
   }
 
   /** She speaks about the Earth or the sky: the eye turns there slowly, then back. Only while the astronaut stands still and the mouse is free. */
@@ -728,13 +756,14 @@ export class MoonEngine {
   /** The eye: behind the astronaut, or inside the helmet. */
   private camera3(dt: number, part: MoonHud['part']): void {
     const { view, phase } = moonHud.get(), eyes = view === 'eyes';
-    if (this.job.shot !== this.filming) { this.filming = this.job.shot; this.man.firstPerson(eyes && !this.filming); }
+    const job = this.work;
+    if (job.shot !== this.filming) { this.filming = job.shot; this.man.firstPerson(eyes && !this.filming); }
     if (this.filming) {
-      this.eye.lerp(YARD_EYE, 1 - Math.exp(-2.6 * dt)); this.look.lerp(YARD_LOOK, 1 - Math.exp(-3.2 * dt)); this.camY = this.pos.y;
+      this.eye.lerp(job.view.eye, 1 - Math.exp(-2.6 * dt)); this.look.lerp(job.view.look, 1 - Math.exp(-3.2 * dt)); this.camY = this.pos.y;
       if (Math.abs(this.camera.fov - 52) > 0.1) { this.camera.fov = damp(this.camera.fov, 52, 8, dt); this.camera.updateProjectionMatrix(); }
       this.camera.position.copy(this.eye); this.camera.up.copy(UP); this.camera.lookAt(this.look); return;
     }
-    if (part === 'moon') {
+    if (part !== 'space') {
       // the eye follows a walker, but lags behind a jumper, so the jump is seen
       this.camY = damp(this.camY, this.pos.y, this.jumping ? 1.4 : 5, dt);
       const speed = Math.hypot(this.vel.x, this.vel.z);
@@ -744,7 +773,7 @@ export class MoonEngine {
       }
     }
     // while a plug goes in, the eye comes a little nearer and looks at the socket from the side of that arm
-    this.lens = damp(this.lens, !eyes && this.job.act?.plug ? 1 : 0, this.job.act?.plug ? 4.5 : 2.4, dt);
+    this.lens = damp(this.lens, !eyes && job.act?.plug ? 1 : 0, job.act?.plug ? 4.5 : 2.4, dt);
     const side = this.yaw + ROUND[view], over = clamp(Math.atan2(Math.sin(1.12 - side), Math.cos(1.12 - side)), -1.15, 1.15) * this.lens;
     const round = side + (eyes ? 0 : this.dodge * (1 - this.lens * 0.6) + over), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), f = this.tmp.set(-Math.sin(round) * cp, -sp, -Math.cos(round) * cp);
     const fov = eyes ? 72 : 52;
@@ -760,12 +789,12 @@ export class MoonEngine {
     // before the start, a slow turn round the astronaut
     if (phase === 'ready') this.yaw = 0.34 + Math.sin(this.time * 0.18) * 0.5;
     const aim = this.want.set(this.pos.x, part === 'space' ? this.pos.y + 0.25 : this.camY + 1.35 + (this.pos.y - this.camY) * 0.55, this.pos.z);
-    if (this.job.act?.plug) this.lensAt.copy(this.job.act.at);
+    if (job.act?.plug) this.lensAt.copy(job.act.at);
     if (this.lens > 0.01) aim.lerp(this.lensAt, this.lens * 0.7);
     this.look.x = damp(this.look.x, aim.x, 9, dt); this.look.y = damp(this.look.y, aim.y, 9, dt); this.look.z = damp(this.look.z, aim.z, 9, dt);
     const goal = this.tmp.multiplyScalar(-this.far * (1 - 0.5 * this.lens) - (this.ride ? 1.9 : 0)).add(aim);
     goal.y += 0.35;
-    if (part === 'moon') goal.y = Math.max(goal.y, this.moon.height(goal.x, goal.z) + 0.45);
+    if (part !== 'space') goal.y = Math.max(goal.y, this.ground.height(goal.x, goal.z) + 0.45);
     this.eye.x = damp(this.eye.x, goal.x, 5, dt); this.eye.y = damp(this.eye.y, goal.y, 5, dt); this.eye.z = damp(this.eye.z, goal.z, 5, dt);
     this.camera.position.copy(this.eye); this.camera.up.copy(UP);
     this.outside(dt);
@@ -778,7 +807,7 @@ export class MoonEngine {
     return len;
   }
 
-  private get walls() { return moonHud.get().part === 'space' ? this.space.solids : this.moon.solids; }
+  private get walls() { return moonHud.get().part === 'space' ? this.space.solids : this.ground.solids; }
 
   /** The eye stays outside the station and the machines too: it comes nearer when a wall is between it and the astronaut. */
   private outside(dt: number): void {
@@ -832,13 +861,13 @@ export class MoonEngine {
     m.style.display = this.o.blip.style.display = q ? '' : 'none';
     if (!q) return;
     const at = this.tmp.copy(q.at);
-    if (part === 'moon') at.y = this.moon.height(at.x, at.z) + 2.7; else at.y += 0.8;
-    const d = Math.round(this.pos.distanceTo(part === 'moon' ? this.want.set(q.at.x, this.pos.y, q.at.z) : q.at));
+    if (part === 'moon') at.y = this.moon.height(at.x, at.z) + 2.7; else if (part === 'space') at.y += 0.8;
+    const d = Math.round(this.pos.distanceTo(part !== 'space' ? this.want.set(q.at.x, this.pos.y, q.at.z) : q.at));
     const rel = Math.atan2(q.at.x - this.pos.x, -(q.at.z - this.pos.z)) + this.yaw, seen = rel + ROUND[moonHud.get().view];
     const s = at.project(this.camera), c = this.renderer.domElement, w = c.clientWidth, h = c.clientHeight;
     let x = ((s.x + 1) / 2) * w, y = ((1 - s.y) / 2) * h;
     if (s.z > 1) { x = Math.sin(seen) > 0 ? w : 0; y = h / 2; }
-    [x, y] = this.clearOf(clamp(x, 85, w - 85), clamp(y, this.job.active ? 60 : 140, h - 170), w, h);
+    [x, y] = this.clearOf(clamp(x, 85, w - 85), clamp(y, this.work.active ? 60 : 140, h - 170), w, h);
     m.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     const text = `${q.name} · ${d} m`;
     if (m.textContent !== text) m.textContent = text;
@@ -861,7 +890,7 @@ export class MoonEngine {
     window.removeEventListener('keydown', this.onKeyDown, true); window.removeEventListener('keyup', this.onKeyUp, true);
     window.removeEventListener('blur', this.onBlur); document.removeEventListener('visibilitychange', this.onHide);
     window.removeEventListener('pointerup', this.onUp); window.removeEventListener('pointercancel', this.onUp); window.removeEventListener('pointermove', this.onMove);
-    disposeAll(this.space.scene); disposeAll(this.moon.scene); disposeAll(this.man.root);
+    disposeAll(this.space.scene); disposeAll(this.moon.scene); disposeAll(this.man.root); if (this.hall) { disposeAll(this.hall.scene); this.hall.env.dispose(); }
     this.envs.forEach((e) => e.dispose());
     this.composer?.dispose(); this.bloom?.dispose();
     this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();

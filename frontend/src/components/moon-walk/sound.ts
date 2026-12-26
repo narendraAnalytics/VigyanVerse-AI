@@ -125,6 +125,8 @@ export class SuitSound {
     const o = c.createOscillator(), h = c.createGain(), l = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 100; l.type = 'lowpass'; l.frequency.value = 1400; h.gain.setValueAtTime(0.1, at); h.gain.exponentialRampToValueAtTime(0.0001, at + 0.3); o.connect(l).connect(h).connect(this.out); o.start(at); o.stop(at + 0.32);
     this.thud(1); this.tone(240, at + 0.05, 0.9, 0.12, 40);
   }
+  /** a bubble comes up through a liquid: a small round drop of sound, heard through the helmet */
+  bubble(): void { if (!this.ctx) return; const f = 210 + Math.random() * 190; this.tone(f, this.ctx.currentTime, 0.075, 0.03 + Math.random() * 0.025, f * 1.7); }
   /** a machine that gets nothing: two dull knocks */
   clunk(): void { if (!this.ctx) return; const at = this.ctx.currentTime; for (const [t, k] of [[0, 1], [0.13, 0.55]]) { this.tone(125, at + t, 0.15, 0.26 * k, 55); this.puff(at + t, 0.1, 420, 0.3 * k); } }
   dispose(): void { this.ctx?.close().catch(() => {}); this.ctx = null; }

@@ -310,5 +310,35 @@
     "from": 205,
     "to": 205,
     "chunk": "e90851c9-2124-4a4e-a543-063a2bee58fb"
+  },
+  "breathOut": {
+    "chapter": 5,
+    "from": 87,
+    "to": 87,
+    "chunk": "b4b6b74f-bb67-4c18-9f84-707375c6a519"
+  },
+  "neverTaste": {
+    "chapter": 2,
+    "from": 24,
+    "to": 24,
+    "chunk": "6e560314-2198-4880-bd38-573cd1ee29ab"
+  },
+  "co2Base": {
+    "chapter": 2,
+    "from": 22,
+    "to": 22,
+    "chunk": "a9960cf5-93ac-4ef1-b244-2c21e57fcd77"
+  },
+  "co2Acidic": {
+    "chapter": 2,
+    "from": 22,
+    "to": 22,
+    "chunk": "a9960cf5-93ac-4ef1-b244-2c21e57fcd77"
+  },
+  "limeWall": {
+    "chapter": 1,
+    "from": 7,
+    "to": 8,
+    "chunk": "6650a5d6-1a3a-4eac-9526-794e4e7d2027"
   }
 }

@@ -4,17 +4,18 @@ import { clsx } from 'clsx';
 import { BookOpen, ChevronRight, Lightbulb, Power, RotateCcw } from 'lucide-react';
 import { ncertBadge, type FactId } from '@/lib/cell-rescue-store';
 import { loops, MACHINES, VOLTS, type Socket } from '@/lib/moon-circuit';
-import { POWER_STEPS, PROBLEMS } from '@/lib/moon-power';
 import type { JobHud } from '@/lib/moon-store';
+import type { Note } from '@/lib/moon-power';
 
-const Badge = ({ id }: { id: FactId }) => <span className="mw-ncert"><BookOpen aria-hidden />{ncertBadge(id)}</span>;
+export const Badge = ({ id }: { id: FactId }) => <span className="mw-ncert"><BookOpen aria-hidden />{ncertBadge(id)}</span>;
 
-export function Coach({ job, onNext, onHint }: { job: JobHud; onNext: () => void; onHint: () => void }) {
-  const at = POWER_STEPS.indexOf(job.step);
+/** The teacher's card of any job: the problem, her note, and the button that goes on. */
+export function Coach({ name, steps, step, problem, solved, job, onNext, onHint }: { name: string; steps: readonly string[]; step: string; problem: string; solved: boolean; job: { note: Note; next: string | null; help: boolean }; onNext: () => void; onHint: () => void }) {
+  const at = steps.indexOf(step);
   return (
-    <section className={clsx('mw-coach', `is-${job.note.tone ?? 'ask'}`)} aria-label="Job 1">
-      <header><b>Bindu Ma&rsquo;am</b><span>AI teacher</span><i aria-label={`Step ${at + 1} of ${POWER_STEPS.length}`}>{POWER_STEPS.map((s, i) => <em key={s} className={clsx(i < at && 'is-done', i === at && 'is-now')} />)}</i></header>
-      <div className={clsx('mw-problem', job.step === 'done' && 'is-solved')}><small>{job.step === 'done' ? 'Problem solved' : 'Problem to solve'}</small><b>{PROBLEMS[job.step]}</b></div>
+    <section className={clsx('mw-coach', `is-${job.note.tone ?? 'ask'}`)} aria-label={name}>
+      <header><b>Bindu Ma&rsquo;am</b><span>AI teacher</span><i aria-label={`Step ${at + 1} of ${steps.length}`}>{steps.map((s, i) => <em key={s} className={clsx(i < at && 'is-done', i === at && 'is-now')} />)}</i></header>
+      <div className={clsx('mw-problem', solved && 'is-solved')}><small>{solved ? 'Problem solved' : 'Problem to solve'}</small><b>{problem}</b></div>
       <p key={job.note.text} role="status">{job.note.text}</p>
       {(job.note.fact || job.next || job.help) && (
         <footer>

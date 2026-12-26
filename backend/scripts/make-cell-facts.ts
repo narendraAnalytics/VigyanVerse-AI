@@ -74,6 +74,12 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   parallelSplit: { subject: 'physics', search: 'series circuit bulb heater impracticable component fails circuit broken parallel divides current gadgets', quote: 'a parallel circuit divides the current through the electrical gadgets' },
   parallelVolts: { subject: 'physics', search: 'each appliance equal potential difference connected parallel domestic circuits', quote: 'In order that each appliance has equal potential difference, they are connected parallel to each other' },
   shortCircuit: { subject: 'physics', search: 'fuse overloading live wire neutral wire direct contact short-circuiting', quote: 'In such a situation, the current in the circuit abruptly increases. This is called short-circuiting' },
+  // Lunar Mission, job 2 "Clean air"
+  breathOut: { search: 'lime water milky exhaled air carbon dioxide breathing out', quote: 'the amount of carbon dioxide in the air that we breathe out' },
+  neverTaste: { subject: 'chemistry', search: 'Never taste or touch', quote: 'Never taste or touch them' },
+  co2Base: { subject: 'chemistry', search: 'non-metallic oxides acidic react with bases calcium hydroxide carbon dioxide salt water', quote: 'Calcium hydroxide, which is a base, reacts with carbon dioxide to produce a salt and water' },
+  co2Acidic: { subject: 'chemistry', search: 'non-metallic oxides acidic react with bases calcium hydroxide carbon dioxide salt water', quote: 'non-metallic oxides are acidic in nature' },
+  limeWall: { subject: 'chemistry', search: 'quick lime calcium oxide water slaked lime', quote: 'Calcium hydroxide reacts slowly with the carbon dioxide in air to form a thin layer of calcium carbonate' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

@@ -45,6 +45,7 @@ export class PowerJob {
   active = false;
   /** the eye shows the whole yard until the student moves */
   shot = false;
+  readonly view = { eye: YARD_EYE, look: YARD_LOOK };
   /** a hand on its way to a socket */
   act: Work | null = null;
   /** one end is plugged in here, the other is in the hand */
