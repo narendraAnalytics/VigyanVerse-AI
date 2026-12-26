@@ -100,10 +100,32 @@ export class SuitSound {
   }
   /** a glove closes on metal: heard through the suit */
   grip(): void { if (this.ctx) { const at = this.ctx.currentTime; this.tone(210, at, 0.09, 0.09, 150); this.puff(at, 0.1, 500, 0.12); } }
+  /** the plug slides in (0), its ring locks (1), or it comes out (2): felt through the glove */
+  plug(k: 0 | 1 | 2): void {
+    if (!this.ctx) return;
+    const at = this.ctx.currentTime;
+    if (k === 1) { this.tone(420, at, 0.035, 0.13, 260); this.tone(300, at + 0.055, 0.07, 0.17, 120); this.puff(at + 0.055, 0.06, 1100, 0.2); return; }
+    this.puff(at, 0.17, k ? 650 : 480, 0.2); this.tone(k ? 170 : 130, at + (k ? 0 : 0.12), 0.1, 0.14, k ? 90 : 70);
+  }
   chime(): void {
     if (!this.ctx) return;
     const at = this.ctx.currentTime;
     [523, 659, 784].forEach((f, i) => this.tone(f, at + i * 0.09, 0.5, 0.09));
   }
+  /** the power comes on: a low hum that rises, felt in the boots; `k` = how strong */
+  power(k: number): void { if (!this.ctx) return; const at = this.ctx.currentTime; this.thud(0.5); this.tone(70, at + 0.05, 1.1, 0.05 + 0.08 * k, 90 + 130 * k); this.tone(140, at + 0.1, 1, 0.02 + 0.04 * k, 180 + 260 * k); }
+  /** something breaks, or the fuse cuts the power */
+  trip(): void { if (!this.ctx) return; const at = this.ctx.currentTime; this.puff(at, 0.09, 900, 0.5); this.tone(240, at + 0.03, 0.8, 0.12, 45); }
+  /** the fuse goes: a hard crack, a short buzz, and the power falls away */
+  crack(): void {
+    if (!this.ctx || !this.out) return;
+    const c = this.ctx, at = c.currentTime, b = c.createBuffer(1, Math.ceil(c.sampleRate * 0.16), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp((-9 * i) / d.length) * (i > d.length * 0.3 && i < d.length * 0.36 ? 3 : 1);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = 3800; g.gain.value = 0.42; s.connect(f).connect(g).connect(this.out); s.start(at);
+    const o = c.createOscillator(), h = c.createGain(), l = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 100; l.type = 'lowpass'; l.frequency.value = 1400; h.gain.setValueAtTime(0.1, at); h.gain.exponentialRampToValueAtTime(0.0001, at + 0.3); o.connect(l).connect(h).connect(this.out); o.start(at); o.stop(at + 0.32);
+    this.thud(1); this.tone(240, at + 0.05, 0.9, 0.12, 40);
+  }
+  /** a machine that gets nothing: two dull knocks */
+  clunk(): void { if (!this.ctx) return; const at = this.ctx.currentTime; for (const [t, k] of [[0, 1], [0.13, 0.55]]) { this.tone(125, at + t, 0.15, 0.26 * k, 55); this.puff(at + t, 0.1, 420, 0.3 * k); } }
   dispose(): void { this.ctx?.close().catch(() => {}); this.ctx = null; }
 }

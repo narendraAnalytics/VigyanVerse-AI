@@ -65,6 +65,15 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   bugDiffer: { search: 'bacterium divides two individuals minor differences asexual reproduction', quote: 'generated due to small inaccuracies in DNA copying' },
   fewLive: { search: 'variation bacteria temperate waters heat resistant variants survive global warming', quote: 'most of these bacteria would die, but the few variants resistant to heat would survive and grow further' },
   selection: { search: 'selection of variants by environmental factors evolutionary processes', quote: 'Selection of variants by environmental factors forms the basis for evolutionary processes' },
+  // Lunar Mission (mission 6), job 1 "Power"
+  closedPath: { subject: 'physics', search: 'continuous and closed path of electric current is called electric circuit switch torch bulb', quote: 'A continuous and closed path of an electric current is called an electric circuit' },
+  seriesSame: { subject: 'physics', search: 'series combination of resistors current is the same in every part of the circuit', quote: 'in a series combination of resistors the current is the same in every part of the circuit' },
+  seriesShare: { subject: 'physics', search: 'potential difference series combination sum of individual resistors', quote: 'the total potential difference across a combination of resistors in series is equal to the sum of potential difference across the individual resistors' },
+  seriesHeater: { subject: 'physics', search: 'series circuit bulb heater impracticable component fails circuit broken parallel divides current gadgets', quote: 'impracticable to connect an electric bulb and an electric heater in series' },
+  seriesFail: { subject: 'physics', search: 'series circuit bulb heater impracticable component fails circuit broken parallel divides current gadgets', quote: 'when one component fails the circuit is broken and none of the components works' },
+  parallelSplit: { subject: 'physics', search: 'series circuit bulb heater impracticable component fails circuit broken parallel divides current gadgets', quote: 'a parallel circuit divides the current through the electrical gadgets' },
+  parallelVolts: { subject: 'physics', search: 'each appliance equal potential difference connected parallel domestic circuits', quote: 'In order that each appliance has equal potential difference, they are connected parallel to each other' },
+  shortCircuit: { subject: 'physics', search: 'fuse overloading live wire neutral wire direct contact short-circuiting', quote: 'In such a situation, the current in the circuit abruptly increases. This is called short-circuiting' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

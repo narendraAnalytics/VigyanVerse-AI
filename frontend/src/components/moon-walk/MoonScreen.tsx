@@ -4,13 +4,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Eye, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X, Square } from 'lucide-react';
+import { Eye, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X, Square, Zap } from 'lucide-react';
 import { closeGame, gameDrawn } from '@/lib/cell-rescue-store';
 import { isLowPower } from '@/lib/device';
 import { MOON_LESSON } from '@/lib/moon-lesson';
 import { moonHud, VIEWS, type View } from '@/lib/moon-store';
 import { useStore } from '@/lib/store';
 import { MoonEngine } from './engine';
+import { CircuitMap, Coach, Learned } from './PowerPanel';
 import './moon.css';
 
 const VIEW_NAMES: Record<View, string> = { behind: 'Behind', eyes: 'My eyes', front: 'Front', side: 'Side' };
@@ -56,7 +57,8 @@ function Round({ again }: { again: () => void }) {
   // after part 8 the student can hide the card; key B plays the lesson again and brings it back
   const over = !!hud.talk?.over;
   useEffect(() => { if (!over) setHidden(false); }, [over]);
-  const space = hud.part === 'space', talk = space || (over && hidden) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
+  const job = hud.job, back = () => root.current?.focus({ preventScroll: true }); // the keys work again after a click
+  const space = hud.part === 'space', talk = space || (over && hidden) || (job && !hud.talk?.on) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
   const key = (label: string, codes: string[], wide = false) => <kbd className={clsx(wide && 'is-wide', codes.some((c) => down.has(c)) && 'is-down')}>{label}</kbd>;
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.(); };
   const task = space
@@ -64,14 +66,20 @@ function Round({ again }: { again: () => void }) {
     : ['Walk to the yellow light', 'Jump inside the light', 'Get on the Moon buggy', 'Drive to the research module'][hud.goal];
 
   return (
-    <div ref={root} className={clsx('mw', talk && 'has-talk', hud.phase === 'ready' && 'is-ready')} tabIndex={-1} role="application" aria-label="Lunar mission" onPointerDown={(e) => e.stopPropagation() /* a finger dragged to look around must not turn the page of the book */}>
+    <div ref={root} className={clsx('mw', talk && 'has-talk', job && 'has-job', hud.phase === 'ready' && 'is-ready')} tabIndex={-1} role="application" aria-label="Lunar mission" onPointerDown={(e) => e.stopPropagation() /* a finger dragged to look around must not turn the page of the book */}>
       <div ref={host} className="mw-world" />
       {hud.view === 'eyes' && <div className="mw-visor" aria-hidden />}
 
       <header className="mw-title">
         <p className="mw-name">Lunar Mission</p>
-        <p className="mw-part">{space ? 'Part 1 · Outside the station' : 'Part 2 · On the Moon'}</p>
+        <p className="mw-part">{space ? 'Part 1 · Outside the station' : job ? 'Job 1 · Power' : 'Part 2 · On the Moon'}</p>
       </header>
+      {job && (
+        <div className="mw-side">
+          {playing && <Coach job={job} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />}
+          {job.step !== 'cables' && <CircuitMap job={job} onPower={() => { engine.current?.power(); back(); }} onClear={() => { engine.current?.clearCables(); back(); }} />}
+        </div>
+      )}
 
       <div className="mw-suit" aria-label="Spacesuit readings">
         <Gauge label="Oxygen" value={hud.oxygen} />
@@ -105,7 +113,7 @@ function Round({ again }: { again: () => void }) {
             {talk.over && <button type="button" className="mw-hide" onClick={() => { setHidden(true); root.current?.focus({ preventScroll: true }); }}><X />Hide</button>}
           </section>
         )}
-        {playing && hud.radio && <p className="mw-radio" role="status">{hud.radio}</p>}
+        {playing && !job && hud.radio && <p className="mw-radio" role="status">{hud.radio}</p>}
       </div>
       {playing && hud.talk && !hud.talk.over && MOON_LESSON[hud.talk.part].shows && <p className="mw-shows">{MOON_LESSON[hud.talk.part].shows}</p>}
       <div ref={marker} className={clsx('mw-marker', !playing && 'is-off')} />
@@ -118,7 +126,7 @@ function Round({ again }: { again: () => void }) {
         </div>
       )}
 
-      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher.'}>
+      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In Job 1: E takes or plugs in a cable, X pulls it out, Q is the power switch, Enter goes on.'}>
         <div className="mw-wasd">
           <div>{key('W', ['KeyW', 'ArrowUp'])}</div>
           <div>{key('A', ['KeyA', 'ArrowLeft'])}{key('S', ['KeyS', 'ArrowDown'])}{key('D', ['KeyD', 'ArrowRight'])}</div>
@@ -129,20 +137,27 @@ function Round({ again }: { again: () => void }) {
           {space
             ? <><p>{key('C', ['KeyC'])}<small>Down</small></p><p>{key('X', ['KeyX'])}<small>Stop</small></p></>
             : hud.ride ? null : <p>{key('Shift', ['ShiftLeft', 'ShiftRight'], true)}<small>Long hops</small></p>}
-          {!space && <p className={clsx(!hud.near && 'is-dim')}>{key('E', ['KeyE'])}<small>{hud.ride ? 'Get off' : 'Buggy'}</small></p>}
+          {!space && <p className={clsx(!(job && job.step !== 'done' ? job.prompt?.e : hud.near) && 'is-dim')}>{key('E', ['KeyE'])}<small>{hud.ride ? 'Get off' : job && job.step !== 'done' ? 'Cable' : 'Buggy'}</small></p>}
           <p>{key('F', ['KeyF'])}<small>Wave</small></p>
-          {!space && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
+          {!space && hud.talk && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
           <p className="mw-hint">Drag the mouse to look around</p>
         </div>
       </div>
 
-      {playing && hud.goal >= 0 && task && <p className="mw-task"><span aria-hidden />{task}</p>}
-      {playing && !space && !hud.ride && hud.near && <p className="mw-press"><kbd>E</kbd> Get on the buggy</p>}
+      {playing && hud.goal >= 0 && !job && task && <p className="mw-task"><span aria-hidden />{task}</p>}
+      {playing && job && !hud.ride && (
+        <div className="mw-do">
+          {job.prompt && <p className="mw-press">{job.prompt.e && <span><kbd>E</kbd> {job.prompt.e}</span>}{job.prompt.x && <span><kbd>X</kbd> {job.prompt.x}</span>}</p>}
+          {job.tip && <p key={job.tip} className="mw-tip" role="status"><Lightbulb aria-hidden />{job.tip}</p>}
+        </div>
+      )}
+      {playing && !space && !hud.ride && hud.near && (!job || job.step === 'done') && <p className="mw-press"><kbd>E</kbd> Get on the buggy</p>}
       {playing && space && <button type="button" className="mw-skip" onClick={() => engine.current?.skip()}>Go to the Moon ›</button>}
+      {playing && !space && !job && <button type="button" className="mw-skip" onClick={() => { engine.current?.startJob(); back(); }}>Go to Job 1: Power ›</button>}
 
       <div className="mw-map" aria-hidden><span ref={needle} className="mw-needle"><i>N</i></span><span className="mw-me" /><span ref={blip} className="mw-blip" /></div>
 
-      <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade}><p>Going down to the Moon…</p></div>
+      <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade}><p>{hud.fade}</p></div>
 
       {hud.phase === 'ready' && (
         <div className="mw-intro">
@@ -153,9 +168,11 @@ function Round({ again }: { again: () => void }) {
             <ol className="mw-journey">
               <li><b>1</b><p><strong>Float on a rope</strong><span>Stand on a space station, push off and fly above the Earth</span></p></li>
               <li><b>2</b><p><strong>Walk and drive on the Moon</strong><span>High jumps, footprints that stay and a Moon buggy</span></p></li>
+              <li><b>3</b><p><strong>Job 1: Power for the base</strong><span>Join real circuits: series and parallel</span></p></li>
             </ol>
             <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
             <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
+            <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Job 1</button>
             <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
           </div>
           <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
@@ -167,10 +184,17 @@ function Round({ again }: { again: () => void }) {
           <button type="button" className="mw-ghost" onClick={again}><RotateCcw /> Start again</button>
         </Card>
       )}
-      {hud.phase === 'done' && (
-        <Card eyebrow="First scene complete" title="You drove on the Moon">
-          <p>New jobs on the Moon are coming soon.</p>
-          <button type="button" className="mw-go" onClick={() => engine.current?.explore()}><Play /> Keep exploring</button>
+      {hud.phase === 'done' && job && (
+        <Learned job={job}>
+          <button type="button" className="mw-go" onClick={() => { engine.current?.explore(); back(); }}><Play /> Keep exploring</button>
+          <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}><RotateCcw /> Do Job 1 again</button>
+        </Learned>
+      )}
+      {hud.phase === 'done' && !job && (
+        <Card eyebrow="You reached the base" title="But the base is dark">
+          <p>No light, no heat, no radio. New astronauts are on their way. Can you bring the power back?</p>
+          <button type="button" className="mw-go" onClick={() => { engine.current?.startJob(); back(); }}><Zap /> Job 1: Power</button>
+          <button type="button" className="mw-ghost" onClick={() => { engine.current?.explore(); back(); }}><Play /> Keep exploring</button>
           <button type="button" className="mw-ghost" onClick={again}><RotateCcw /> Start again</button>
         </Card>
       )}

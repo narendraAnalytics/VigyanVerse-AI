@@ -2,7 +2,7 @@
 // module and a rover are near. Footprints stay, and dust falls in clean curves because there is no air to hold it up.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { add, ball, box, canvasTexture, cells, clamp, cyl, foil, group, noise, ring, rng, smooth, std, tiranga } from './kit';
+import { add, ball, box, canvasTexture, clamp, cyl, foil, group, noise, ring, rng, smooth, std, tiranga } from './kit';
 import { Solids } from './solids';
 
 export const SUN_MOON = new THREE.Vector3(0.78, 0.46, 0.42).normalize();
@@ -10,6 +10,8 @@ export const MOON_G = 1.62, EARTH_G = 9.8;
 const SIZE = 260, CUT = 236, PRINTS = 420, DUST = 1200;
 export const SPAWN = new THREE.Vector3(0, 0, 4);
 export const MODULE = new THREE.Vector3(10, 0, -34);
+/** job 1: the middle of the power yard */
+export const YARD = new THREE.Vector3(-1, 0, -25);
 export const FLAG = new THREE.Vector3(2.7, 0, -3.2);
 export const MOON_GOALS = [
   { at: new THREE.Vector3(-1.5, 0, -8), name: 'Yellow light' },
@@ -47,6 +49,14 @@ export class MoonScene {
   private readonly dust: THREE.Points;
   private dustAt = 0;
   private readonly beacon: THREE.Group;
+  /** the way to the sun, and the things that change when it is low */
+  private readonly toSun = SUN_MOON.clone();
+  readonly hemi = new THREE.HemisphereLight('#4a5a7e', '#62646a', 0.55);
+  private disc!: THREE.Mesh;
+  private earth!: THREE.MeshStandardMaterial;
+  /** the windows of the module: dark until the base has power */
+  private windows!: THREE.MeshStandardMaterial;
+  private door!: THREE.PointLight;
 
   constructor(env: THREE.Texture, low: boolean) {
     const s = this.scene, r = rng(31);
@@ -58,12 +68,13 @@ export class MoonScene {
     this.sun.shadow.mapSize.setScalar(low ? 1024 : 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.05;
     // light bounced by the ground and the Earth: shadows are deep but not blind
     this.fill.target = this.sun.target;
-    s.add(this.fill, this.sun, this.sun.target, new THREE.HemisphereLight('#4a5a7e', '#62646a', 0.55));
+    s.add(this.fill, this.sun, this.sun.target, this.hemi);
 
     for (let i = 0; i < 90; i++) {
       const rad = 1.2 + r() * r() * r() * 17, x = (r() - 0.5) * 220, z = (r() - 0.5) * 220;
       if (Math.hypot(x, z - 4) < rad * 1.6 + 12 || Math.hypot(x - MODULE.x, z - MODULE.z) < rad * 1.6 + 16) continue;
-      this.craters.push({ x, z, r: rad, d: rad * (0.14 + r() * 0.1) });
+      const d = rad * (0.14 + r() * 0.1);
+      if (Math.hypot(x - YARD.x, z - YARD.z) > rad * 1.6 + 10) this.craters.push({ x, z, r: rad, d });
     }
     this.blocks.push(this.parked);
     this.lay();
@@ -99,7 +110,7 @@ export class MoonScene {
 
   /** The height of the ground, the same for what is drawn and for what is walked on. */
   height(x: number, z: number): number {
-    const flat = smooth((Math.hypot(x, z - 4) - 7) / 16) * smooth((Math.hypot(x - MODULE.x, z - MODULE.z) - 9) / 9);
+    const flat = smooth((Math.hypot(x, z - 4) - 7) / 16) * smooth((Math.hypot(x - MODULE.x, z - MODULE.z) - 9) / 9) * smooth((Math.hypot(x - YARD.x, z - YARD.z) - 9) / 8);
     let h = ((noise(x / 34, z / 34) - 0.5) * 4.6 + (noise(x / 11, z / 11) - 0.5) * 1.1) * flat + (noise(x / 2.7, z / 2.7) - 0.5) * 0.17;
     for (const c of this.craters) {
       const d = Math.hypot(x - c.x, z - c.z) / c.r;
@@ -185,6 +196,7 @@ export class MoonScene {
             && MOON_GOALS.every((q) => Math.hypot(x - q.at.x, z - q.at.z) > 1.6 + k);
           if (clear) break;
         }
+        if (Math.hypot(x - YARD.x, z - YARD.z) < 11 + k) k = 0.0001; // the yard is cleared
         o.position.set(x, this.height(x, z) + k * 0.18, z); o.rotation.set(r() * 0.5, r() * 7, r() * 0.5); o.scale.setScalar(k); o.updateMatrix();
         m.setMatrixAt(i, o.matrix);
         if (k > 0.2) this.blocks.push({ x, z, r: k * 0.85, top: k * 0.75 });
@@ -195,7 +207,9 @@ export class MoonScene {
     });
   }
 
-  private bulk(x: number, y: number, z: number, x2: number, y2: number, z2: number, r: number): void {
+  /** Something new that nobody walks through. */
+  solid(x: number, z: number, r: number, hx?: number, hz?: number): void { this.blocks.push({ x, z, r, hx, hz }); }
+  bulk(x: number, y: number, z: number, x2: number, y2: number, z2: number, r: number): void {
     const g = this.height(x, z);
     this.solids.bar(new THREE.Vector3(x, g + y, z), new THREE.Vector3(x2, g + y2, z2), r);
   }
@@ -227,7 +241,7 @@ export class MoonScene {
 
   private module(x: number, z: number): void {
     const g = group(this.scene, x, this.height(x, z), z), white = std('#d5d2ca', 0.65, 0.3), metal = std('#9aa0ab', 0.35, 0.85), dark = std('#2a303c', 0.5, 0.6), gold = foil();
-    const warm = std('#ffdca8', 0.5, 0, { emissive: '#ffa53c', emissiveIntensity: 1.25 }), rail = std('#e0ac2c', 0.45, 0.5);
+    const warm = std('#ffdca8', 0.5, 0, { emissive: '#ffa53c', emissiveIntensity: 0.04 }), rail = std('#e0ac2c', 0.45, 0.5);
     add(g, cyl(3.1, 3.2, 8), white, { y: 2.5, ry: Math.PI / 8 });
     add(g, cyl(2.2, 0.7, 8, 3.1), white, { y: 4.45, ry: Math.PI / 8 });
     add(g, ring(2.2, 0.06), metal, { y: 4.82, rx: Math.PI / 2 });
@@ -238,6 +252,7 @@ export class MoonScene {
       for (const px of [3.6, 6.2]) add(g, box(0.3, 1.1, 1.8, 0.06), dark, { x: sx * px, y: 0.55 });
     }
     for (const sx of [-2, 2]) for (const sz of [-2, 2]) add(g, box(0.45, 1.1, 0.45, 0.08), metal, { x: sx, y: 0.5, z: sz });
+    this.windows = warm;
     // the door with its steps
     add(g, box(1.55, 2.2, 0.3, 0.12), metal, { y: 2.2, z: 2.83 });
     add(g, box(1.15, 1.85, 0.06, 0.08), warm, { y: 2.12, z: 2.99 });
@@ -258,18 +273,9 @@ export class MoonScene {
     add(g, new THREE.SphereGeometry(1, 32, 10, 0, Math.PI * 2, 0, 0.75), std('#e6e4dd', 0.4, 0.5, { side: THREE.DoubleSide }), { x: 1.1, y: 6.3, rx: Math.PI + 0.75 });
     add(g, cyl(0.07, 1.2, 8), metal, { x: 1.1, y: 5.3 });
     add(g, ball(0.12, 12), std('#ff6a5a', 0.4, 0, { emissive: '#ff3b2a', emissiveIntensity: 3 }), { x: -1.3, y: 7.35 });
-    // solar panels beside the module, and gold boxes
-    const solar = cells();
-    for (const sx of [-10, -13.6]) {
-      const p = group(g, sx, 1.9, 2);
-      p.rotation.y = 0.55;
-      add(p, box(3.1, 2.2, 0.08, 0.02), solar, { rx: -0.6 });
-      add(p, cyl(0.08, 1.9, 8), metal, { y: -1 });
-      this.blocks.push({ x: x + sx, z: z + 2, r: 0, hx: 1.55, hz: 0.65, turn: 0.55 });
-      this.bulk(x + sx - 0.8, 1.9, z + 2.5, x + sx + 0.8, 1.9, z + 1.5, 0.9);
-    }
+    // gold boxes beside the module (its power comes from the yard: power.ts)
     add(g, box(1.3, 0.95, 1, 0.12), gold, { x: 5.6, y: 0.5, z: 4 }); add(g, box(0.8, 0.6, 0.7, 0.1), white, { x: 7, y: 0.32, z: 4.4, ry: 0.5 });
-    const door = new THREE.PointLight('#ffb35c', 8, 9, 2); door.position.set(0, 2.2, 3.9); g.add(door);
+    const door = (this.door = new THREE.PointLight('#ffb35c', 0, 14, 1.8)); door.position.set(0, 2.2, 3.9); g.add(door);
     this.bulk(x, 1.5, z, x, 2.6, z, 3.2); this.bulk(x - 6, 2.2, z, x + 6, 2.2, z, 1.5); this.bulk(x, 0.6, z + 3.4, x, 0.2, z + 5, 0.9); this.bulk(x + 5.6, 0.5, z + 4, x + 7, 0.3, z + 4.4, 0.7);
     this.blocks.push({ x, z, r: 3.1 }, { x, z, r: 0, hx: 7, hz: 1.4 }, { x, z: z + 4.2, r: 0, hx: 0.95, hz: 1.45 }, { x: x + 5.6, z: z + 4, r: 0, hx: 0.65, hz: 0.5, top: 0.98 }, { x: x + 7, z: z + 4.4, r: 0, hx: 0.4, hz: 0.35, turn: 0.5, top: 0.62 });
   }
@@ -320,7 +326,7 @@ export class MoonScene {
     const dir = new THREE.Vector3(-0.34, 0.17, -1).normalize().multiplyScalar(600);
     // lit from the same side as the ground, so it shows its night edge
     const earth = new THREE.Mesh(new THREE.SphereGeometry(34, 64, 48), new THREE.MeshStandardMaterial({ map, roughness: 0.9, emissive: '#0c1a33', emissiveIntensity: 0.4 }));
-    earth.position.copy(dir); earth.rotation.set(0.3, 3.5, 0.1); this.sky.add(earth);
+    this.earth = earth.material; earth.position.copy(dir); earth.rotation.set(0.3, 3.5, 0.1); this.sky.add(earth);
     const halo = canvasTexture(256, 256, (g) => {
       const k = g.createRadialGradient(128, 128, 76, 128, 128, 128);
       k.addColorStop(0, 'rgba(90,160,255,0)'); k.addColorStop(0.12, 'rgba(90,160,255,0.55)'); k.addColorStop(1, 'rgba(90,160,255,0)');
@@ -329,8 +335,20 @@ export class MoonScene {
     const air = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false }));
     air.position.copy(dir); air.scale.setScalar(104); this.sky.add(air);
     const sun = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(16, 15, 13) }));
-    sun.position.copy(SUN_MOON).multiplyScalar(650); this.sky.add(sun);
+    this.disc = sun; sun.position.copy(SUN_MOON).multiplyScalar(650); this.sky.add(sun);
   }
+
+  /** The sun is low behind the hills: long shadows, a dark base, and the light of the Earth. */
+  dusk(on: boolean): void {
+    this.fill.visible = !on; // one lamp less to reckon with: in the dark the sky does its work
+    if (on) this.toSun.set(0.82, 0.1, 0.55).normalize(); else this.toSun.copy(SUN_MOON);
+    this.disc.position.copy(this.toSun).multiplyScalar(650);
+    this.sun.intensity = on ? 0.42 : 3.5; this.sun.color.set(on ? '#ffd7a6' : '#fffbf4');
+    this.scene.environmentIntensity = on ? 0.15 : 0.3; this.hemi.intensity = on ? 0.72 : 0.55; this.hemi.color.set(on ? '#5f7fc0' : '#4a5a7e'); this.hemi.groundColor.set(on ? '#30343f' : '#62646a');
+    this.earth.emissive.set(on ? '#ffffff' : '#0c1a33'); this.earth.emissiveMap = on ? this.earth.map : null; this.earth.emissiveIntensity = on ? 0.6 : 0.4; this.earth.needsUpdate = true;
+  }
+  /** Power in the module: its windows and the door light come on, 0 to 1. */
+  wake(k: number): void { this.windows.emissiveIntensity = 0.04 + k * 1.9; this.door.intensity = k * 26; }
 
   /** Rocks and machines stop the astronaut (not when jumping over a low one). */
   collide(pos: THREE.Vector3, vel: THREE.Vector3, girth = GIRTH, /** lower things do not stop it */ over = 0): boolean {
@@ -382,7 +400,7 @@ export class MoonScene {
     }
   }
 
-  update(dt: number, time: number, eye: THREE.Vector3, focus: THREE.Vector3, goal: number): void {
+  update(dt: number, time: number, eye: THREE.Vector3, focus: THREE.Vector3, place: THREE.Vector3 | null): void {
     const p = this.dustPos, v = this.dustVel;
     for (let i = 0; i < DUST; i++) {
       if (this.dustLife[i] <= 0) continue;
@@ -400,10 +418,10 @@ export class MoonScene {
       const along = far > 1.5 ? (fx * ax + fz * az) / far : 0;
       this.banner.visible = !(far > 1.5 && along > -0.8 && along < far - 0.6 && Math.abs(fx * az - fz * ax) / far < 1.1);
     }
-    this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(SUN_MOON, 70);
-    this.beacon.visible = goal >= 0;
-    if (goal >= 0) {
-      const q = MOON_GOALS[goal].at;
+    this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(this.toSun, 70);
+    this.beacon.visible = !!place;
+    if (place) {
+      const q = place;
       this.beacon.position.set(q.x, this.height(q.x, q.z), q.z); this.beacon.scale.setScalar(1 + 0.07 * Math.sin(time * 3));
     }
   }

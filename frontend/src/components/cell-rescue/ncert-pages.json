@@ -262,5 +262,53 @@
     "from": 129,
     "to": 130,
     "chunk": "37d22b54-2be7-48f0-85c3-98cb519a6e5a"
+  },
+  "closedPath": {
+    "chapter": 11,
+    "from": 171,
+    "to": 172,
+    "chunk": "d3623924-ba03-4713-89a3-506765cdc98e"
+  },
+  "seriesSame": {
+    "chapter": 11,
+    "from": 181,
+    "to": 182,
+    "chunk": "c40d209c-c8ff-48ba-8cf8-cdf750633773"
+  },
+  "seriesShare": {
+    "chapter": 11,
+    "from": 182,
+    "to": 183,
+    "chunk": "011cbf40-0684-4e63-9797-c8d5972a4baa"
+  },
+  "seriesHeater": {
+    "chapter": 11,
+    "from": 187,
+    "to": 187,
+    "chunk": "fe1801af-fd37-43d1-9aba-994f4d95b846"
+  },
+  "seriesFail": {
+    "chapter": 11,
+    "from": 187,
+    "to": 187,
+    "chunk": "fe1801af-fd37-43d1-9aba-994f4d95b846"
+  },
+  "parallelSplit": {
+    "chapter": 11,
+    "from": 187,
+    "to": 187,
+    "chunk": "fe1801af-fd37-43d1-9aba-994f4d95b846"
+  },
+  "parallelVolts": {
+    "chapter": 12,
+    "from": 204,
+    "to": 205,
+    "chunk": "e02f89a9-4520-4f93-982d-cf4b1ff70d4e"
+  },
+  "shortCircuit": {
+    "chapter": 12,
+    "from": 205,
+    "to": 205,
+    "chunk": "e90851c9-2124-4a4e-a543-063a2bee58fb"
   }
 }

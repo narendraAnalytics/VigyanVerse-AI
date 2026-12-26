@@ -1,4 +1,6 @@
 // The Moon mission: what the 3D engine shows on the screen. The engine writes it, components/moon-walk/MoonScreen.tsx draws it.
+import type { MachineId, Reading, Wire } from './moon-circuit';
+import type { Note, PowerStep } from './moon-power';
 import { createStore } from './store';
 
 export type MoonPart = 'space' | 'moon';
@@ -6,6 +8,14 @@ export type MoonPart = 'space' | 'moon';
 export const VIEWS = ['behind', 'eyes', 'front', 'side'] as const;
 export type View = (typeof VIEWS)[number];
 export interface Jump { height: number; seconds: number; earth: number }
+
+/** Job 1 "Power": written by moon-walk/power.ts, drawn by moon-walk/PowerPanel.tsx. */
+export interface JobHud {
+  step: PowerStep; note: Note; /** the button that goes on */ next: string | null; /** another hint is left */ help: boolean;
+  /** what E and X do here */ prompt: { e?: string; x?: string } | null; /** what to do now, one short line */ tip: string;
+  on: boolean; carry: string | null; wires: (Wire & { amps: number })[]; machines: Reading[]; total: number; broken: MachineId | null;
+  /** the volts of each machine in the two tests */ line: number[]; side: number[]; /** how often the power was switched on in this step */ tries: number;
+}
 
 export interface MoonHud {
   phase: 'ready' | 'play' | 'paused' | 'broken' | 'done';
@@ -27,9 +37,11 @@ export interface MoonHud {
   near: boolean;
   /** Bindu Ma'am's lesson, only on the Moon: the part (from 0), the words she says now, speaking or stopped, all 8 parts heard */
   talk: { part: number; line: string; on: boolean; over: boolean } | null;
-  /** dark between the two parts */
-  fade: boolean;
+  /** dark between two scenes, with these words */
+  fade: string | null;
+  /** a job on the Moon, or null while exploring */
+  job: JobHud | null;
 }
 
-export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: false };
+export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: null, job: null };
 export const moonHud = createStore<MoonHud>(NEW_MOON);

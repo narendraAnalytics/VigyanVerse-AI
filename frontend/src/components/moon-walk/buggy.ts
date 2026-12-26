@@ -35,6 +35,8 @@ export class Buggy {
   readonly root = new THREE.Group();
   readonly pos: THREE.Vector3;
   readonly vel = new THREE.Vector3();
+  /** job 1: the cable reels on the back */
+  readonly reels = new THREE.Group();
   heading: number;
   /** metres a second along its nose; less than 0 = backwards */
   speed = 0;
@@ -108,14 +110,21 @@ export class Buggy {
       this.wheels.push({ hub, spin, x: s * SIDE, z });
     }
 
-    const moving = [this.handle, ...this.wheels.flatMap((w) => [w.hub, w.spin])];
-    [g, ...moving].forEach((o) => join(o as THREE.Group, moving));
+    this.reels.position.set(0, 1.1, -1.2); this.reels.visible = false; g.add(this.reels);
+    const cable = std('#c65a26', 0.6, 0.05);
+    for (const x of [-0.34, 0.34]) { add(this.reels, cyl(0.21, 0.3, 28), cable, { x, y: 0.12, rz: Math.PI / 2 }); for (let i = 0; i < 5; i++) add(this.reels, ring(0.215, 0.02), cable, { x: x - 0.12 + i * 0.06, y: 0.12, ry: Math.PI / 2 }); for (const k of [-0.17, 0.17]) add(this.reels, cyl(0.29, 0.025, 28), dark, { x: x + k, y: 0.12, rz: Math.PI / 2 }); }
+    join(this.reels, []);
+    const moving = [this.reels, this.handle, ...this.wheels.flatMap((w) => [w.hub, w.spin])];
+    [g, ...moving.slice(1)].forEach((o) => join(o as THREE.Group, moving));
 
     const tread = canvasTexture(64, 64, (c) => { c.clearRect(0, 0, 64, 64); c.fillStyle = 'rgba(22,20,18,0.42)'; c.fillRect(6, 0, 52, 64); c.strokeStyle = 'rgba(8,7,6,0.5)'; c.lineWidth = 7; for (let y = -16; y < 80; y += 21) { c.beginPath(); c.moveTo(8, y); c.lineTo(32, y + 14); c.lineTo(56, y); c.stroke(); } });
     this.tracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.26, TRACK * 1.04).rotateX(-Math.PI / 2), std('#ffffff', 1, 0, { map: tread, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), TRACKS);
     this.tracks.count = 0; this.tracks.frustumCulled = false; this.tracks.receiveShadow = true; moon.scene.add(this.tracks);
     this.settle(); this.place();
   }
+
+  /** Stands somewhere else, for a job. */
+  put(x: number, z: number, heading: number): void { this.pos.set(x, this.moon.height(x, z), z); this.heading = heading; this.vel.set(0, 0, 0); this.speed = 0; this.settle(); this.pos.y = this.lift; this.place(); }
 
   /** A place on the buggy, in the world. */
   at(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 { return this.root.localToWorld(out.set(x, y, z)); }

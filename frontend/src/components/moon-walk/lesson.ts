@@ -33,6 +33,8 @@ export class Lesson {
     if (this.on) this.run(); else this.voice.pause();
     this.show();
   }
+  /** A job begins: she waits. Play goes on from the same second. */
+  stop(): void { if (this.on) this.toggle(); }
   hold(on: boolean): void { this.held = on; if (on) this.voice.pause(); else if (this.on) this.run(); }
   mute(on: boolean): void { this.voice.muted = on; }
 
