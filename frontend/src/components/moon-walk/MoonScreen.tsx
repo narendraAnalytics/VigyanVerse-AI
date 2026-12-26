@@ -77,18 +77,18 @@ function Round({ again }: { again: () => void }) {
 
       <header className="mw-title">
         <p className="mw-name">Lunar Mission</p>
-        <p className="mw-part">{space ? 'Part 1 · Outside the station' : inside ? 'Job 2 · Clean air' : job ? 'Job 1 · Power' : 'Part 2 · On the Moon'}</p>
+        <p className="mw-part">{space ? 'Part 1 · Outside the station' : inside ? 'Mission 2 · Clean air' : job ? 'Mission 1 · Power' : 'Part 2 · On the Moon'}</p>
       </header>
       {job && (
         <div className="mw-side">
-          {playing && <Coach name="Job 1" steps={POWER_STEPS} step={job.step} problem={PROBLEMS[job.step]} solved={job.step === 'done'} job={job} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />}
+          {playing && <Coach name="Mission 1" steps={POWER_STEPS} step={job.step} problem={PROBLEMS[job.step]} solved={job.step === 'done'} job={job} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />}
           {job.step !== 'cables' && <CircuitMap job={job} onPower={() => { engine.current?.power(); back(); }} onClear={() => { engine.current?.clearCables(); back(); }} />}
         </div>
       )}
 
       {air && playing && (
         <div className="mw-side">
-          <Coach name="Job 2" steps={AIR_STEPS} step={air.step} problem={AIR_PROBLEMS[air.step]} solved={air.step === 'done'} job={air} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />
+          <Coach name="Mission 2" steps={AIR_STEPS} step={air.step} problem={AIR_PROBLEMS[air.step]} solved={air.step === 'done'} job={air} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />
           {(air.step === 'jars' || air.step === 'found') && <JarTable air={air} onPump={air.step === 'jars' ? () => { engine.current?.power(); back(); } : undefined} />}
         </div>
       )}
@@ -138,7 +138,7 @@ function Round({ again }: { again: () => void }) {
         </div>
       )}
 
-      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a job: E takes or plugs in a cable or the air hose, X puts it back, Q is the power switch or the pump, Enter goes on.'}>
+      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a mission: E takes or plugs in a cable or the air hose, X puts it back, Q is the power switch or the pump, Enter goes on.'}>
         <div className="mw-wasd">
           <div>{key('W', ['KeyW', 'ArrowUp'])}</div>
           <div>{key('A', ['KeyA', 'ArrowLeft'])}{key('S', ['KeyS', 'ArrowDown'])}{key('D', ['KeyD', 'ArrowRight'])}</div>
@@ -166,7 +166,7 @@ function Round({ again }: { again: () => void }) {
       )}
       {playing && !space && !inside && !hud.ride && hud.near && (!job || job.step === 'done') && <p className="mw-press"><kbd>E</kbd> Get on the buggy</p>}
       {playing && space && <button type="button" className="mw-skip" onClick={() => engine.current?.skip()}>Go to the Moon ›</button>}
-      {playing && !space && !doing && <button type="button" className="mw-skip" onClick={() => { engine.current?.startJob(); back(); }}>Go to Job 1: Power ›</button>}
+      {playing && !space && !doing && <button type="button" className="mw-skip" onClick={() => { engine.current?.startJob(); back(); }}>Go to Mission 1: Power ›</button>}
 
       <div className={clsx('mw-map', inside && 'is-off')} aria-hidden><span ref={needle} className="mw-needle"><i>N</i></span><span className="mw-me" /><span ref={blip} className="mw-blip" /></div>
 
@@ -176,17 +176,17 @@ function Round({ again }: { again: () => void }) {
         <div className="mw-intro">
           <div className="mw-hero">
             <p className="mw-kicker">VigyanVerse · Learn &amp; Play</p>
-            <h1><span>Lunar</span> Mission</h1>
+            <h1><span>Lunar</span> <span>Mission</span></h1>
             <p className="mw-lead">Leave the station. Reach the Moon. Feel what an astronaut feels.</p>
             <ol className="mw-journey">
               <li><b>1</b><p><strong>Float on a rope</strong><span>Stand on a space station, push off and fly above the Earth</span></p></li>
               <li><b>2</b><p><strong>Walk and drive on the Moon</strong><span>High jumps, footprints that stay and a Moon buggy</span></p></li>
-              <li><b>3</b><p><strong>Job 1: Power for the base</strong><span>Join real circuits: series and parallel</span></p></li>
+              <li><b><Zap aria-hidden /></b><p><strong>Mission 1: Power for the base</strong><span>Join real circuits: series and parallel</span></p></li>
             </ol>
             <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
             <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
-            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Job 1</button>}
-            {AIR_OPEN && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Job 2</button>}
+            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Mission 1</button>}
+            {AIR_OPEN && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Mission 2</button>}
             <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
           </div>
           <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
@@ -202,7 +202,7 @@ function Round({ again }: { again: () => void }) {
         <Learned job={job}>
           {AIR_OPEN && <button type="button" className="mw-go" onClick={() => { engine.current?.startAir(); back(); }}><DoorOpen /> Go inside the base</button>}
           <button type="button" className={AIR_OPEN ? 'mw-ghost' : 'mw-go'} onClick={() => { engine.current?.explore(); back(); }}><Play /> Keep exploring</button>
-          <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}><RotateCcw /> Do Job 1 again</button>
+          <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}><RotateCcw /> Do Mission 1 again</button>
         </Learned>
       )}
       {hud.phase === 'done' && air && (
@@ -214,7 +214,7 @@ function Round({ again }: { again: () => void }) {
       {hud.phase === 'done' && !doing && (
         <Card eyebrow="You reached the base" title="But the base is dark">
           <p>No light, no heat, no radio. New astronauts are on their way. Can you bring the power back?</p>
-          <button type="button" className="mw-go" onClick={() => { engine.current?.startJob(); back(); }}><Zap /> Job 1: Power</button>
+          <button type="button" className="mw-go" onClick={() => { engine.current?.startJob(); back(); }}><Zap /> Mission 1: Power</button>
           <button type="button" className="mw-ghost" onClick={() => { engine.current?.explore(); back(); }}><Play /> Keep exploring</button>
           <button type="button" className="mw-ghost" onClick={again}><RotateCcw /> Start again</button>
         </Card>

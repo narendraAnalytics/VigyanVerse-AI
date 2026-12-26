@@ -84,7 +84,7 @@ export function Learned({ job, children }: { job: JobHud; children: React.ReactN
   return (
     <div className="mw-shade">
       <div className="mw-learned" role="dialog" aria-label="What you learned">
-        <p className="mw-eyebrow">Job 1 complete · Power</p>
+        <p className="mw-eyebrow">Mission 1 complete · Power</p>
         <h1>The Moon base has light again</h1>
         <div className="mw-cols">
           {cols.map((c) => (

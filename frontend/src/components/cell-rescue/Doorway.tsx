@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { cellRescue, closeGame, gameDrawn, type Door } from '@/lib/cell-rescue-store';
+import { cellRescue, closeGame, gameDrawn, type Door, forAll } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
 import './cell-rescue.css';
 import '../the-race/race.css';
@@ -20,7 +20,7 @@ const WORDS: Record<number, { title: string; line: string; wait: string; look: s
   3: { title: 'The Race', line: 'Every step needs energy. Go inside a leg muscle and keep the runner running.', wait: 'Going to the start line…', look: 'is-leaf rc-title', tone: 'is-race' },
   4: { title: 'The AI Detective', line: 'A video says that a leopard is in the school. Find out what is true.', wait: 'Flying over the town…', look: 'is-leaf ad-title', tone: 'is-detective' },
   5: { title: 'Superbug Survival', line: 'A medicine is about to meet hundreds of bacteria. Who will live?', wait: 'Setting up the microscope…', look: 'is-leaf sb-title', tone: 'is-superbug' },
-  6: { title: 'Lunar Mission', line: 'Leave the station, reach the Moon and walk on it.', wait: 'Going up to the space station…', look: '' },
+  6: { title: 'Lunar Mission', line: 'Leave the station, reach the Moon and walk on it.', wait: 'Going up to the space station…', look: 'lm-title' },
 };
 
 /** The picture's flight, in ms. The game is built only after it: building it stops the computer for a moment. */
@@ -122,7 +122,7 @@ export function Doorway({ door, mission, picture }: { door: Door; mission: numbe
       <div className="cr-door-shade" />
       <div className="cr-door-words">
         <div className={clsx('cr-title', words.look)}>
-          <p className="cr-title-small">Mission {mission}</p>
+          {!forAll(mission) && <p className="cr-title-small">Mission {mission}</p>}
           <h2>{words.title}</h2>
           <p className="cr-title-line">{words.line}</p>
           {!words.look && <p className="cr-title-skip" aria-hidden>&nbsp;</p>}

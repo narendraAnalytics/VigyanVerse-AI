@@ -138,7 +138,7 @@ function Mission({ chosen, ready }: { chosen: number; ready: boolean }) {
       </div>
       <div className="cr-cover">
         <Image ref={cover} src={page.cover} alt={page.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
-        <p className="cr-cover-title"><small>Mission {m.id}, {m.subject}</small>{page.tag ?? m.title}</p>
+        <p className="cr-cover-title"><small>{forAll(m.id) ? m.title : `Mission ${m.id}, ${m.subject}`}</small>{page.tag ?? m.title}</p>
         {(canPlay || preview) && (
           <button type="button" className="cr-play" onPointerEnter={() => { if (!preview) fetchGame(chosen).catch(() => {}); }} onClick={() => { if (!preview && cover.current) openGame(doorFrom(cover.current)); }}><Play aria-hidden /> Play mission</button>
         )}
@@ -158,10 +158,19 @@ function Mission({ chosen, ready }: { chosen: number; ready: boolean }) {
 
 export function CellRescueRight() {
   const { best, chosen } = useStore(cellRescue);
+  const preview = usePreview();
   const notes = useId();
+  // the special mission has the whole page: its steps and keys, not the list of the other five (owner 2026-12-26)
+  const alone = chosen !== null && forAll(chosen);
+  const root = useRef<HTMLDivElement>(null), was = useRef(alone);
+  useEffect(() => {
+    if (preview || was.current === alone) return;
+    was.current = alone;
+    root.current?.closest('.page-scroll')?.scrollTo({ top: 0 });
+  }, [alone, preview]);
   return (
-    <div className="space-y-6">
-      <section>
+    <div ref={root} className="space-y-6">
+      {!alone && <section>
         <h2 className="font-display text-2xl text-[#a8431a]">Choose a mission</h2>
         <ol className="cr-missions">
           {MISSIONS.filter((m) => !forAll(m.id)).map((m) => {
@@ -180,7 +189,7 @@ export function CellRescueRight() {
             );
           })}
         </ol>
-      </section>
+      </section>}
       {chosen !== null && (
         <>
           <section key={chosen} className="cr-swap">
@@ -195,7 +204,7 @@ export function CellRescueRight() {
           </section>
         </>
       )}
-      <p className="text-sm text-ink-faint">Stars are for fun. They never change your marks in My Learning.</p>
+      {!alone && <p className="text-sm text-ink-faint">Stars are for fun. They never change your marks in My Learning.</p>}
     </div>
   );
 }

@@ -102,8 +102,9 @@
   .mw-hero > :nth-child(4) { animation-delay: 0.24s; }
   .mw-hero > :nth-child(n + 5) { animation-delay: 0.32s; }
   .mw-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: #ffd574; }
-  .mw-hero h1 { margin: 0 0 8px; font-size: clamp(40px, 6.4vw, 78px); line-height: 0.98; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; background: linear-gradient(180deg, #ffffff 30%, #9fc0f5); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 26px rgba(90, 150, 255, 0.35)); }
-  .mw-hero h1 span { display: block; }
+  .mw-hero h1 { margin: 0 0 8px; font-size: clamp(40px, 6.4vw, 78px); line-height: 0.98; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: transparent; filter: drop-shadow(0 6px 22px rgba(255, 190, 110, 0.28)); }
+  /* saffron, white and green, like our flag (owner 2026-12-26); each word has the three bands */
+  .mw-hero h1 span { display: block; width: fit-content; background: linear-gradient(180deg, #ff9a33 41%, #ffffff 44%, #ffffff 65%, #2fbe55 68%); -webkit-background-clip: text; background-clip: text; }
   .mw-lead { margin: 0 0 20px; font-size: 17px; line-height: 1.55; color: #cdd9f1; }
   .mw-journey { position: relative; margin: 0 0 16px; padding: 0; list-style: none; }
   .mw-journey::before { content: ''; position: absolute; left: 17px; top: 30px; bottom: 30px; width: 2px; background: linear-gradient(#ffc94a, rgba(255, 201, 74, 0.15)); }

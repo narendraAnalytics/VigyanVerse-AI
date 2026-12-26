@@ -38,7 +38,7 @@ export function AirLearned({ air, children }: { air: AirHud; children: React.Rea
   return (
     <div className="mw-shade">
       <div className="mw-learned mw-air-end" role="dialog" aria-label="What you learned">
-        <p className="mw-eyebrow">Job 2 · Part 1 complete</p>
+        <p className="mw-eyebrow">Mission 2 · Part 1 complete</p>
         <h1>A base takes carbon dioxide out of the air</h1>
         <JarTable air={air} />
         <ul className="mw-air-list">

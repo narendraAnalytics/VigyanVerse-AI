@@ -107,7 +107,7 @@ const BUG_HOW: How[] = [
 const MOON_HOW: How[] = [
   { id: 'rope', title: 'Float on a rope', todo: 'You stand on the porch of a space station. Push off, fly to the handrail light, check the antenna, then come back to the hatch.' },
   { id: 'walk', title: 'Walk on the Moon', todo: 'Walk to the yellow light and jump inside it. Then get on the Moon buggy and drive to the research module.' },
-  { id: 'power', art: 'circuit', title: 'Job 1: Power', todo: 'The base is dark. Join the solar tower to the lamp, the heater and the radio with cables. Test your circuit, and find out how to give every machine its full power.' },
+  { id: 'power', art: 'circuit', title: 'Mission 1: Power', todo: 'The base is dark. Join the solar tower to the lamp, the heater and the radio with cables. Test your circuit, and find out how to give every machine its full power.' },
 ];
 /** A closed letter: this job must not tell yet what it is. */
 const CLOSED = <><rect x="11" y="13" width="60" height="39" rx="4" fill="#fff3d6" stroke={ink} strokeWidth="1.6" /><path d="M12 15 L41 37 L70 15" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" /><circle cx="41" cy="37" r="8" fill={red} stroke={ink} strokeWidth="1.2" /><path d="M38.6 35 q0 -2.6 2.6 -2.6 t2.4 2.4 q0 1.8 -2.4 2.6 v1.2 M41.2 40.6 v.6" fill="none" stroke="#fff3d6" strokeWidth="1.6" strokeLinecap="round" /></>;
@@ -122,7 +122,7 @@ export function HowSteps({ now, small, mission = 1, trail }: { /** mission 4: to
         return (
           <li key={h.id} className={clsx(`is-${h.id}`, now === h.id && 'is-now')}>
             <svg viewBox="0 0 82 64" aria-hidden>{shut ? CLOSED : ART[h.art ?? h.id]}</svg>
-            <p><b>{i + 1}. {title}</b>{todo}</p>
+            <p><b>{title.startsWith('Mission ') ? '' : `${i + 1}. `}{title}</b>{todo}</p>
           </li>
         );
       })}
@@ -148,7 +148,7 @@ const MOON_KEYS: typeof KEYS = [
   { id: 'drop', keys: ['C'], name: 'Down', what: 'Outside the station: go down, and stand on it when your boots touch. X stops you with your jets.' },
   { id: 'grab', keys: ['E'], name: 'Moon buggy', what: 'Beside the buggy: get on. When it stands still: get off. W A S D drive, Space brakes.' },
   { id: 'grab', keys: ['B'], name: 'Bindu Ma’am’s voice', what: 'On the Moon she tells you about the Moon and India’s missions. B or the yellow button: stop and play.' },
-  { id: 'grab', keys: ['E', 'X', 'Q'], name: 'Job 1: cables and power', what: 'E takes a cable or plugs it in, X pulls it out, Q switches the power on and off. Enter goes on.' },
+  { id: 'grab', keys: ['E', 'X', 'Q'], name: 'Mission 1: cables and power', what: 'E takes a cable or plugs it in, X pulls it out, Q switches the power on and off. Enter goes on.' },
   { id: 'wave', keys: ['F'], name: 'Wave', what: 'Say hello. Beside the flag you salute.' },
   { id: 'view', keys: ['V'], name: 'Change view', what: 'Behind, your own eyes, front or side. M turns the sound off and on.' },
   { id: 'pause', keys: ['Esc'], name: 'Pause', what: 'Stop and take a breath.' },
@@ -173,7 +173,7 @@ export function Tips({ mission = 1 }: { mission?: number }) {
     <ul className="cr-tips">
       <li><b>Lost?</b> The yellow label and the round map show the next place.</li>
       <li><b>Short of time?</b> Outside the station, “Go to the Moon” takes you there at once.</li>
-      <li><b>No time limit.</b> Job 1 is open. More jobs on the Moon come next.</li>
+      <li><b>No time limit.</b> Mission 1 is open. More missions on the Moon come next.</li>
     </ul>
   );
   if (mission === 2) return (
