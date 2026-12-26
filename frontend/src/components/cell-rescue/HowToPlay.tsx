@@ -32,7 +32,9 @@ const Paw = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => <g transf
 
 const Rod = ({ x, y, a = 0, c = '#5fd8c6', gates = false, s = 1 }: { x: number; y: number; a?: number; c?: string; gates?: boolean; s?: number }) => <g transform={`translate(${x} ${y}) rotate(${a}) scale(${s})`} stroke={ink} strokeWidth="1.1">{gates && [-7, 0, 7].map((k) => <rect key={k} x={k - 1.6} y="-9" width="3.2" height="18" rx="1" fill={gold} />)}<rect x="-13" y="-6" width="26" height="12" rx="6" fill={c} /><path d="M-13 0 q-5 -4 -9 0" fill="none" /></g>;
 
-const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 'corridor' | 'sources' | 'machine' | 'trail' | 'tell' | 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win', ReactNode> = {
+const ART: Record<'odd' | 'medicine' | 'empty' | 'enemy' | 'chain' | 'follow' | 'corridor' | 'sources' | 'machine' | 'trail' | 'tell' | 'swim' | 'pore' | 'materials' | 'light' | 'reaction' | 'ice' | 'power' | 'split' | 'pipe' | 'home' | 'blood' | 'glucose' | 'mito' | 'atp' | 'win' | 'rope' | 'walk', ReactNode> = {
+  rope: <><circle cx="41" cy="96" r="52" fill={water} stroke="#1f6d91" strokeWidth="1.4" /><path d="M4 10 C22 8 18 40 44 30" fill="none" stroke={gold} strokeWidth="2.6" /><g transform="rotate(16 54 27)" stroke={ink} strokeWidth="1.2"><rect x="41" y="20" width="8" height="18" rx="3" fill="#d9dde6" /><rect x="47" y="22" width="14" height="17" rx="5" fill="#f7f3ea" /><path d="M50 39 l-2 10 M58 39 l4 9 M47 26 l-7 5 M61 26 l8 -4" fill="none" strokeWidth="4.6" strokeLinecap="round" /><circle cx="54" cy="15" r="9" fill="#f7f3ea" /><rect x="49" y="11" width="11" height="8" rx="4" fill={gold} /></g></>,
+  walk: <><path d="M0 50 Q22 40 44 48 T82 46 V64 H0 Z" fill="#b9b7b0" stroke={ink} strokeWidth="1.3" />{[[14, 56, 6], [62, 55, 8], [38, 59, 4]].map(([x, y, r]) => <ellipse key={x} cx={x} cy={y} rx={r} ry={r / 2.6} fill="#8d8a83" />)}<path d="M10 46 Q30 -8 58 40" fill="none" stroke={gold} strokeWidth="2.4" strokeDasharray="3 4" /><g stroke={ink} strokeWidth="1.2"><rect x="28" y="14" width="12" height="13" rx="4.5" fill="#f7f3ea" /><path d="M31 27 l-4 7 M37 27 l5 6 M29 18 l-6 3 M39 18 l7 -3" fill="none" strokeWidth="4" strokeLinecap="round" /><circle cx="34" cy="9" r="7" fill="#f7f3ea" /><rect x="31" y="6" width="9" height="6" rx="3" fill={gold} /></g></>,
   odd: <><Rod x={24} y={16} a={-18} s={0.8} /><Rod x={22} y={48} a={24} s={0.8} /><Rod x={55} y={32} a={-8} c="#ffc061" gates /><circle cx="54" cy="32" r="21" fill="none" stroke={gold} strokeWidth="3" /></>,
   medicine: <><path d="M37 2 h9 v14 l-2.5 10 h-4 l-2.5 -10z" fill="#cfc3ff" stroke={ink} strokeWidth="1.2" /><path d="M41.5 28 q6 7 0 11 q-6 -4 0 -11" fill="#7a62df" stroke={ink} /><ellipse cx="41.5" cy="50" rx="33" ry="8" fill="none" stroke="#7a62df" strokeWidth="2.4" /><ellipse cx="41.5" cy="50" rx="17" ry="4" fill="none" stroke="#7a62df" strokeWidth="2" /></>,
   empty: <><ellipse cx="41" cy="34" rx="36" ry="23" fill="#e2f3ec" stroke={ink} strokeWidth="1.6" /><Rod x={28} y={30} a={-20} c="#ffc061" gates s={0.62} /><Rod x={54} y={40} a={16} c="#ffc061" gates s={0.62} /></>,
@@ -101,9 +103,13 @@ const BUG_HOW: How[] = [
   { id: 'enemy', title: 'Right medicine, right enemy', todo: 'Three samples, and only one dose. Which of them can this medicine really help?' },
   { id: 'chain', title: 'Break the chain', todo: 'The strong ones travel from one place to the next. How can you close their ways without any medicine?' },
 ];
+const MOON_HOW: How[] = [
+  { id: 'rope', title: 'Float on a rope', todo: 'You stand on the porch of a space station. Push off, fly to the handrail light, check the antenna, then come back to the hatch.' },
+  { id: 'walk', title: 'Walk on the Moon', todo: 'Walk to the yellow light and jump inside it. Then get on the Moon buggy and drive to the research module.' },
+];
 /** A closed letter: this job must not tell yet what it is. */
 const CLOSED = <><rect x="11" y="13" width="60" height="39" rx="4" fill="#fff3d6" stroke={ink} strokeWidth="1.6" /><path d="M12 15 L41 37 L70 15" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" /><circle cx="41" cy="37" r="8" fill={red} stroke={ink} strokeWidth="1.2" /><path d="M38.6 35 q0 -2.6 2.6 -2.6 t2.4 2.4 q0 1.8 -2.4 2.6 v1.2 M41.2 40.6 v.6" fill="none" stroke="#fff3d6" strokeWidth="1.6" strokeLinecap="round" /></>;
-const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW, 5: BUG_HOW };
+const HOW: Record<number, How[]> = { 1: CELL_HOW, 2: OXYGEN_HOW, 3: RACE_HOW, 4: DETECTIVE_HOW, 5: BUG_HOW, 6: MOON_HOW };
 
 export function HowSteps({ now, small, mission = 1, trail }: { /** mission 4: tonight job 4 is played behind the school */ trail?: boolean; now?: Step | OxygenStep | RaceStep | DetectiveStep | BugStep; small?: boolean; mission?: number }) {
   const how = trail ? TRAIL_HOW : HOW[mission] ?? CELL_HOW;
@@ -133,11 +139,22 @@ const KEYS: { id: string; keys: string[]; name: string; what: string }[] = [
 /** The drone opens, looks and says; in job 3 it carries words, in job 4 it loads pictures (the panel must not say so: it would tell the answer). */
 const DRONE_KEYS = KEYS.map((k) => (k.id === 'drop' ? { ...k, what: 'Job 2, at the clock: say that everything fits. Job 3: let go of the last word you took. Job 4: take the last thing out again.' } : k.id === 'swim' ? { ...k, name: 'Fly' } : k.id === 'grab' ? { ...k, name: 'Open, look, say', what: 'Open the phone or look at the thing beside you. Press again to give your answer.' } : k));
 const BUG_KEYS = KEYS.filter((k) => k.id !== 'drop').map((k) => (k.id === 'swim' ? { ...k, name: 'Fly', what: 'Over the dish. In a question, A and D choose. The arrow keys work too, or hold the mouse button where you want to go.' } : k.id === 'grab' ? { ...k, name: 'Mark, drop, catch, use', what: 'Mark or catch the bacterium in the ring, let the medicine fall, take a thing and use it, or give your answer.' } : k));
+const MOON_KEYS: typeof KEYS = [
+  { id: 'swim', keys: ['W', 'A', 'S', 'D'], name: 'Fly or walk', what: 'The arrow keys work too. Drag the mouse to look around.' },
+  { id: 'grab', keys: ['Space'], name: 'Up or jump', what: 'Push off and go up outside the station, a jump on the Moon.' },
+  { id: 'dash', keys: ['Shift'], name: 'Long hops', what: 'On the Moon: hop in long steps.' },
+  { id: 'drop', keys: ['C'], name: 'Down', what: 'Outside the station: go down, and stand on it when your boots touch. X stops you with your jets.' },
+  { id: 'grab', keys: ['E'], name: 'Moon buggy', what: 'Beside the buggy: get on. When it stands still: get off. W A S D drive, Space brakes.' },
+  { id: 'grab', keys: ['B'], name: 'Bindu Ma’am’s voice', what: 'On the Moon she tells you about the Moon and India’s missions. B or the yellow button: stop and play.' },
+  { id: 'wave', keys: ['F'], name: 'Wave', what: 'Say hello. Beside the flag you salute.' },
+  { id: 'view', keys: ['V'], name: 'Change view', what: 'Behind, your own eyes, front or side. M turns the sound off and on.' },
+  { id: 'pause', keys: ['Esc'], name: 'Pause', what: 'Stop and take a breath.' },
+];
 export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: number }) {
   return (
     <ul className={clsx('cr-panel', small && 'is-small')}>
-      {(mission === 5 ? BUG_KEYS : mission === 4 ? DRONE_KEYS : KEYS).map((k) => (
-        <li key={k.id} className={`is-${k.id}`}>
+      {(mission === 6 ? MOON_KEYS : mission === 5 ? BUG_KEYS : mission === 4 ? DRONE_KEYS : KEYS).map((k) => (
+        <li key={k.name} className={`is-${k.id}`}>
           <span className={clsx(k.keys.length > 1 && 'cr-wasd')}>
             {k.keys.map((c) => <kbd key={c} className={clsx('cr-cap', k.keys.length > 1 && `cr-${c.toLowerCase()}`, c === 'Space' && 'cr-cap-wide', c === 'Shift' && 'cr-cap-mid')}>{c}</kbd>)}
           </span>
@@ -149,6 +166,13 @@ export function KeyPanel({ small, mission = 1 }: { small?: boolean; mission?: nu
 }
 
 export function Tips({ mission = 1 }: { mission?: number }) {
+  if (mission === 6) return (
+    <ul className="cr-tips">
+      <li><b>Lost?</b> The yellow label and the round map show the next place.</li>
+      <li><b>Short of time?</b> Outside the station, “Go to the Moon” takes you there at once.</li>
+      <li><b>No time limit.</b> This mission is still being built: its jobs on the Moon come next.</li>
+    </ul>
+  );
   if (mission === 2) return (
     <ul className="cr-tips">
       <li><b>Lost?</b> Follow the golden arrow. It always points to the next thing to do.</li>

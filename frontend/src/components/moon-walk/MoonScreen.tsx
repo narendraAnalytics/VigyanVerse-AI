@@ -1,0 +1,206 @@
+'use client';
+
+// The Moon mission: the full-window game. The 3D world is engine.ts; this file draws everything flat on top of it.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { clsx } from 'clsx';
+import { Eye, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X, Square } from 'lucide-react';
+import { closeGame, gameDrawn } from '@/lib/cell-rescue-store';
+import { isLowPower } from '@/lib/device';
+import { MOON_LESSON } from '@/lib/moon-lesson';
+import { moonHud, VIEWS, type View } from '@/lib/moon-store';
+import { useStore } from '@/lib/store';
+import { MoonEngine } from './engine';
+import './moon.css';
+
+const VIEW_NAMES: Record<View, string> = { behind: 'Behind', eyes: 'My eyes', front: 'Front', side: 'Side' };
+
+export default function MoonScreen() {
+  const [round, setRound] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+  return createPortal(<Round key={round} again={() => setRound((r) => r + 1)} />, document.body);
+}
+
+function Round({ again }: { again: () => void }) {
+  const host = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLDivElement>(null), needle = useRef<HTMLSpanElement>(null), blip = useRef<HTMLSpanElement>(null);
+  const engine = useRef<MoonEngine | null>(null);
+  const [down, setDown] = useState<ReadonlySet<string>>(new Set());
+  const [hidden, setHidden] = useState(false);
+  const hud = useStore(moonHud);
+
+  const onKey = useCallback((code: string, on: boolean) => {
+    setDown((old) => {
+      const next = new Set(old);
+      if (on) next.add(code); else next.delete(code);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!host.current || !marker.current || !needle.current || !blip.current) return;
+    try {
+      engine.current = new MoonEngine({ host: host.current, marker: marker.current, needle: needle.current, blip: blip.current, low: isLowPower(), onKey });
+    } catch (e) {
+      console.error('[moon-walk] 3D could not start', e);
+      moonHud.set({ phase: 'broken' }); gameDrawn();
+    }
+    // dev only: the engine from the console, for screenshots
+    if (process.env.NODE_ENV !== 'production') (window as unknown as { __moon?: unknown }).__moon = engine;
+    root.current?.focus({ preventScroll: true });
+    return () => { engine.current?.dispose(); engine.current = null; };
+  }, [onKey]);
+
+  // after part 8 the student can hide the card; key B plays the lesson again and brings it back
+  const over = !!hud.talk?.over;
+  useEffect(() => { if (!over) setHidden(false); }, [over]);
+  const space = hud.part === 'space', talk = space || (over && hidden) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
+  const key = (label: string, codes: string[], wide = false) => <kbd className={clsx(wide && 'is-wide', codes.some((c) => down.has(c)) && 'is-down')}>{label}</kbd>;
+  const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.(); };
+  const task = space
+    ? ['Fly to the handrail light', 'Check the antenna', 'Come back to the hatch'][hud.goal]
+    : ['Walk to the yellow light', 'Jump inside the light', 'Get on the Moon buggy', 'Drive to the research module'][hud.goal];
+
+  return (
+    <div ref={root} className={clsx('mw', talk && 'has-talk', hud.phase === 'ready' && 'is-ready')} tabIndex={-1} role="application" aria-label="Lunar mission" onPointerDown={(e) => e.stopPropagation() /* a finger dragged to look around must not turn the page of the book */}>
+      <div ref={host} className="mw-world" />
+      {hud.view === 'eyes' && <div className="mw-visor" aria-hidden />}
+
+      <header className="mw-title">
+        <p className="mw-name">Lunar Mission</p>
+        <p className="mw-part">{space ? 'Part 1 · Outside the station' : 'Part 2 · On the Moon'}</p>
+      </header>
+
+      <div className="mw-suit" aria-label="Spacesuit readings">
+        <Gauge label="Oxygen" value={hud.oxygen} />
+        <Gauge label="CO₂ in suit" value={hud.co2} warm />
+        <Gauge label="Battery" value={hud.battery} />
+        <p className="mw-ok"><span>Suit pressure</span><b>OK</b></p>
+        <p className="mw-ok"><span>Gravity</span><b>{space ? 'Weightless' : '1.6 m/s²'}</b></p>
+      </div>
+
+      <div className="mw-tools">
+        <button type="button" onClick={() => engine.current?.setMuted(!hud.muted)} aria-label={hud.muted ? 'Sound on' : 'Sound off'}>{hud.muted ? <VolumeX /> : <Volume2 />}<span>{hud.muted ? 'Sound on' : 'Sound off'}</span></button>
+        <button type="button" onClick={full} aria-label="Full screen"><Maximize /><span>Full screen</span></button>
+        <button type="button" onClick={() => engine.current?.pause(true)} aria-label="Pause"><Pause /><span>Pause</span></button>
+        <button type="button" onClick={closeGame} aria-label="Leave the game"><X /><span>Leave</span></button>
+      </div>
+
+      <div className="mw-views" role="group" aria-label="View (V)">
+        <Eye aria-hidden />
+        {VIEWS.map((v) => <button key={v} type="button" aria-pressed={hud.view === v} onClick={() => { engine.current?.setView(v); root.current?.focus({ preventScroll: true }); }}>{VIEW_NAMES[v]}</button>)}
+        <kbd>V</kbd>
+      </div>
+
+      <div className="mw-top">
+        {talk && (
+          <section className={clsx('mw-talk', talk.over && 'is-over')} aria-label="Moon lesson">
+            <button type="button" className="mw-play" onClick={() => { engine.current?.toggleVoice(); root.current?.focus({ preventScroll: true }); }}>{talk.on ? <Square /> : <Play />}{talk.on ? 'Stop' : talk.over ? 'Play again' : 'Play'}</button>
+            <div>
+              <p className="mw-who"><b>Bindu Ma&rsquo;am</b> · AI teacher · {talk.over ? 'Lesson complete' : `${talk.part + 1} of ${MOON_LESSON.length}`}</p>
+              {!talk.over && <p className="mw-line">{talk.line}</p>}
+            </div>
+            {talk.over && <button type="button" className="mw-hide" onClick={() => { setHidden(true); root.current?.focus({ preventScroll: true }); }}><X />Hide</button>}
+          </section>
+        )}
+        {playing && hud.radio && <p className="mw-radio" role="status">{hud.radio}</p>}
+      </div>
+      {playing && hud.talk && !hud.talk.over && MOON_LESSON[hud.talk.part].shows && <p className="mw-shows">{MOON_LESSON[hud.talk.part].shows}</p>}
+      <div ref={marker} className={clsx('mw-marker', !playing && 'is-off')} />
+
+      {hud.jump && (
+        <div className="mw-jump" role="status">
+          <p><b>{hud.jump.height.toFixed(1)} m</b><span>high on the Moon</span></p>
+          <p><b>{hud.jump.seconds.toFixed(1)} s</b><span>in the air</span></p>
+          <p><b>{hud.jump.earth.toFixed(1)} m</b><span>the same push on Earth</span></p>
+        </div>
+      )}
+
+      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher.'}>
+        <div className="mw-wasd">
+          <div>{key('W', ['KeyW', 'ArrowUp'])}</div>
+          <div>{key('A', ['KeyA', 'ArrowLeft'])}{key('S', ['KeyS', 'ArrowDown'])}{key('D', ['KeyD', 'ArrowRight'])}</div>
+          <small>{hud.ride ? 'Drive' : space && !stood ? 'Fly' : 'Walk'}</small>
+        </div>
+        <div className="mw-more">
+          <p>{key('Space', ['Space'], true)}<small>{hud.ride ? 'Brake' : stood ? 'Push off' : space ? 'Up' : 'Jump'}</small></p>
+          {space
+            ? <><p>{key('C', ['KeyC'])}<small>Down</small></p><p>{key('X', ['KeyX'])}<small>Stop</small></p></>
+            : hud.ride ? null : <p>{key('Shift', ['ShiftLeft', 'ShiftRight'], true)}<small>Long hops</small></p>}
+          {!space && <p className={clsx(!hud.near && 'is-dim')}>{key('E', ['KeyE'])}<small>{hud.ride ? 'Get off' : 'Buggy'}</small></p>}
+          <p>{key('F', ['KeyF'])}<small>Wave</small></p>
+          {!space && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
+          <p className="mw-hint">Drag the mouse to look around</p>
+        </div>
+      </div>
+
+      {playing && hud.goal >= 0 && task && <p className="mw-task"><span aria-hidden />{task}</p>}
+      {playing && !space && !hud.ride && hud.near && <p className="mw-press"><kbd>E</kbd> Get on the buggy</p>}
+      {playing && space && <button type="button" className="mw-skip" onClick={() => engine.current?.skip()}>Go to the Moon ›</button>}
+
+      <div className="mw-map" aria-hidden><span ref={needle} className="mw-needle"><i>N</i></span><span className="mw-me" /><span ref={blip} className="mw-blip" /></div>
+
+      <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade}><p>Going down to the Moon…</p></div>
+
+      {hud.phase === 'ready' && (
+        <div className="mw-intro">
+          <div className="mw-hero">
+            <p className="mw-kicker">VigyanVerse · Learn &amp; Play</p>
+            <h1><span>Lunar</span> Mission</h1>
+            <p className="mw-lead">Leave the station. Reach the Moon. Feel what an astronaut feels.</p>
+            <ol className="mw-journey">
+              <li><b>1</b><p><strong>Float on a rope</strong><span>Stand on a space station, push off and fly above the Earth</span></p></li>
+              <li><b>2</b><p><strong>Walk and drive on the Moon</strong><span>High jumps, footprints that stay and a Moon buggy</span></p></li>
+            </ol>
+            <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
+            <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
+            <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
+          </div>
+          <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
+        </div>
+      )}
+      {hud.phase === 'paused' && (
+        <Card eyebrow="Paused" title="Take a breath">
+          <button type="button" className="mw-go" onClick={() => engine.current?.pause(false)}><Play /> Keep going</button>
+          <button type="button" className="mw-ghost" onClick={again}><RotateCcw /> Start again</button>
+        </Card>
+      )}
+      {hud.phase === 'done' && (
+        <Card eyebrow="First scene complete" title="You drove on the Moon">
+          <p>New jobs on the Moon are coming soon.</p>
+          <button type="button" className="mw-go" onClick={() => engine.current?.explore()}><Play /> Keep exploring</button>
+          <button type="button" className="mw-ghost" onClick={again}><RotateCcw /> Start again</button>
+        </Card>
+      )}
+      {hud.phase === 'broken' && (
+        <Card eyebrow="Lunar Mission" title="The 3D world could not start">
+          <p>Close other tabs and try again.</p>
+          <button type="button" className="mw-go" onClick={again}><RotateCcw /> Try again</button>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function Gauge({ label, value, warm }: { label: string; value: number; warm?: boolean }) {
+  return (
+    <div className={clsx('mw-gauge', warm && 'is-warm')}>
+      <p><span>{label}</span><b>{value}%</b></p>
+      <i><em style={{ width: `${value}%` }} /></i>
+    </div>
+  );
+}
+
+function Card({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+  return (
+    <div className="mw-shade">
+      <div className="mw-card" role="dialog" aria-label={title}>
+        <p className="mw-eyebrow">{eyebrow}</p>
+        <h1>{title}</h1>
+        {children}
+      </div>
+    </div>
+  );
+}

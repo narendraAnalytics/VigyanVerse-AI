@@ -205,6 +205,20 @@
   .cr-worlds .is-today { background: #d5e8d3; color: #1f4a38; } .cr-worlds .is-tomorrow { background: #e7d8ef; color: #4c2a5c; }
   .cr-mistakes { font-size: 0.92rem; line-height: 1.4; color: var(--ink-soft); } .cr-mistakes b { color: #a8431a; }
   .cr-begin { font-family: var(--font-display); font-size: 1.18rem; line-height: 1.2; color: var(--game); }
+  /* the special mission: a window on to the Moon, at the top of the page */
+  .cr-moon { position: relative; display: block; width: 100%; aspect-ratio: 2 / 1; min-height: 190px; margin-bottom: 14px; overflow: hidden; border-radius: 10px 10px 26px 10px; background: radial-gradient(ellipse at 70% 30%, #1b2a55, #04060f 70%); text-align: left; cursor: pointer; box-shadow: 0 0 0 1px #0b1026, 0 0 0 4px #f0b64a, 0 16px 26px -12px rgba(20, 16, 50, 0.75); transition: transform 0.2s, box-shadow 0.2s; }
+  .cr-moon img { animation: cr-moon-drift 16s ease-in-out infinite alternate; }
+  .cr-moon::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(2, 5, 16, 0.9) 0%, rgba(2, 5, 16, 0.55) 40%, rgba(2, 5, 16, 0) 66%); }
+  .cr-moon-words { position: absolute; z-index: 1; inset: 0 auto 0 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; width: min(62%, 22rem); padding: 14px 18px; color: #eaf0fb; }
+  .cr-moon-words small { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd574; }
+  .cr-moon-words b { font-family: var(--font-display); font-size: clamp(1.7rem, 3.4vw, 2.5rem); line-height: 1; color: #fff6df; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
+  .cr-moon-words > span { font-size: 0.86rem; line-height: 1.35; color: #c9d5f0; }
+  .cr-moon-words i { display: inline-flex; align-items: center; gap: 7px; margin-top: 5px; padding: 8px 18px; border-radius: 30px; background: linear-gradient(160deg, #ffd574, #f0a62e); color: #2b1a02; font-style: normal; font-weight: 700; font-size: 0.92rem; box-shadow: 0 6px 14px -6px rgba(255, 180, 50, 0.9); }
+  .cr-moon-words i svg { width: 15px; height: 15px; }
+  .cr-moon:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px #0b1026, 0 0 0 4px #ffd574, 0 22px 30px -12px rgba(20, 16, 50, 0.85); }
+  .cr-moon:focus-visible { outline: 3px solid #a8431a; outline-offset: 7px; }
+  @keyframes cr-moon-drift { from { transform: scale(1); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
+  @media (prefers-reduced-motion: reduce) { .cr-moon img { animation: none; } }
   .cr-shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   .cr-shelf button { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; cursor: pointer; background: #0d1033; box-shadow: 0 6px 12px -6px rgba(50, 20, 60, 0.6); transition: transform 0.18s, box-shadow 0.18s; }
   .cr-shelf button::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 35%, rgba(20, 8, 34, 0.85)); }
@@ -233,6 +247,7 @@
   /* each step and each key has its own ink; names in a student's handwriting */
   .is-swim { --cr-step: #0f6b80; } .is-pore { --cr-step: #2c7a36; } .is-materials { --cr-step: #b04318; } .is-light { --cr-step: #8f5b00; } .is-reaction { --cr-step: #8a2f7d; }
   .is-ice { --cr-step: #0f6b80; } .is-power { --cr-step: #8f5b00; } .is-split { --cr-step: #b04318; } .is-pipe { --cr-step: #2c7a36; } .is-home { --cr-step: #8a2f7d; }
+  .is-rope { --cr-step: #2f4f8f; } .is-walk { --cr-step: #6a5a44; } .is-wave { --cr-step: #a8650f; } .is-view { --cr-step: #0f6b80; }
   .is-grab { --cr-step: #b04318; } .is-dash { --cr-step: #2c7a36; } .is-drop { --cr-step: #a12c4b; } .is-pause { --cr-step: #5b3a9a; }
   .cr-how b, .cr-panel b { font-family: var(--font-hand); font-weight: 700; color: var(--cr-step); }
   .cr-how li b { font-size: 1.28rem; line-height: 1.25; } .cr-how li p { font-family: var(--font-hand); font-size: 1rem; line-height: 1.36; }

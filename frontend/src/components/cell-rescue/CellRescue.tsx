@@ -11,7 +11,7 @@ import { StudentGate } from '@/components/sections/Gate';
 import { GAMES_COPY as COPY } from '@/lib/games-copy';
 import { usePreview } from '@/components/book/page-context';
 import { nextSetupStep, useAuth } from '@/lib/auth';
-import { cellRescue, chooseMission, clock, enterGames, leaveGames, loadCellRescue, MISSIONS, openGame, showAbout } from '@/lib/cell-rescue-store';
+import { cellRescue, chooseMission, clock, enterGames, forAll, leaveGames, loadCellRescue, MISSIONS, openGame, showAbout } from '@/lib/cell-rescue-store';
 import { useStore } from '@/lib/store';
 import { Doorway, doorFrom, fetchGame } from './Doorway';
 import { HowSteps, KeyPanel, Tips } from './HowToPlay';
@@ -23,8 +23,9 @@ const OxygenScreen = dynamic(() => import('../oxygen-zero/OxygenScreen'), { ssr:
 const RaceScreen = dynamic(() => import('../the-race/RaceScreen'), { ssr: false });
 const DetectiveScreen = dynamic(() => import('../ai-detective/DetectiveScreen'), { ssr: false });
 const SuperbugScreen = dynamic(() => import('../superbug/SuperbugScreen'), { ssr: false });
+const MoonScreen = dynamic(() => import('../moon-walk/MoonScreen'), { ssr: false });
 
-/** Minutes per game. */
+/** Minutes per game; none = no time limit. */
 const MINUTES: Record<number, number> = { 1: 4, 2: 8, 3: 5, 4: 8, 5: 5 };
 
 /** What the pages say about each open mission (the first lines are in lib/games-copy.ts). */
@@ -48,6 +49,10 @@ const PAGES: Record<number, { story: string; /** the words on the cover, when th
   5: {
     story: 'Hundreds of bacteria live in this dish, and almost all of them look the same. A medicine is on its way. Some of them are ready for it, and nobody knows which. Can you find out?',
     tag: 'Who will live?', cover: '/games/superbug.webp', alt: 'The probe shines its lamp on glowing bacteria in a dark dish, and one of them has small amber pumps in its wall',
+  },
+  6: {
+    story: 'You are outside a space station, held by one rope, with the Earth below you. Then you go down to the Moon, where every step is slow and every jump is high.',
+    tag: 'Walk on the Moon', cover: '/games/moon-walk.webp', alt: 'An astronaut in a white spacesuit stands on the grey ground of the Moon, under a black sky',
   },
 };
 
@@ -79,8 +84,21 @@ export function CellRescueLeft() {
 
 /** No mission chosen yet: what these games are for. */
 function About() {
+  // the special mission has its own banner, not a place in the row (owner 2026-12-25)
+  const moon = MISSIONS.find((m) => m.open && forAll(m.id));
   return (
     <div className="cr-about">
+      {moon && (
+        <button type="button" className="cr-moon" onClick={() => chooseMission(moon.id)}>
+          <Image src={PAGES[moon.id].cover} alt="" fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
+          <span className="cr-moon-words">
+            <small>Special mission · open to everyone</small>
+            <b>{moon.title}</b>
+            <span>Float outside a space station, then walk and drive on the Moon.</span>
+            <i><Play aria-hidden /> Go to the Moon</i>
+          </span>
+        </button>
+      )}
       <h1 data-page-heading tabIndex={-1} className="font-display text-4xl leading-none text-[var(--game)] outline-none">{COPY.heading}</h1>
       <p className="cr-motto">{COPY.mission}</p>
       <p className="text-ink-soft">{COPY.why}</p>
@@ -91,7 +109,7 @@ function About() {
       <p className="cr-mistakes"><b>{COPY.mistakes.title}</b> {COPY.mistakes.text}</p>
       <h2 className="cr-begin">{COPY.start}</h2>
       <ul className="cr-shelf">
-        {MISSIONS.filter((m) => m.open).map((m) => (
+        {MISSIONS.filter((m) => m.open && !forAll(m.id)).map((m) => (
           <li key={m.id}>
             <button type="button" onClick={() => chooseMission(m.id)}>
               <Image src={PAGES[m.id].cover} alt="" fill sizes="(min-width: 640px) 12rem, 50vw" className="object-cover" />
@@ -110,6 +128,7 @@ function Mission({ chosen, ready }: { chosen: number; ready: boolean }) {
   const cover = useRef<HTMLImageElement>(null);
   const m = MISSIONS.find((x) => x.id === chosen)!, page = PAGES[chosen];
   const b = best[chosen];
+  const canPlay = ready || forAll(chosen);
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -120,19 +139,19 @@ function Mission({ chosen, ready }: { chosen: number; ready: boolean }) {
       <div className="cr-cover">
         <Image ref={cover} src={page.cover} alt={page.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
         <p className="cr-cover-title"><small>Mission {m.id}, {m.subject}</small>{page.tag ?? m.title}</p>
-        {(ready || preview) && (
+        {(canPlay || preview) && (
           <button type="button" className="cr-play" onPointerEnter={() => { if (!preview) fetchGame(chosen).catch(() => {}); }} onClick={() => { if (!preview && cover.current) openGame(doorFrom(cover.current)); }}><Play aria-hidden /> Play mission</button>
         )}
       </div>
       {failed && <p role="alert" className="font-semibold text-[#a8431a]">The game could not load. Check your internet and press Play again.</p>}
-      {ready || preview ? (
+      {canPlay || preview ? (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
-          <span>Free. Time limit: {MINUTES[chosen]} minutes. Best on a laptop with a keyboard.</span>
+          <span>{forAll(chosen) ? 'Free, no sign-in needed.' : 'Free.'} {MINUTES[chosen] ? `Time limit: ${MINUTES[chosen]} minutes. ` : ''}Best on a laptop with a keyboard.</span>
           {b && <span className="font-semibold text-[var(--game)]">Your best: {b.stars} of 3 stars in {clock(b.seconds)}</span>}
         </p>
       ) : <StudentGate what={`the game ${m.game}`}>{null}</StudentGate>}
-      {!preview && ready && playing && (chosen === 5 ? <SuperbugScreen /> : chosen === 4 ? <DetectiveScreen /> : chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
-      {!preview && ready && door && <Doorway door={door} mission={chosen} picture={page.cover} />}
+      {!preview && canPlay && playing && (chosen === 6 ? <MoonScreen /> : chosen === 5 ? <SuperbugScreen /> : chosen === 4 ? <DetectiveScreen /> : chosen === 3 ? <RaceScreen /> : chosen === 2 ? <OxygenScreen /> : <GameScreen />)}
+      {!preview && canPlay && door && <Doorway door={door} mission={chosen} picture={page.cover} />}
     </div>
   );
 }
@@ -145,7 +164,7 @@ export function CellRescueRight() {
       <section>
         <h2 className="font-display text-2xl text-[#a8431a]">Choose a mission</h2>
         <ol className="cr-missions">
-          {MISSIONS.map((m) => {
+          {MISSIONS.filter((m) => !forAll(m.id)).map((m) => {
             const inside = <><span className="cr-no" aria-hidden>{m.id}</span><span className="cr-mission-text"><b>{m.title}</b><small>{m.where}</small><span>{m.goal}</span></span></>;
             const stars = best[m.id]?.stars ?? 0;
             return (

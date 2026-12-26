@@ -17,5 +17,6 @@ export const GAMES_COPY = {
     3: { name: 'The Race', subject: 'Biology', intro: 'Go inside a leg muscle while the race is on. You learn how food becomes energy by doing it.', learn: ['how blood feeds a muscle', 'what happens to glucose in a cell', 'what ATP does for a muscle'] },
     4: { name: 'The AI Detective', subject: 'Artificial Intelligence', intro: 'A video is frightening a whole town. Fly a small detective drone and find out what is true. You learn how to check what you see online by doing it.', learn: ['how to check a video before you share it', 'how to find a source you can trust', 'how AI can make a video'] },
     5: { name: 'Superbug Survival', subject: 'Biology', intro: 'Fly over a dish of living bacteria and let a medicine loose on them. You learn why some of them live on by doing it.', learn: ['where superbugs come from', 'when a medicine helps, and when not', 'how to stop germs from spreading'] },
+    6: { name: 'Lunar Mission', subject: 'Space', intro: 'Leave a space station, float on a rope, then walk and drive on the Moon. Your AI teacher Bindu Ma’am tells you about the Moon and India’s missions. Open to everyone.', learn: ['how to move when nothing slows you down', 'why the sky is black on the Moon', 'what India did on the Moon'] },
   } as Record<number, { name: string; subject: string; intro: string; learn: string[] }>,
 };

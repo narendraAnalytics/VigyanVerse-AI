@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 // The book (src/components/book/BookShell.tsx) draws this page from the URL (CellRescue.tsx); the plain copy below is
-// the same text in the server HTML, for search engines and readers without JavaScript. Playing needs a student account.
+// the same text in the server HTML, for search engines and readers without JavaScript. Playing needs a student account, except the Lunar Mission.
 export default function Page() {
   return (
     <div hidden>
@@ -25,7 +25,7 @@ export default function Page() {
       <ul>
         {Object.values(COPY.games).map((g) => <li key={g.name}>{g.name} ({g.subject}): {g.intro} {COPY.learn}: {g.learn.join('; ')}.</li>)}
       </ul>
-      <p><Link href="/sign-in">Sign in to play</Link></p>
+      <p>The Lunar Mission is open to everyone. <Link href="/sign-in">Sign in to play</Link> the other missions.</p>
     </div>
   );
 }

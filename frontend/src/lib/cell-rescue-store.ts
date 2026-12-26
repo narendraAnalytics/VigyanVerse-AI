@@ -14,14 +14,18 @@ export function ncertBadge(id: FactId): string {
 }
 
 /** `id` is also the key of the saved best result: never renumber an open mission. */
-export interface Mission { id: number; game: 'Cell Rescue' | 'Oxygen Zero' | 'The Race' | 'The AI Detective' | 'Superbug Survival'; subject: string; title: string; where: string; goal: string; open: boolean }
+export interface Mission { id: number; game: 'Cell Rescue' | 'Oxygen Zero' | 'The Race' | 'The AI Detective' | 'Superbug Survival' | 'Lunar Mission'; subject: string; title: string; where: string; goal: string; open: boolean }
 export const MISSIONS: Mission[] = [
   { id: 1, game: 'Cell Rescue', subject: 'Biology', title: 'First light', where: 'Leaf cell, end of the night', goal: 'Open the pore, bring in the raw materials and light, make glucose.', open: true },
   { id: 2, game: 'Oxygen Zero', subject: 'Chemistry', title: 'Oxygen Zero', where: 'Space station, the air is leaking out', goal: 'Collect ice, split the water, make oxygen for the crew.', open: true },
   { id: 3, game: 'The Race', subject: 'Biology', title: 'The Race', where: 'Muscle cell, the race starts', goal: 'Turn the food in the blood into energy, and win the race.', open: true },
   { id: 4, game: 'The AI Detective', subject: 'Artificial Intelligence', title: 'The AI Detective', where: 'A town at night, a video spreads', goal: 'Find out if the leopard video is true, before the whole town believes it.', open: true },
   { id: 5, game: 'Superbug Survival', subject: 'Biology', title: 'Superbug Survival', where: 'Inside a dish of bacteria', goal: 'Find out why some bacteria live on after the medicine.', open: true },
+  { id: 6, game: 'Lunar Mission', subject: 'Space', title: 'Lunar Mission', where: 'Outside a space station, then on the Moon', goal: 'Float on a rope, then walk, jump and drive on the Moon.', open: true },
 ];
+
+/** Missions that anyone can play, signed in or not (owner 2026-12-25). */
+export const forAll = (mission: number) => mission === 6;
 
 /** Seconds for mission 1 (owner 2026-12-23: a time limit). The clock runs from "Open the pore" until the reaction starts; the
  *  stored starch runs down with it, so time up = the starch is finished. */
