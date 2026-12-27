@@ -1,6 +1,8 @@
 // The Moon mission: what the 3D engine shows on the screen. The engine writes it, components/moon-walk/MoonScreen.tsx draws it.
 import type { MachineId, Reading, Wire } from './moon-circuit';
 import type { AirStep, Dips, Hose, JarId, Tests } from './moon-air';
+import type { IceStep } from './moon-ice';
+import type { Kind, Mirror } from './moon-mirror';
 import type { Note, PowerStep } from './moon-power';
 import { createStore } from './store';
 
@@ -30,6 +32,18 @@ export interface AirHud {
   /** the litmus papers already used in each beaker */ dips: Partial<Record<JarId, Dips>>; /** how often the fan was started in the last step */ tries: number;
 }
 
+/** Mission 3 "Water from ice": written by moon-walk/ice.ts, drawn by moon-walk/IcePanel.tsx. */
+export interface IceHud {
+  step: IceStep; note: Note; next: string | null; help: boolean; prompt: { e?: string; x?: string; q?: string } | null; tip: string;
+  /** the small mirrors whose cover was opened */ open: Kind[];
+  /** the big mirror looks up too much, radians; the ice stands `d` metres in front of it */ tilt: number; d: number; temp: number; /** 0 = ice, 1 = water */ melted: number;
+  /** the cover of the big mirror is open */ lit: boolean; /** the wheel in the hand */ hold: 'aim' | 'rail' | null; mirror: Mirror | null;
+  /** the new mirrors A, B, C: their kinds, which ones the student has looked into, and which one is on the machine */ rack: Kind[]; looks: boolean[]; on: number | null;
+  /** how often the cover was opened in the last step */ tries: number; /** where the ice melted: the first time, and in the last step */ found: number | null; again: number | null;
+}
+/** Between two missions: the words in the dark. */
+export interface StageWords { done: string; cheer: string; next: string; why: string }
+
 export interface MoonHud {
   phase: 'ready' | 'play' | 'paused' | 'broken' | 'done';
   part: MoonPart;
@@ -52,13 +66,15 @@ export interface MoonHud {
   talk: { part: number; line: string; on: boolean; over: boolean } | null;
   /** dark between two scenes, with these words */
   fade: string | null;
-  /** Mission 1 is done and Mission 2 begins: the dark shows a message for the student */
-  stage: boolean;
+  /** a mission is done and the next one begins: the dark shows a message for the student */
+  stage: StageWords | null;
   /** a job on the Moon, or null while exploring */
   job: JobHud | null;
   /** the job inside the base, or null */
   air: AirHud | null;
+  /** mission 3 in the ice yard, or null */
+  ice: IceHud | null;
 }
 
-export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: null, stage: false, job: null, air: null };
+export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: null, stage: null, job: null, air: null, ice: null };
 export const moonHud = createStore<MoonHud>(NEW_MOON);

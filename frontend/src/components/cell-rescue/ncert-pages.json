@@ -358,5 +358,71 @@
     "from": 29,
     "to": 29,
     "chunk": "8898c22e-de6c-455f-b0db-5a3d192d0abb"
+  },
+  "concaveIn": {
+    "chapter": 9,
+    "from": 135,
+    "to": 136,
+    "chunk": "db30a20b-ab65-47bc-9ff6-f19a231f8745"
+  },
+  "convexOut": {
+    "chapter": 9,
+    "from": 135,
+    "to": 136,
+    "chunk": "db30a20b-ab65-47bc-9ff6-f19a231f8745"
+  },
+  "sunNever": {
+    "chapter": 9,
+    "from": 136,
+    "to": 136,
+    "chunk": "c7004a57-64bd-47ad-9865-da5684a55680"
+  },
+  "sunSpot": {
+    "chapter": 9,
+    "from": 136,
+    "to": 136,
+    "chunk": "c7004a57-64bd-47ad-9865-da5684a55680"
+  },
+  "focusPoint": {
+    "chapter": 9,
+    "from": 136,
+    "to": 137,
+    "chunk": "cfeccbee-c393-4346-a12d-52f74594b334"
+  },
+  "focalLength": {
+    "chapter": 9,
+    "from": 136,
+    "to": 137,
+    "chunk": "cfeccbee-c393-4346-a12d-52f74594b334"
+  },
+  "halfRadius": {
+    "chapter": 9,
+    "from": 136,
+    "to": 137,
+    "chunk": "cfeccbee-c393-4346-a12d-52f74594b334"
+  },
+  "planeImage": {
+    "chapter": 9,
+    "from": 134,
+    "to": 135,
+    "chunk": "b59c8041-f387-4dc7-bf49-eac5a841fcfc"
+  },
+  "faceLarger": {
+    "chapter": 9,
+    "from": 140,
+    "to": 141,
+    "chunk": "4048e4da-1301-40c1-b48c-1113baa10b73"
+  },
+  "solarFurnace": {
+    "chapter": 9,
+    "from": 140,
+    "to": 141,
+    "chunk": "4048e4da-1301-40c1-b48c-1113baa10b73"
+  },
+  "convexSmall": {
+    "chapter": 9,
+    "from": 141,
+    "to": 142,
+    "chunk": "fdad3e01-0995-48a4-9952-334337a35969"
   }
 }

@@ -83,6 +83,18 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   litmus: { subject: 'chemistry', search: 'acids sour blue litmus red bases bitter red litmus blue', quote: 'change the colour of blue litmus to red, whereas, bases are bitter and change the colour of the red litmus to blue' },
   hydroxideIons: { subject: 'chemistry', search: 'metal hydroxides bases sodium hydroxide calcium hydroxide OH ions', quote: 'Bases generate hydroxide (OH' },
   neutralSalt: { subject: 'chemistry', search: 'neutral salt pH 7 strong acid strong base litmus', quote: 'Salts of a strong acid and a strong base are neutral' },
+  // Lunar Mission 3 "Water from ice"
+  concaveIn: { subject: 'physics', search: 'concave mirror reflecting surface curved inwards faces towards the centre of the sphere', quote: 'curved inwards, that is, faces towards the centre of the sphere, is called a concave mirror' },
+  convexOut: { subject: 'physics', search: 'convex mirror reflecting surface curved outwards', quote: 'curved outwards, is called a convex mirror' },
+  sunNever: { subject: 'physics', search: 'Do not look at the Sun directly or even into a mirror reflecting sunlight', quote: 'Do not look at the Sun directly or even into a mirror reflecting sunlight' },
+  sunSpot: { subject: 'physics', search: 'light from the Sun is converged at a point sharp bright spot by the mirror paper burn', quote: 'The light from the Sun is converged at a point, as a sharp, bright spot by the mirror' },
+  focusPoint: { subject: 'physics', search: 'principal focus of the concave mirror rays parallel to the principal axis', quote: 'This point is called the principal focus of the concave mirror' },
+  focalLength: { subject: 'physics', search: 'distance between the pole and the principal focus focal length', quote: 'The distance between the pole and the principal focus of a spherical mirror is called the focal length' },
+  halfRadius: { subject: 'physics', search: 'radius of curvature equal to twice the focal length small apertures', quote: 'the radius of curvature is found to be equal to twice the focal length' },
+  planeImage: { subject: 'physics', search: 'Image formed by a plane mirror always virtual and erect size equal to object', quote: 'Image formed by a plane mirror is always virtual and erect. The size of the image is equal to that of the object' },
+  faceLarger: { subject: 'physics', search: 'uses of concave mirrors shaving mirrors larger image of the face', quote: 'shaving mirrors to see a larger image of the face' },
+  solarFurnace: { subject: 'physics', search: 'large concave mirrors concentrate sunlight heat solar furnaces', quote: 'Large concave mirrors are used to concentrate sunlight to produce heat in solar furnaces' },
+  convexSmall: { subject: 'physics', search: 'convex mirrors rear-view erect though diminished image', quote: 'they always give an erect, though diminished, image' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

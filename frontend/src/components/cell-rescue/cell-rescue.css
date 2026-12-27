@@ -249,7 +249,7 @@
   /* each step and each key has its own ink; names in a student's handwriting */
   .is-swim { --cr-step: #0f6b80; } .is-pore { --cr-step: #2c7a36; } .is-materials { --cr-step: #b04318; } .is-light { --cr-step: #8f5b00; } .is-reaction { --cr-step: #8a2f7d; }
   .is-ice { --cr-step: #0f6b80; } .is-power { --cr-step: #8f5b00; } .is-split { --cr-step: #b04318; } .is-pipe { --cr-step: #2c7a36; } .is-home { --cr-step: #8a2f7d; }
-  .is-rope { --cr-step: #2f4f8f; } .is-walk { --cr-step: #6a5a44; } .is-jars { --cr-step: #2c7a36; } .is-wave { --cr-step: #a8650f; } .is-view { --cr-step: #0f6b80; }
+  .is-rope { --cr-step: #2f4f8f; } .is-walk { --cr-step: #6a5a44; } .is-jars { --cr-step: #2c7a36; } .is-mirror { --cr-step: #14688f; } .is-wave { --cr-step: #a8650f; } .is-view { --cr-step: #0f6b80; }
   .is-grab { --cr-step: #b04318; } .is-dash { --cr-step: #2c7a36; } .is-drop { --cr-step: #a12c4b; } .is-pause { --cr-step: #5b3a9a; }
   .cr-how b, .cr-panel b { font-family: var(--font-hand); font-weight: 700; color: var(--cr-step); }
   .cr-how li b { font-size: 1.28rem; line-height: 1.25; } .cr-how li p { font-family: var(--font-hand); font-size: 1rem; line-height: 1.36; }

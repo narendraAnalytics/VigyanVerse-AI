@@ -4,16 +4,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Check, DoorOpen, Eye, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, Wind, X, Square, Zap } from 'lucide-react';
+import { Check, DoorOpen, Droplets, Eye, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, Wind, X, Square, Zap } from 'lucide-react';
 import { closeGame, gameDrawn } from '@/lib/cell-rescue-store';
 import { isLowPower } from '@/lib/device';
 import { AIR_OPEN, AIR_PROBLEMS, AIR_STEPS, pct, STAGE } from '@/lib/moon-air';
+import { ICE_OPEN, ICE_PROBLEMS, ICE_STAGE, ICE_STEPS } from '@/lib/moon-ice';
 import { MOON_LESSON } from '@/lib/moon-lesson';
 import { POWER_STEPS, PROBLEMS } from '@/lib/moon-power';
-import { moonHud, VIEWS, type View } from '@/lib/moon-store';
+import { moonHud, VIEWS, type StageWords, type View } from '@/lib/moon-store';
 import { useStore } from '@/lib/store';
 import { AirLearned, FilterPanel, JarTable, LitmusTable } from './AirPanel';
 import { MoonEngine } from './engine';
+import { HelmetTable, IceLearned, MachinePanel, MirrorTable } from './IcePanel';
 import { CircuitMap, Coach, Learned } from './PowerPanel';
 import './moon.css';
 
@@ -62,8 +64,8 @@ function Round({ again }: { again: () => void }) {
   // after part 8 the student can hide the card; key B plays the lesson again and brings it back
   const over = !!hud.talk?.over;
   useEffect(() => { if (!over) setHidden(false); }, [over]);
-  const inside = hud.part === 'base', air = inside ? hud.air : null, job = inside ? null : hud.job, doing = air ?? job, back = () => root.current?.focus({ preventScroll: true }); // the keys work again after a click
-  const space = hud.part === 'space', talk = space || inside || (over && hidden) || (job && !hud.talk?.on) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
+  const inside = hud.part === 'base', air = inside ? hud.air : null, ice = inside ? null : hud.ice, job = inside ? null : hud.job, doing = air ?? ice ?? job, back = () => root.current?.focus({ preventScroll: true }); // the keys work again after a click
+  const space = hud.part === 'space', talk = space || inside || (over && hidden) || ((job || ice) && !hud.talk?.on) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
   const key = (label: string, codes: string[], wide = false) => <kbd className={clsx(wide && 'is-wide', codes.some((c) => down.has(c)) && 'is-down')}>{label}</kbd>;
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.(); };
   const task = space
@@ -77,7 +79,7 @@ function Round({ again }: { again: () => void }) {
 
       <header className="mw-title">
         <p className="mw-name">Lunar Mission</p>
-        <p className="mw-part">{space ? 'Part 1 · Outside the station' : inside ? 'Mission 2 · Clean air' : job ? 'Mission 1 · Power' : 'Part 2 · On the Moon'}</p>
+        <p className="mw-part">{space ? 'Part 1 · Outside the station' : inside ? 'Mission 2 · Clean air' : ice ? 'Mission 3 · Water from ice' : job ? 'Mission 1 · Power' : 'Part 2 · On the Moon'}</p>
       </header>
       {job && (
         <div className="mw-side">
@@ -92,6 +94,15 @@ function Round({ again }: { again: () => void }) {
           {air.step === 'proof' && <LitmusTable air={air} />}
           {(air.step === 'jars' || air.step === 'found' || (air.step === 'fit' && !air.slot)) && <JarTable air={air} onPump={air.step === 'jars' ? () => { engine.current?.power(); back(); } : undefined} />}
           {(air.slot || air.fan) && <FilterPanel air={air} onFan={air.step === 'fit' || air.step === 'proof' ? () => { engine.current?.power(); back(); } : undefined} />}
+        </div>
+      )}
+
+      {ice && playing && (
+        <div className="mw-side is-tall">
+          <Coach name="Mission 3" steps={ICE_STEPS} step={ice.step} problem={ICE_PROBLEMS[ice.step]} solved={ice.step === 'done'} job={ice} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />
+          {(ice.step === 'mirrors' || ice.step === 'found') && <MirrorTable ice={ice} />}
+          {ice.step === 'proof' && <HelmetTable ice={ice} />}
+          {(['aim', 'focus', 'melt', 'half'].includes(ice.step) || ice.on !== null) && <MachinePanel ice={ice} onCover={ice.step === 'proof' ? () => { engine.current?.power(); back(); } : undefined} />}
         </div>
       )}
 
@@ -140,19 +151,20 @@ function Round({ again }: { again: () => void }) {
         </div>
       )}
 
-      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a mission: E takes or plugs in a cable, the air hose or a filter, X puts it back, Q is the power switch, the pump or the fan, Enter goes on. At a beaker E dips the red litmus paper and X the blue one.'}>
+      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a mission: E takes or plugs in a cable, the air hose or a filter, X puts it back, Q is the power switch, the pump or the fan, Enter goes on. At a beaker E dips the red litmus paper and X the blue one. At a wheel E holds it or lets go, A and D turn it, and Q opens the cover of the mirror.'}>
         <div className="mw-wasd">
           <div>{key('W', ['KeyW', 'ArrowUp'])}</div>
           <div>{key('A', ['KeyA', 'ArrowLeft'])}{key('S', ['KeyS', 'ArrowDown'])}{key('D', ['KeyD', 'ArrowRight'])}</div>
-          <small>{hud.ride ? 'Drive' : space && !stood ? 'Fly' : 'Walk'}</small>
+          <small>{hud.ride ? 'Drive' : ice?.hold ? 'A D: turn the wheel' : space && !stood ? 'Fly' : 'Walk'}</small>
         </div>
         <div className="mw-more">
           {!inside && <p>{key('Space', ['Space'], true)}<small>{hud.ride ? 'Brake' : stood ? 'Push off' : space ? 'Up' : 'Jump'}</small></p>}
           {space
             ? <><p>{key('C', ['KeyC'])}<small>Down</small></p><p>{key('X', ['KeyX'])}<small>Stop</small></p></>
             : hud.ride || inside ? null : <p>{key('Shift', ['ShiftLeft', 'ShiftRight'], true)}<small>Long hops</small></p>}
-          {!space && !inside && <p className={clsx(!(job && job.step !== 'done' ? job.prompt?.e : hud.near) && 'is-dim')}>{key('E', ['KeyE'])}<small>{hud.ride ? 'Get off' : job && job.step !== 'done' ? 'Cable' : 'Buggy'}</small></p>}
+          {!space && !inside && <p className={clsx(!(ice ? ice.prompt?.e : job && job.step !== 'done' ? job.prompt?.e : hud.near) && 'is-dim')}>{key('E', ['KeyE'])}<small>{hud.ride ? 'Get off' : ice ? 'Use' : job && job.step !== 'done' ? 'Cable' : 'Buggy'}</small></p>}
           {air && <><p className={clsx(!air.prompt?.e && 'is-dim')}>{key('E', ['KeyE'])}<small>Use</small></p><p className={clsx(!air.prompt?.x && 'is-dim')}>{key('X', ['KeyX'])}<small>{air.step === 'proof' && !air.hold ? 'Blue paper' : 'Put back'}</small></p><p className={clsx(!['jars', 'fit', 'proof'].includes(air.step) && 'is-dim')}>{key('Q', ['KeyQ'])}<small>{air.step === 'fit' || air.step === 'proof' ? 'Fan' : 'Pump'}</small></p></>}
+          {ice?.step === 'proof' && <p className={clsx(!ice.prompt?.q && 'is-dim')}>{key('Q', ['KeyQ'])}<small>Cover</small></p>}
           <p>{key('F', ['KeyF'])}<small>Wave</small></p>
           {!space && !inside && hud.talk && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
           <p className="mw-hint">Drag the mouse to look around</p>
@@ -162,17 +174,17 @@ function Round({ again }: { again: () => void }) {
       {playing && hud.goal >= 0 && !doing && task && <p className="mw-task"><span aria-hidden />{task}</p>}
       {playing && doing && !hud.ride && (
         <div className="mw-do">
-          {doing.prompt && <p className="mw-press">{doing.prompt.e && <span><kbd>E</kbd> {doing.prompt.e}</span>}{doing.prompt.x && <span><kbd>X</kbd> {doing.prompt.x}</span>}</p>}
+          {doing.prompt && <p className="mw-press">{doing.prompt.e && <span><kbd>E</kbd> {doing.prompt.e}</span>}{doing.prompt.x && <span><kbd>X</kbd> {doing.prompt.x}</span>}{ice?.prompt?.q && <span><kbd>Q</kbd> {ice.prompt.q}</span>}</p>}
           {doing.tip && <p key={doing.tip} className="mw-tip" role="status"><Lightbulb aria-hidden />{doing.tip}</p>}
         </div>
       )}
-      {playing && !space && !inside && !hud.ride && hud.near && (!job || job.step === 'done') && <p className="mw-press"><kbd>E</kbd> Get on the buggy</p>}
+      {playing && !space && !inside && !hud.ride && hud.near && (!job || job.step === 'done') && (!ice || ice.step === 'done') && <p className="mw-press"><kbd>E</kbd> Get on the buggy</p>}
       {playing && space && <button type="button" className="mw-skip" onClick={() => engine.current?.skip()}>Go to the Moon ›</button>}
       {playing && !space && !doing && <button type="button" className="mw-skip" onClick={() => { engine.current?.startJob(); back(); }}>Go to Mission 1: Power ›</button>}
 
       <div className={clsx('mw-map', inside && 'is-off')} aria-hidden><span ref={needle} className="mw-needle"><i>N</i></span><span className="mw-me" /><span ref={blip} className="mw-blip" /></div>
 
-      <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade} role="status">{hud.stage ? <Stage /> : <p>{hud.fade}</p>}</div>
+      <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade} role="status">{hud.stage ? <Stage words={hud.stage} /> : <p>{hud.fade}</p>}</div>
 
       {hud.phase === 'ready' && (
         <div className="mw-intro">
@@ -185,11 +197,13 @@ function Round({ again }: { again: () => void }) {
               <li><b>2</b><p><strong>Walk and drive on the Moon</strong><span>High jumps, footprints that stay and a Moon buggy</span></p></li>
               <li><b><Zap aria-hidden /></b><p><strong>Mission 1: Power for the base</strong><span>Join real circuits: series and parallel</span></p></li>
               <li><b><Wind aria-hidden /></b><p><strong>Mission 2: Clean air</strong><span>Opens when Mission 1 is complete</span></p></li>
+              {ICE_OPEN && <li><b><Droplets aria-hidden /></b><p><strong>Mission 3: Water from ice</strong><span>Opens when Mission 2 is complete</span></p></li>}
             </ol>
             <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
             <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
             {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Mission 1</button>}
             {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Mission 2</button>}
+            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startIce(); back(); }}>Go straight to Mission 3</button>}
             <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
           </div>
           <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
@@ -211,9 +225,17 @@ function Round({ again }: { again: () => void }) {
       )}
       {hud.phase === 'done' && air && (
         <AirLearned air={air}>
-          <button type="button" className="mw-go" onClick={() => { engine.current?.startAir(); back(); }}><RotateCcw /> Do Mission 2 again</button>
+          {ICE_OPEN && <p className="mw-nextup"><Droplets aria-hidden /><span><b>Next · {ICE_STAGE.next}</b>{ICE_STAGE.why}</span></p>}
+          {ICE_OPEN && <button type="button" className="mw-go" onClick={() => { engine.current?.startIce(); back(); }}><DoorOpen /> Start Mission 3</button>}
+          <button type="button" className={ICE_OPEN ? 'mw-ghost' : 'mw-go'} onClick={() => { engine.current?.startAir(); back(); }}><RotateCcw /> Do Mission 2 again</button>
           <button type="button" className="mw-ghost" onClick={() => { engine.current?.explore(); back(); }}><Play /> Look around</button>
         </AirLearned>
+      )}
+      {hud.phase === 'done' && ice && (
+        <IceLearned ice={ice}>
+          <button type="button" className="mw-go" onClick={() => { engine.current?.startIce(); back(); }}><RotateCcw /> Do Mission 3 again</button>
+          <button type="button" className="mw-ghost" onClick={() => { engine.current?.explore(); back(); }}><Play /> Look around</button>
+        </IceLearned>
       )}
       {hud.phase === 'done' && !doing && (
         <Card eyebrow="You reached the base" title="But the base is dark">
@@ -233,16 +255,16 @@ function Round({ again }: { again: () => void }) {
   );
 }
 
-/** Mission 1 is done, Mission 2 begins. */
-function Stage() {
+/** One mission is done, the next one begins. */
+function Stage({ words }: { words: StageWords }) {
   return (
     <div className="mw-stage">
-      <p className="mw-stage-done"><Check aria-hidden />{STAGE.done}</p>
-      <h2>{STAGE.cheer}</h2>
+      <p className="mw-stage-done"><Check aria-hidden />{words.done}</p>
+      <h2>{words.cheer}</h2>
       <i aria-hidden />
       <small>Now</small>
-      <h3>{STAGE.next}</h3>
-      <p>{STAGE.why}</p>
+      <h3>{words.next}</h3>
+      <p>{words.why}</p>
     </div>
   );
 }

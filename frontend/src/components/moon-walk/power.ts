@@ -214,6 +214,8 @@ export class PowerJob {
     this.off(); this.wires.forEach((w) => this.drop(w.id)); this.wires = []; this.let(); this.broken = null; this.line = []; this.side = []; this.tries = this.wake = 0; this.moon.wake(0);
     this.go('cables');
   }
+  /** The student goes on to another mission: the machines stay as they are, the lamps of the yard go off. */
+  end(): void { this.act = null; this.active = this.shot = false; this.lights.visible = false; this.lit(this.spare, false); this.let(); this.reels.visible = false; moonHud.set({ job: null }); }
   private get ids(): MachineId[] { return this.step === 'pump' || this.step === 'done' ? [...THREE_ONES, 'pump'] : THREE_ONES; }
   private get wiring(): boolean { return this.step === 'line' || this.step === 'full' || this.step === 'pump'; }
   /** the job needs the hands: E is for the cables, not for the buggy */

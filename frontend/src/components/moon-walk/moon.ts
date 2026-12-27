@@ -12,6 +12,8 @@ export const SPAWN = new THREE.Vector3(0, 0, 4);
 export const MODULE = new THREE.Vector3(10, 0, -34);
 /** job 1: the middle of the power yard */
 export const YARD = new THREE.Vector3(-1, 0, -25);
+/** mission 3: the middle of the ice yard. The low Sun shines on it from the west (-x), through a gap in the hills */
+export const ICE = new THREE.Vector3(20, 0, -14);
 export const FLAG = new THREE.Vector3(2.7, 0, -3.2);
 export const MOON_GOALS = [
   { at: new THREE.Vector3(-1.5, 0, -8), name: 'Yellow light' },
@@ -25,6 +27,8 @@ interface Crater { x: number; z: number; r: number; d: number }
 interface Block { x: number; z: number; r: number; hx?: number; hz?: number; turn?: number; top?: number }
 /** half the width of the astronaut, arms and all */
 const GIRTH = 0.4;
+/** What stands out of that circle: the backpack, the elbows, and the helmet when he leans forwards (to the side, forwards, how thick). */
+const PARTS = [[0, -0.27, 0.34], [0.46, 0.1, 0.2], [-0.46, 0.1, 0.2], [0.42, 0.34, 0.14], [-0.42, 0.34, 0.14], [0, 0.2, 0.28]] as const;
 
 export class MoonScene {
   readonly scene = new THREE.Scene();
@@ -34,6 +38,10 @@ export class MoonScene {
   private banner: THREE.Object3D | null = null;
   private readonly craters: Crater[] = [];
   private readonly blocks: Block[] = [];
+  private readonly part = new THREE.Vector3();
+  private readonly still = new THREE.Vector3();
+  /** A glove that swings stays out of the machines: the arm bends. */
+  readonly clear = (glove: THREE.Vector3): void => { this.collide(glove, this.still.set(0, 0, 0), 0.2); };
   /** the same big things as round shapes: only for the eye, which must not go inside them */
   readonly solids = new Solids();
   /** the parked buggy, for a walker */
@@ -51,6 +59,11 @@ export class MoonScene {
   private readonly beacon: THREE.Group;
   /** the way to the sun, and the things that change when it is low */
   private readonly toSun = SUN_MOON.clone();
+  private land!: THREE.Mesh;
+  /** the soft light of the sky now */
+  soft = 0.55;
+  /** a soft light from the eye, for the ice yard: the low Sun lights only one side of everything */
+  front = 0;
   readonly hemi = new THREE.HemisphereLight('#4a5a7e', '#62646a', 0.55);
   private disc!: THREE.Mesh;
   private earth!: THREE.MeshStandardMaterial;
@@ -74,7 +87,7 @@ export class MoonScene {
       const rad = 1.2 + r() * r() * r() * 17, x = (r() - 0.5) * 220, z = (r() - 0.5) * 220;
       if (Math.hypot(x, z - 4) < rad * 1.6 + 12 || Math.hypot(x - MODULE.x, z - MODULE.z) < rad * 1.6 + 16) continue;
       const d = rad * (0.14 + r() * 0.1);
-      if (Math.hypot(x - YARD.x, z - YARD.z) > rad * 1.6 + 10) this.craters.push({ x, z, r: rad, d });
+      if (Math.hypot(x - YARD.x, z - YARD.z) > rad * 1.6 + 10 && Math.hypot(x - ICE.x, z - ICE.z) > rad * 1.6 + 12) this.craters.push({ x, z, r: rad, d });
     }
     this.blocks.push(this.parked);
     this.lay();
@@ -110,7 +123,7 @@ export class MoonScene {
 
   /** The height of the ground, the same for what is drawn and for what is walked on. */
   height(x: number, z: number): number {
-    const flat = smooth((Math.hypot(x, z - 4) - 7) / 16) * smooth((Math.hypot(x - MODULE.x, z - MODULE.z) - 9) / 9) * smooth((Math.hypot(x - YARD.x, z - YARD.z) - 9) / 8);
+    const flat = smooth((Math.hypot(x, z - 4) - 7) / 16) * smooth((Math.hypot(x - MODULE.x, z - MODULE.z) - 9) / 9) * smooth((Math.hypot(x - YARD.x, z - YARD.z) - 9) / 8) * smooth((Math.hypot(x - ICE.x, z - ICE.z) - 11) / 8);
     let h = ((noise(x / 34, z / 34) - 0.5) * 4.6 + (noise(x / 11, z / 11) - 0.5) * 1.1) * flat + (noise(x / 2.7, z / 2.7) - 0.5) * 0.17;
     for (const c of this.craters) {
       const d = Math.hypot(x - c.x, z - c.z) / c.r;
@@ -119,7 +132,8 @@ export class MoonScene {
       h += c.d * 0.34 * Math.exp(-((d - 1.04) * (d - 1.04)) / 0.06); // the raised rim
     }
     // hills far away close the horizon
-    const far = smooth((Math.hypot(x, z) - 70) / 50);
+    let far = smooth((Math.hypot(x, z) - 70) / 50);
+    const west = ICE.x - x; if (far && west > 40) far *= 1 - 0.95 * smooth((0.34 - Math.abs(z - ICE.z) / west) / 0.16); // the gap for the low Sun
     return h + far * (noise(x / 27 + 9, z / 27) * 17 + noise(x / 9, z / 9) * 3);
   }
 
@@ -166,7 +180,7 @@ export class MoonScene {
       }
     };
     const map = canvasTexture(512, 512, paint(false), true, 44), bumpMap = canvasTexture(512, 512, paint(true), false, 44);
-    add(this.scene, geo, std('#c2c4c8', 0.97, 0, { map, bumpMap, bumpScale: 2.2, vertexColors: true }), { cast: true });
+    this.land = add(this.scene, geo, std('#c2c4c8', 0.97, 0, { map, bumpMap, bumpScale: 2.2, vertexColors: true }), { cast: true });
   }
 
   private rocks(r: () => number): void {
@@ -197,6 +211,7 @@ export class MoonScene {
           if (clear) break;
         }
         if (Math.hypot(x - YARD.x, z - YARD.z) < 11 + k) k = 0.0001; // the yard is cleared
+        if (Math.hypot(x - ICE.x, z - ICE.z) < 12 + k || (k > 0.4 && x < ICE.x && x > ICE.x - 60 && Math.abs(z - ICE.z) < 5 + k)) k = 0.0001; // no stone in the ice yard, and no rock in its sunlight
         o.position.set(x, this.height(x, z) + k * 0.18, z); o.rotation.set(r() * 0.5, r() * 7, r() * 0.5); o.scale.setScalar(k); o.updateMatrix();
         m.setMatrixAt(i, o.matrix);
         if (k > 0.2) this.blocks.push({ x, z, r: k * 0.85, top: k * 0.75 });
@@ -340,15 +355,32 @@ export class MoonScene {
 
   /** The sun is low behind the hills: long shadows, a dark base, and the light of the Earth. */
   dusk(on: boolean): void {
+    this.land.castShadow = true; this.front = 0;
     this.fill.visible = !on; // one lamp less to reckon with: in the dark the sky does its work
     if (on) this.toSun.set(0.82, 0.1, 0.55).normalize(); else this.toSun.copy(SUN_MOON);
     this.disc.position.copy(this.toSun).multiplyScalar(650);
     this.sun.intensity = on ? 0.42 : 3.5; this.sun.color.set(on ? '#ffd7a6' : '#fffbf4');
-    this.scene.environmentIntensity = on ? 0.15 : 0.3; this.hemi.intensity = on ? 0.72 : 0.55; this.hemi.color.set(on ? '#5f7fc0' : '#4a5a7e'); this.hemi.groundColor.set(on ? '#30343f' : '#62646a');
+    this.scene.environmentIntensity = on ? 0.15 : 0.3; this.hemi.intensity = this.soft = on ? 0.72 : 0.55; this.hemi.color.set(on ? '#5f7fc0' : '#4a5a7e'); this.hemi.groundColor.set(on ? '#30343f' : '#62646a');
     this.earth.emissive.set(on ? '#ffffff' : '#0c1a33'); this.earth.emissiveMap = on ? this.earth.map : null; this.earth.emissiveIntensity = on ? 0.6 : 0.4; this.earth.needsUpdate = true;
+  }
+  /** Near the pole: the Sun stands just above the ground all day. Bright on one side, with very long shadows. */
+  pole(): void {
+    this.dusk(true); this.land.castShadow = false; // the ground is lit almost from the side: its own small hills would darken all of it
+    this.toSun.set(-1, 0.09, 0).normalize(); this.disc.position.copy(this.toSun).multiplyScalar(650);
+    this.sun.intensity = 3.4; this.sun.color.set('#fff0d8');
+    this.scene.environmentIntensity = 0.26; this.hemi.intensity = this.soft = 1.25; this.front = 0.95; this.fill.visible = true; this.hemi.color.set('#8fa3d0'); this.hemi.groundColor.set('#4d4a45');
   }
   /** Power in the module: its windows and the door light come on, 0 to 1. */
   wake(k: number): void { this.windows.emissiveIntensity = 0.04 + k * 1.9; this.door.intensity = k * 26; }
+
+  /** The backpack, the elbows and the helmet stay outside too, also when he turns on the spot. `way` = where he looks. */
+  settle(pos: THREE.Vector3, vel: THREE.Vector3, way: number): void {
+    const c = Math.cos(way), s = Math.sin(way);
+    for (let i = 0; i < 2; i++) for (const [X, Z, r] of PARTS) {
+      const x = pos.x + X * c + Z * s, z = pos.z - X * s + Z * c; this.part.set(x, pos.y, z);
+      this.collide(this.part, vel, r); pos.x += this.part.x - x; pos.z += this.part.z - z;
+    }
+  }
 
   /** Rocks and machines stop the astronaut (not when jumping over a low one). */
   collide(pos: THREE.Vector3, vel: THREE.Vector3, girth = GIRTH, /** lower things do not stop it */ over = 0): boolean {

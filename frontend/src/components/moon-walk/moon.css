@@ -220,11 +220,31 @@
   .mw-air-end { width: min(760px, 100%); } .mw-air-end .mw-circuit { text-align: left; box-shadow: none; animation: none; }
   .mw-air-list { margin: 12px 0 0; padding: 0; list-style: none; text-align: left; } .mw-air-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 2px; border-top: 1px solid rgba(255, 255, 255, 0.09); font-size: 14px; line-height: 1.4; color: #e4ebf9; }
 
+  /* mission 3: mirrors, lines of light and the ice */
+  .mw-light { flex: none; display: block; width: 86px; } .mw-circuit > .mw-light { width: 100%; }
+  .mw-light path { fill: none; } .mw-l-in { stroke: #ffc94a; stroke-width: 1.2; opacity: 0.6; } .mw-l-out { stroke: #ffe08a; stroke-width: 1.5; } .mw-l-mirror { stroke: #dfe9fb; stroke-width: 4; stroke-linecap: round; }
+  .mw-l-rail { stroke: #8fa3c9; stroke-width: 2; } .mw-circuit .mw-light text { font-size: 10px; fill: #b9c8e6; } .mw-l-ice { fill: #cfeaff; stroke: #fff; } .mw-l-ice.is-wet { fill: #4aa3df; }
+  .mw-l-axis { stroke: #8fa3c9; stroke-dasharray: 5 4; } .mw-l-dot { fill: #ff8a6b; } .mw-circuit .mw-light .mw-l-name { font-size: 13px; font-weight: 800; fill: #fff; } .mw-l-size { stroke: #7ff0c8; }
+  .mw-mirrors li { padding: 3px 7px; } .mw-jars li > p.mw-wide { flex: none; text-align: right; } .mw-wide b { color: #ffd574 !important; font-variant-numeric: tabular-nums; } .mw-wide small { font-size: 10px; color: #8fa3c9; }
+  .mw-fine { margin: 7px 2px 0; font-size: 11px; line-height: 1.4; color: #9fb4d6; }
+  .mw-three { display: flex; gap: 6px; margin: 6px 0 0; } .mw-three span { flex: 1; padding: 4px 3px; border-radius: 9px; text-align: center; background: rgba(0, 0, 0, 0.25); } .mw-three small { display: block; font-size: 10px; color: #8fa3c9; } .mw-three b { font-size: 14.5px; color: #8fd8ff; font-variant-numeric: tabular-nums; white-space: nowrap; } .mw-three .is-hot b { color: #ffd574; }
+  .mw-melt { margin: 7px 0 0; } .mw-melt i { background: #dcefff; } .mw-melt em { background: linear-gradient(90deg, #1d6fb5, #4aa3df); } .mw-melt b:first-child { color: #6fc0f5; }
+  .mw-helmets ul { display: flex; gap: 6px; } .mw-jars.mw-helmets li { flex: 1; flex-direction: column; gap: 3px; margin: 0; padding: 5px 2px; background: rgba(0, 0, 0, 0.22); font-size: 12px; color: #dfe8fa; } .mw-helmets li b { color: #ffd574; }
+  .mw-helmets i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #0a0e18; border: 1.5px solid #a9b8d6; } .mw-helmets i[class*='is-']::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(180deg, #ece8df 30%, #f1b944 34% 70%, #ece8df 74%); } .mw-helmets i.is-concave::after { width: 21px; height: 21px; } .mw-helmets i.is-convex::after { width: 9px; height: 9px; }
+  /* one line when a mirror is on the machine; and no panel is ever cut off at the bottom: in a very low window the left side scrolls */
+  .mw-helmets.is-line { display: flex; align-items: center; gap: 9px; padding: 5px 9px; } .mw-helmets.is-line header { flex: none; font-size: 10px; letter-spacing: 0.04em; } .mw-helmets.is-line header span, .mw-helmets.is-line i { display: none; }
+  .mw-helmets.is-line ul { flex: 1; margin: 0; gap: 4px; } .mw-helmets.is-line li { flex: 1 1 auto; flex-direction: row; justify-content: center; gap: 4px; padding: 4px 3px; font-size: 11px; white-space: nowrap; } .mw-helmets.is-line li b { font-size: 12px; }
+  .mw-side.is-tall { align-content: start; grid-template-columns: minmax(0, 1fr); max-height: calc(100% - 106px); overflow: hidden auto; scrollbar-width: none; border-radius: 18px; } .mw-side.is-tall > * { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09); }
+  .mw-ruler { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14px; } .mw-ruler th, .mw-ruler td { padding: 8px 4px; text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #eaf0fb; } .mw-ruler thead th { border: 0; font-size: 11.5px; color: #9fb4d6; } .mw-ruler td:nth-child(3) { color: #7ff0c8; font-weight: 700; } .mw-ruler td:last-child { color: #ffd574; }
+  .mw-warn { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 0; padding: 7px 12px; border-radius: 11px; text-align: left; font-size: 13px; color: #ffd9cf; background: rgba(255, 138, 107, 0.12); border: 1px solid rgba(255, 138, 107, 0.4); }
+
   @media (max-height: 800px) { .mw.has-job .mw-keys { display: none; } }
   @media (max-height: 660px) {
     .mw.has-job .mw-title { top: 12px; padding: 6px 14px; } .mw.has-job .mw-name { display: none; } .mw.has-job .mw-part { margin: 0; }
     .mw-side { top: 50px; gap: 8px; } .mw-coach { padding: 8px 12px 10px; } .mw-problem { margin-top: 6px; padding: 5px 10px 6px; } .mw-problem b { font-size: 13px; }
     .mw-coach > p { margin-top: 6px; font-size: 12.5px; line-height: 1.42; } .mw-coach footer { margin-top: 7px; } .mw-hint-btn, .mw-next, .mw-switch, .mw-clear { padding: 5px 11px; font-size: 12px; }
+    .mw-side.is-tall { gap: 6px; max-height: calc(100% - 58px); }
+    .mw-side .mw-fine, .mw-side .mw-helmets i, .mw-side .mw-melt.is-dry { display: none; } .mw-side .mw-light { max-height: 84px; }
     .mw-circuit { padding: 7px 12px 9px; } .mw-circuit > svg { width: 84%; margin: 3px auto 2px; }
   }
 
