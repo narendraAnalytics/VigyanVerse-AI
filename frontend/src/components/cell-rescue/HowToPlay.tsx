@@ -4,6 +4,8 @@
 // the book's right page and in the game's pause box. No three.js here: the book page must stay light.
 import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
+import { Lightbulb } from 'lucide-react';
+import { GAMES_COPY } from '@/lib/games-copy';
 import type { Step } from '@/lib/cell-rescue-store';
 import type { OxygenStep } from '@/lib/oxygen-store';
 import type { RaceStep } from '@/lib/race-store';
@@ -68,7 +70,7 @@ const ART: Record<'circuit' | 'jars' | 'mirror' | 'kidney' | 'odd' | 'medicine' 
   reaction: <><path d="M41 12 L59 22 V42 L41 52 L23 42 V22 Z" fill="#ffe9a8" stroke={ink} strokeWidth="2" />{[[41, 12], [59, 42], [41, 52], [23, 42], [23, 22]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="4.6" fill="#4a5163" />)}<circle cx="59" cy="22" r="4.6" fill={red} /></>,
 };
 
-type How = { id: keyof typeof ART; art?: keyof typeof ART; title: string; todo: string; /** what stands there until the student has reached this job */ closed?: { title: string; todo: string } };
+type How = { id: keyof typeof ART; art?: keyof typeof ART; title: string; todo: string; /** the hand-written note: concepts, never an answer of the game */ learn?: { subject: string; lines: string[] }; /** what stands there until the student has reached this job */ closed?: { title: string; todo: string } };
 const CELL_HOW: How[] = [
   { id: 'swim', title: 'Swim to the ring', todo: 'You drive a tiny probe inside a leaf cell. Use W A S D to reach the ring of light.' },
   { id: 'pore', title: 'Open the pore', todo: 'Go left to the xylem, the big water tube. Press Space to grab water. Give 2 loads to each guard cell: they swell and the pore opens.' },
@@ -109,12 +111,12 @@ const BUG_HOW: How[] = [
   { id: 'chain', title: 'Break the chain', todo: 'The strong ones travel from one place to the next. How can you close their ways without any medicine?' },
 ];
 const MOON_HOW: How[] = [
-  { id: 'rope', title: 'Float on a rope', todo: 'You stand on the porch of a space station. Push off, fly to the handrail light, check the antenna, then come back to the hatch.' },
-  { id: 'walk', title: 'Walk on the Moon', todo: 'Walk to the yellow light and jump inside it. Then get on the Moon buggy and drive to the research module.' },
-  { id: 'power', art: 'circuit', title: 'Mission 1: Power', todo: 'The base is dark. Join the solar tower to the lamp, the heater and the radio with cables. Test your circuit, and find out how to give every machine its full power.' },
-  { id: 'jars', title: 'Mission 2: Clean air', todo: 'Opens when Mission 1 is complete. Carbon dioxide is rising inside the base. Test three jars, choose a filter for the air cleaner, and use litmus paper to be sure.' },
-  { id: 'mirror', title: 'Mission 3: Water from ice', todo: 'Opens when Mission 2 is complete. The crew has only ice, at −160 °C. Test three mirrors, turn a big mirror to the Sun, and find the place where the ice melts.' },
-  ...(WATER_OPEN ? [{ id: 'kidney', title: 'Mission 4: Clean the water', todo: 'Opens when Mission 3 is complete. Used water holds useful things and a waste. Run a machine that works like a kidney, and find out what must go back and what must leave.' } as How] : []),
+  { id: 'rope', title: 'Float on a rope', learn: { subject: 'Space', lines: ['why you keep moving when nothing slows you', 'how to stop in space'] }, todo: 'You stand on the porch of a space station. Push off, fly to the handrail light, check the antenna, then come back to the hatch.' },
+  { id: 'walk', title: 'Walk on the Moon', learn: { subject: 'Space', lines: ['why you jump higher on the Moon', 'why its sky is black in the daytime', 'what India’s Moon missions found'] }, todo: 'Walk to the yellow light and jump inside it. Then get on the Moon buggy and drive to the research module.' },
+  { id: 'power', art: 'circuit', title: 'Mission 1: Power', learn: { subject: 'Physics', lines: ['how voltage is shared in a circuit', 'how series and parallel differ', 'what a short circuit is'] }, todo: 'The base is dark. Join the solar tower to the lamp, the heater and the radio with cables. Test your circuit, and find out how to give every machine its full power.' },
+  { id: 'jars', title: 'Mission 2: Clean air', learn: { subject: 'Chemistry', lines: ['what acids, bases and salts do', 'how to take carbon dioxide out of the air', 'how to test with litmus paper'] }, todo: 'Opens when Mission 1 is complete. Carbon dioxide is rising inside the base. Test three jars, choose a filter for the air cleaner, and use litmus paper to be sure.' },
+  { id: 'mirror', title: 'Mission 3: Water from ice', learn: { subject: 'Physics', lines: ['how flat and curved mirrors differ', 'what the principal focus is', 'what focal length means'] }, todo: 'Opens when Mission 2 is complete. The crew has only ice, at −160 °C. Test three mirrors, turn a big mirror to the Sun, and find the place where the ice melts.' },
+  ...(WATER_OPEN ? [{ id: 'kidney', title: 'Mission 4: Clean the water', learn: { subject: 'Biology', lines: ['how a kidney filters the blood', 'what the body takes back, and what leaves', 'how an artificial kidney works'] }, todo: 'Opens when Mission 3 is complete. Used water holds useful things and a waste. Run a machine that works like a kidney, and find out what must go back and what must leave.' } as How] : []),
 ];
 /** A closed letter: this job must not tell yet what it is. */
 const CLOSED = <><rect x="11" y="13" width="60" height="39" rx="4" fill="#fff3d6" stroke={ink} strokeWidth="1.6" /><path d="M12 15 L41 37 L70 15" fill="none" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" /><circle cx="41" cy="37" r="8" fill={red} stroke={ink} strokeWidth="1.2" /><path d="M38.6 35 q0 -2.6 2.6 -2.6 t2.4 2.4 q0 1.8 -2.4 2.6 v1.2 M41.2 40.6 v.6" fill="none" stroke="#fff3d6" strokeWidth="1.6" strokeLinecap="round" /></>;
@@ -130,6 +132,8 @@ export function HowSteps({ now, small, mission = 1, trail }: { /** mission 4: to
           <li key={h.id} className={clsx(`is-${h.id}`, now === h.id && 'is-now')}>
             <svg viewBox="0 0 82 64" aria-hidden>{shut ? CLOSED : ART[h.art ?? h.id]}</svg>
             <p><b>{title.startsWith('Mission ') ? '' : `${i + 1}. `}{title}</b>{todo}</p>
+            {h.learn && !small && <><button type="button" className="cr-learn-tag" aria-describedby={`learn-${h.id}`} aria-label={`What you learn: ${title}`}><Lightbulb aria-hidden />What you learn</button>
+              <div id={`learn-${h.id}`} className="cr-learn"><b>{GAMES_COPY.learn} <small>{h.learn.subject}</small></b><ul>{h.learn.lines.map((t) => <li key={t}>{t}</li>)}</ul></div></>}
           </li>
         );
       })}
@@ -183,7 +187,7 @@ export function Tips({ mission = 1 }: { mission?: number }) {
     <ul className="cr-tips">
       <li><b>Lost?</b> The yellow label and the round map show the next place.</li>
       <li><b>Short of time?</b> Outside the station, “Go to the Moon” takes you there at once.</li>
-      <li><b>No time limit.</b> Missions 1, 2 and 3 are open: complete one, then the next one begins. More missions on the Moon come next.</li>
+      <li><b>No time limit.</b> There are four missions in the Moon base: complete one, then the next one begins.</li>
     </ul>
   );
   if (mission === 2) return (

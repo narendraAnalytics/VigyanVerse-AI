@@ -249,7 +249,7 @@
   /* each step and each key has its own ink; names in a student's handwriting */
   .is-swim { --cr-step: #0f6b80; } .is-pore { --cr-step: #2c7a36; } .is-materials { --cr-step: #b04318; } .is-light { --cr-step: #8f5b00; } .is-reaction { --cr-step: #8a2f7d; }
   .is-ice { --cr-step: #0f6b80; } .is-power { --cr-step: #8f5b00; } .is-split { --cr-step: #b04318; } .is-pipe { --cr-step: #2c7a36; } .is-home { --cr-step: #8a2f7d; }
-  .is-rope { --cr-step: #2f4f8f; } .is-walk { --cr-step: #6a5a44; } .is-jars { --cr-step: #2c7a36; } .is-mirror { --cr-step: #14688f; } .is-wave { --cr-step: #a8650f; } .is-view { --cr-step: #0f6b80; }
+  .is-kidney { --cr-step: #8a2f7d; } .is-rope { --cr-step: #2f4f8f; } .is-walk { --cr-step: #6a5a44; } .is-jars { --cr-step: #2c7a36; } .is-mirror { --cr-step: #14688f; } .is-wave { --cr-step: #a8650f; } .is-view { --cr-step: #0f6b80; }
   .is-grab { --cr-step: #b04318; } .is-dash { --cr-step: #2c7a36; } .is-drop { --cr-step: #a12c4b; } .is-pause { --cr-step: #5b3a9a; }
   .cr-how b, .cr-panel b { font-family: var(--font-hand); font-weight: 700; color: var(--cr-step); }
   .cr-how li b { font-size: 1.28rem; line-height: 1.25; } .cr-how li p { font-family: var(--font-hand); font-size: 1rem; line-height: 1.36; }
@@ -288,7 +288,15 @@
   .cr-learn li { position: relative; padding-left: 22px; white-space: nowrap; }
   .cr-learn li::before { content: ''; position: absolute; left: 3px; top: 0.3em; width: 6px; height: 11px; border: solid currentColor; border-width: 0 2.4px 2.4px 0; border-radius: 1px; rotate: 40deg; }
   .cr-missions > li:has(> button:hover) .cr-learn, .cr-missions > li:has(> button:focus-visible) .cr-learn { opacity: 1; visibility: visible; transform: rotate(-1.5deg); transition-delay: 0.1s; }
-  @media (hover: none) { .cr-learn { display: none; } }
+  @media (hover: none) { .cr-missions .cr-learn { display: none; } }
+  /* the same note on a step of the Lunar Mission, opened by the row (mouse) or by its small tag (finger, keyboard) */
+  .cr-how li:has(.cr-learn) { position: relative; --cr-m: var(--cr-step); row-gap: 3px; } .cr-how li:has(.cr-learn) > svg { grid-row: 1 / span 2; }
+  .cr-learn-tag { justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px 2px 7px; border-radius: 99px; cursor: pointer; font-family: var(--font-hand); font-weight: 700; font-size: 0.92rem; color: var(--cr-step); background: color-mix(in srgb, var(--cr-step) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cr-step) 40%, transparent); transition: background 0.2s; }
+  .cr-learn-tag svg { width: 14px !important; height: 14px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; } .cr-how li:hover .cr-learn-tag { background: #ffe9b8; }
+  .cr-learn-tag:focus-visible { outline: 3px solid #f0b64a; outline-offset: 2px; }
+  .cr-how .cr-learn { top: calc(100% - 2px); max-width: calc(100% - 12px); } .cr-how .cr-learn b { color: inherit; font-size: 1.12rem; } .cr-how .cr-learn b small { margin-left: 6px; font-size: 0.86rem; opacity: 0.85; }
+  .cr-how .cr-learn ul { display: grid; } .cr-how .cr-learn li { display: block; white-space: normal; position: relative; }
+  .cr-how > li:hover .cr-learn, .cr-how > li:has(> button:focus-visible) .cr-learn { opacity: 1; visibility: visible; transform: rotate(-1.5deg); transition-delay: 0.1s; }
   .cr-swap, .cr-cover { animation: cr-fade 0.45s ease both; }
   .cr-no { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--cr-m); color: #fff3d8; font-family: var(--font-display); font-size: 1.05rem; }
   .cr-missions small { margin-left: 8px; font-style: italic; color: var(--ink-faint); font-size: 0.84rem; } .cr-mission-text > span { display: block; font-size: 0.9rem; line-height: 1.35; color: var(--ink-soft); }
