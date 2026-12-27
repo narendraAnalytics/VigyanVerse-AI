@@ -18,8 +18,14 @@ export interface Grip {
   /** the place under the palm, in the world */ at: THREE.Vector3; /** the way out of that surface */ n: THREE.Vector3; /** the way the fingers point */ dir: THREE.Vector3;
   /** 0 = the hand is free, 1 = it is there */ k: number; /** a bar: the fingers close round it */ rail: boolean;
 }
+/** A round piece of the body, from a to b: what the station and the rope must stay out of. */
+export interface Bone {
+  /** in the world, as it is drawn now */ a: THREE.Vector3; b: THREE.Vector3; r: number;
+  /** the same two ends, measured from the middle of the body */ a0: THREE.Vector3; b0: THREE.Vector3;
+  /** the forearm and glove of an arm (0 right, 1 left), or a boot */ hand: number; foot: boolean;
+}
 /** One arm's own memory: where the glove is, how fast it moves, and how far the fingers are closed. */
-interface Hand { p: THREE.Vector3; v: THREE.Vector3; curl: number; spread: number; fingers: THREE.Group[][]; thumb: THREE.Group[] }
+interface Hand { p: THREE.Vector3; v: THREE.Vector3; /** folded away from a wall, in the world */ off: THREE.Vector3; curl: number; spread: number; fingers: THREE.Group[][]; thumb: THREE.Group[] }
 
 export interface Pose {
   /** walking: how many steps have been taken, with the part of the step being taken now */ step: number;
@@ -62,6 +68,8 @@ export class Astronaut {
   /** legs that stay behind when the body is pushed: forwards, sideways, and their speed */
   private readonly sway = { z: 0, x: 0, vz: 0, vx: 0 };
   private fresh = true;
+  readonly bones: Bone[] = [];
+  private readonly joints: { on: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3 }[] = [];
 
   constructor(env: THREE.Texture) {
     const weave = canvasTexture(256, 256, (g, w, h) => {
@@ -90,8 +98,9 @@ export class Astronaut {
     for (let i = 0; i < 3; i++) add(b, cyl(0.022, 0.03, 12), i === 1 ? this.lamps : dark, { x: -0.07 + i * 0.07, y: 1.32, z: 0.255, rx: Math.PI / 2 });
     add(b, box(0.18, 0.025, 0.02), orange, { y: 1.245, z: 0.25 });
     for (const s of [-1, 1]) add(b, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.1, 1.26, 0.22), new THREE.Vector3(s * 0.27, 1.13, 0.2), new THREE.Vector3(s * 0.28, 1.2, -0.12), new THREE.Vector3(s * 0.19, 1.3, -0.25)]), 24, 0.024, 8), grey);
-    this.clip.position.set(0, 1.04, 0.2); b.add(this.clip);
-    add(b, ring(0.035, 0.012), metal, { y: 1.04, z: 0.18 });
+    // the ring for the rope is on the right hip, as on a real suit: there no arm or leg is in its way
+    this.clip.position.set(-0.318, 1, 0.03); b.add(this.clip);
+    add(b, box(0.03, 0.09, 0.1, 0.012), grey, { x: -0.236, y: 1, z: 0.03 }); add(b, ring(0.034, 0.009), metal, { x: -0.28, y: 1, z: 0.03, rx: Math.PI / 2 });
 
     // the life support backpack
     const pack = group(b, 0, 1.39, -0.31);
@@ -149,6 +158,32 @@ export class Astronaut {
       add(end, box(0.205, 0.055, 0.34, 0.025), grey, { y: -0.08, z: 0.052 });
       this.legs.push({ root, mid, end });
     }
+    this.flesh();
+  }
+
+  /** The body as round pieces that sit on the joints. */
+  private flesh(): void {
+    const bone = (on: THREE.Object3D, a: number[], b: number[], r: number, hand = -1, foot = false) => {
+      this.joints.push({ on, a: new THREE.Vector3(...a), b: new THREE.Vector3(...b) });
+      this.bones.push({ a: new THREE.Vector3(), b: new THREE.Vector3(), a0: new THREE.Vector3(), b0: new THREE.Vector3(), r, hand, foot });
+    };
+    const b = this.body;
+    this.arms.forEach((a, i) => { bone(a.root, [0, 0, 0], [0, -0.33, 0], 0.14); bone(a.mid, [0, 0, 0], [0, -0.33, 0], 0.1, i); bone(a.end, [0, -0.03, 0], [0, -0.17, 0], 0.062, i); });
+    this.legs.forEach((l) => { bone(l.root, [0, 0, 0], [0, -0.42, 0], 0.13); bone(l.mid, [0, 0, 0], [0, -0.38, 0], 0.122); for (const s of [-1, 1]) bone(l.end, [s * 0.036, -0.015, -0.04], [s * 0.036, -0.015, 0.145], 0.1, -1, true); });
+    bone(b, [-0.1, 0.99, 0], [0.1, 0.99, 0], 0.17); // hips
+    for (const s of [-1, 1]) { bone(b, [s * 0.11, 1.15, 0.01], [s * 0.11, 1.44, 0.01], 0.195); bone(b, [s * 0.13, 1.17, -0.315], [s * 0.13, 1.61, -0.315], 0.212); } // chest, backpack
+    bone(b, [0, 1.26, 0.08], [0, 1.34, 0.08], 0.19); bone(b, [0, 1.76, 0.02], [0, 1.76, 0.02], 0.272); // the box on the chest, the helmet
+    this.trace();
+  }
+
+  /** An arm that touches a wall folds: from the next picture on the glove is this much further out. */
+  fold(i: number, by: THREE.Vector3): void { this.hands[i].off.add(by).clampLength(0, 0.4); }
+
+  /** Where the pieces are after a move. */
+  trace(): void {
+    this.root.updateMatrixWorld(true);
+    INV.copy(this.spin.matrixWorld).invert();
+    this.joints.forEach((j, i) => { const q = this.bones[i]; q.a.copy(j.a).applyMatrix4(j.on.matrixWorld); q.b.copy(j.b).applyMatrix4(j.on.matrixWorld); q.a0.copy(q.a).applyMatrix4(INV); q.b0.copy(q.b).applyMatrix4(INV); });
   }
 
   /** The helmet is not drawn when the student looks out of it. */
@@ -178,7 +213,7 @@ export class Astronaut {
     const t = group(end, -s * 0.008, -0.03, 0.044), u = group(t, 0, -0.046, 0);
     t.rotation.x = -0.75;
     add(t, capsule(0.0175, 0.044), rubber, { y: -0.022 }); add(u, capsule(0.0155, 0.026), tips, { y: -0.018 });
-    return { p: new THREE.Vector3(), v: new THREE.Vector3(), curl: 0.4, spread: 0, fingers, thumb: [t, u] };
+    return { p: new THREE.Vector3(), v: new THREE.Vector3(), off: new THREE.Vector3(), curl: 0.4, spread: 0, fingers, thumb: [t, u] };
   }
 
   pose(p: Pose, dt: number): void {
@@ -276,6 +311,7 @@ export class Astronaut {
         TMP.copy(g.at).addScaledVector(g.n, g.rail ? 0.045 : 0.04).addScaledVector(g.dir, -0.085); this.body.worldToLocal(TMP);
         at.lerp(TMP, held);
       }
+      if (m.off.lengthSq() > 1e-8) { at.add(TMP.copy(m.off).applyQuaternion(BACK)); m.off.multiplyScalar(Math.exp(-5 * h)); }
 
       // shoulder and elbow: two bones to the wrist, the elbow points down, back and a little out
       SHOULDER.set(s * 0.36, 1.48, 0); TMP.copy(at).sub(SHOULDER);
@@ -316,6 +352,6 @@ export class Astronaut {
 }
 
 // kept between frames, so that no memory is asked for while playing
-const TURN = new THREE.Quaternion(), BACK = new THREE.Quaternion(), QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QC = new THREE.Quaternion(), E = new THREE.Euler();
+const INV = new THREE.Matrix4(), TURN = new THREE.Quaternion(), BACK = new THREE.Quaternion(), QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QC = new THREE.Quaternion(), E = new THREE.Euler();
 const PULL = new THREE.Vector3(), GOAL = new THREE.Vector3(), AT = new THREE.Vector3(), TMP = new THREE.Vector3(), TMP2 = new THREE.Vector3(), SHOULDER = new THREE.Vector3();
 const POLE = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), MA = new THREE.Matrix4(), MB = new THREE.Matrix4();

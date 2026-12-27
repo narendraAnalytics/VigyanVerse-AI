@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp } from './kit';
 
-interface Solid { kind: 'bar' | 'drum' | 'box'; at: THREE.Vector3; /** bar: from a to b */ to: THREE.Vector3; r: number; half: THREE.Vector3; turn: THREE.Quaternion; back: THREE.Quaternion; rail: boolean }
+export interface Solid { kind: 'bar' | 'drum' | 'box'; at: THREE.Vector3; /** bar: from a to b */ to: THREE.Vector3; r: number; half: THREE.Vector3; turn: THREE.Quaternion; back: THREE.Quaternion; rail: boolean }
 export class Hit { readonly n = new THREE.Vector3(); readonly at = new THREE.Vector3(); readonly along = new THREE.Vector3(1, 0, 0); rail = false }
 
 const q = new THREE.Vector3(), w = new THREE.Vector3(), n = new THREE.Vector3(), one = new Hit();
@@ -62,6 +62,16 @@ export class Solids {
     }
     out.at.copy(p).addScaledVector(out.n, -best);
     return best;
+  }
+
+  /** The shapes nearer to `p` than `r`: a thing that asks many times in one picture asks only these. */
+  beside(p: THREE.Vector3, r: number, out: Solid[]): void {
+    out.length = 0;
+    for (const s of this.list) if (this.one(s, p) < r) out.push(s);
+  }
+  /** As `push`, but only for these shapes. */
+  pushOut(list: readonly Solid[], p: THREE.Vector3, r: number): void {
+    for (let i = 0; i < 2; i++) for (const s of list) { const d = this.one(s, p); if (d < r - 1e-4) p.addScaledVector(n, r - d); }
   }
 
   /** Moves `p` out until it is `r` away from every surface. */

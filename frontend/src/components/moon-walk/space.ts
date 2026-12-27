@@ -1,13 +1,12 @@
 // Part 1: outside a space station. The Earth turns below, and the astronaut is held by a rope clipped beside the hatch.
 // 1 unit = 1 metre. The hatch faces +z.
 import * as THREE from 'three';
+import type { Bone } from './astronaut';
 import { add, ball, box, canvasTexture, cells, clamp, cyl, foil, group, noise, ring, rng, std } from './kit';
+import { porch } from './porch';
+import { Rope, ROPE } from './rope';
 import { Hit, Solids } from './solids';
 
-export const ROPE = 13;
-const SEG = 44;
-/** each piece of the rope is drawn as this many short ones, along a smooth curve */
-const FINE = 4;
 export const SUN_SPACE = new THREE.Vector3(0.55, 0.62, 0.56).normalize();
 
 /** The three places of the first part, in order. */
@@ -23,8 +22,8 @@ const HULLS = [{ x0: -4, x1: 4, r: 1.8 }, { x0: 4, x1: 9.6, r: 1.45 }, { x0: -8.
 const FLATS = [{ y: -1.27, x0: -1.75, x1: 1.75, z0: 1.3, z1: 3.75 }, { y: 3.06, x0: -13.9, x1: 14.3, z0: -0.47, z1: 0.47 }];
 /** Where the mission starts: on the porch, looking at the hatch. */
 export const PORCH = new THREE.Vector3(0.2, FLATS[0].y, 3);
-/** The astronaut as balls, from the boots up: x, y above the soles, z, radius. */
-const BODY = [[0, 0.2, 0.02, 0.19], [0, 0.6, 0, 0.23], [0, 1, 0, 0.28], [-0.3, 1.36, 0, 0.2], [0.3, 1.36, 0, 0.2], [0, 1.38, -0.22, 0.32], [0, 1.74, 0.02, 0.27]] as const;
+/** the suit keeps this much air to every surface */
+const AIR = 0.012;
 
 /** A place to stand: the point under the boots and the way up from it. */
 export interface Deck { at: THREE.Vector3; up: THREE.Vector3; flat: boolean }
@@ -32,20 +31,16 @@ export interface Deck { at: THREE.Vector3; up: THREE.Vector3; flat: boolean }
 export class SpaceScene {
   readonly scene = new THREE.Scene();
   readonly sun: THREE.DirectionalLight;
-  readonly anchor = new THREE.Vector3(1.05, 0.55, 1.93);
+  readonly anchor = new THREE.Vector3(1.05, 0.55, 2);
   private readonly globe = new THREE.Group();
   private readonly clouds: THREE.Mesh;
-  private readonly pts: THREE.Vector3[] = [];
-  private readonly old: THREE.Vector3[] = [];
-  private readonly rope: THREE.InstancedMesh;
+  private readonly line: Rope;
   private readonly beacon: THREE.Group;
   private readonly lamp: THREE.MeshStandardMaterial;
   private readonly tmp = new THREE.Object3D();
   readonly solids = new Solids();
   private readonly hit = new Hit();
-  private readonly v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
-  /** where the balls of the body are now */
-  private readonly parts = BODY.map(() => new THREE.Vector3());
+  private readonly v = new THREE.Vector3();
 
   constructor(env: THREE.Texture, low: boolean, onReady: () => void) {
     const s = this.scene;
@@ -70,15 +65,9 @@ export class SpaceScene {
     this.lamp = std('#ffdc8a', 0.4, 0, { emissive: '#ffb52e', emissiveIntensity: 2 });
     add(s, ball(0.09, 16), this.lamp, { x: SPACE_GOALS[0].at.x, y: SPACE_GOALS[0].at.y, z: 1.55 });
 
-    // the rope: points joined by short pieces, loose at first
-    for (let i = 0; i <= SEG; i++) {
-      const k = i / SEG, p = this.anchor.clone().add(new THREE.Vector3(Math.sin(k * Math.PI) * (0.75 + Math.cos(k * 15) * 0.55) - k * 0.85, -k * 0.78 + Math.sin(k * 15) * 0.5 * Math.sin(k * Math.PI), k * 0.9 + Math.sin(k * Math.PI) * 0.35));
-      this.pts.push(p); this.old.push(p.clone());
-    }
-    this.rope = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8, 1, true), std('#f0b64a', 0.55, 0.2, { emissive: '#4a2f06' }), SEG * FINE);
-    this.rope.castShadow = true; this.rope.frustumCulled = false;
-    s.add(this.rope);
-    add(s, ring(0.09, 0.025), std('#cfd3da', 0.3, 0.9), { x: this.anchor.x, y: this.anchor.y, z: this.anchor.z });
+    // the rope, from the hatch to the right hip of the astronaut on the porch
+    this.line = new Rope(s, this.anchor, PORCH.clone().add(new THREE.Vector3(0.32, 1, -0.03)));
+    this.solids.bar(this.anchor.clone().setZ(1.8), this.anchor.clone().setZ(1.85), 0.115);
   }
 
   private stars(): void {
@@ -152,22 +141,7 @@ export class SpaceScene {
     S.bar(V(9.6, 0, 0), V(9.6, 0, 0), 1.47); S.bar(V(-8.6, 0, 0), V(-8.6, 0, 0), 1.32);
     S.bar(V(-0.1, -0.1, 0.98), V(-0.1, -0.1, 0.98), 0.94);
 
-    // the porch: a grating to stand on, with a rail on one side
-    const floor = FLATS[0], wide = floor.x1 - floor.x0, deep = floor.z1 - floor.z0, mid = (floor.z0 + floor.z1) / 2;
-    const grate = canvasTexture(128, 128, (g, w, h) => {
-      g.fillStyle = '#9aa1ad'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a2f39';
-      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.beginPath(); g.roundRect(x * 32 + 5, y * 32 + 5, 22, 22, 6); g.fill(); }
-    }, true);
-    grate.wrapS = grate.wrapT = THREE.RepeatWrapping; grate.repeat.set(5, 3.5);
-    add(s, box(wide, 0.1, deep, 0.02), metal, { y: floor.y - 0.056, z: mid });
-    add(s, new THREE.PlaneGeometry(wide - 0.14, deep - 0.14), std('#ffffff', 0.55, 0.6, { map: grate }), { y: floor.y - 0.003, z: mid, rx: -Math.PI / 2, cast: false });
-    add(s, box(wide, 0.05, 0.05, 0.02), rail, { y: floor.y - 0.03, z: floor.z1 });
-    for (const x of [-1.4, 1.4]) add(s, cyl(0.04, 1.9, 8), metal, { x, y: floor.y - 0.42, z: 2.35, rx: 1.15 });
-    add(s, cyl(0.035, 1.7, 10), rail, { x: floor.x0 + 0.04, y: floor.y + 1, z: 2.75, rx: Math.PI / 2 });
-    for (const z of [1.98, 3.52]) add(s, cyl(0.03, 1, 8), rail, { x: floor.x0 + 0.04, y: floor.y + 0.5, z });
-    S.box(0, floor.y - 0.06, mid, wide, 0.12, deep);
-    S.bar(V(floor.x0 + 0.04, floor.y + 1, 1.9), V(floor.x0 + 0.04, floor.y + 1, 3.6), 0.035, true);
-    for (const z of [1.98, 3.52]) S.bar(V(floor.x0 + 0.04, floor.y, z), V(floor.x0 + 0.04, floor.y + 1, z), 0.03);
+    porch(s, S, FLATS[0], PORCH, metal, rail);
 
     // the hatch, with a warm light round it
     const door = group(s, -0.1, -0.1, 1.74);
@@ -232,22 +206,44 @@ export class SpaceScene {
     return out;
   }
 
-  /** The whole body, boots to helmet, stops at every surface: `pos` (the middle of the body) is moved out and the speed into
-   *  the surface is gone. `att` = how the body is turned. Returns the hardest knock (m/s). */
-  block(pos: THREE.Vector3, vel: THREE.Vector3, att: THREE.Quaternion): number {
+  /** The whole body, boots to gloves, stops at every surface: `pos` (the middle of the body) is moved out and the speed into
+   *  the surface is gone. `att` = how the body is turned; `skip` = pieces that may touch. Returns the hardest knock (m/s). */
+  block(pos: THREE.Vector3, vel: THREE.Vector3, att: THREE.Quaternion, bones: readonly Bone[], skip: (b: Bone) => boolean): number {
     let hard = 0;
-    for (let i = 0; i < 5; i++) {
+    if (this.solids.near(pos, this.hit) > 1.6) return 0;
+    for (let i = 0; i < 6; i++) {
       let moved = false;
-      BODY.forEach(([x, y, z, r], k) => {
-        const p = this.parts[k].set(x, y - 1.05, z).applyQuaternion(att).add(pos), d = this.solids.near(p, this.hit);
-        if (d >= r - 0.002) return;
-        pos.addScaledVector(this.hit.n, r - d); moved = true;
-        const into = vel.dot(this.hit.n);
-        if (into < 0) { vel.addScaledVector(this.hit.n, -into); hard = Math.max(hard, -into); }
-      });
+      for (const b of bones) {
+        if (skip(b)) continue;
+        const n = Math.ceil(b.a0.distanceTo(b.b0) / (b.r * 0.7));
+        for (let k = 0; k <= n; k++) {
+          const p = this.v.copy(b.a0).lerp(b.b0, n ? k / n : 0).applyQuaternion(att).add(pos), d = this.solids.near(p, this.hit) - b.r - AIR;
+          if (d >= -0.002) continue;
+          pos.addScaledVector(this.hit.n, -d); moved = true;
+          const into = vel.dot(this.hit.n);
+          if (into < 0) { vel.addScaledVector(this.hit.n, -into); hard = Math.max(hard, -into); }
+        }
+      }
       if (!moved) break;
     }
     return hard;
+  }
+
+  /** How deep one arm is in a wall: the way out is left in `out`. */
+  touch(bones: readonly Bone[], hand: number, out: THREE.Vector3): boolean {
+    let deep = 0.004;
+    for (const b of bones) if (b.hand === hand) for (let k = 0; k <= 4; k++) {
+      const d = b.r + AIR - this.solids.near(this.v.copy(b.a).lerp(b.b, k / 4), this.hit);
+      if (d > deep) { deep = d; out.copy(this.hit.n).multiplyScalar(d); }
+    }
+    return deep > 0.004;
+  }
+
+  /** How far the boots must come up so that they stand on the station and not in it. */
+  sunk(bones: readonly Bone[]): number {
+    let deep = 0;
+    for (const b of bones) if (b.foot) for (const p of [b.a, b.b]) deep = Math.max(deep, b.r - 0.016 - this.solids.near(p, this.hit));
+    return Math.min(deep, 0.12);
   }
 
   /** The place to stand nearest to the boots, and how far they are from it. Only where "up" is not too far from the camera's up. */
@@ -266,46 +262,10 @@ export class SpaceScene {
     return best;
   }
 
-  /** `clip` = where the rope meets the suit; `goal` = the place to reach, or -1. */
-  update(dt: number, time: number, clip: THREE.Vector3, goal: number): void {
-    const step = Math.min(dt, 0.033), rest = ROPE / SEG, pts = this.pts, old = this.old, S = this.solids;
-    for (let i = 1; i < SEG; i++) {
-      const p = pts[i], o = old[i], x = p.x, y = p.y, z = p.z;
-      p.set(x + (x - o.x) * 0.992, y + (y - o.y) * 0.992, z + (z - o.z) * 0.992); o.set(x, y, z);
-    }
-    for (let k = 0; k < 16; k++) {
-      pts[0].copy(this.anchor); pts[SEG].copy(clip);
-      for (let i = 0; i < SEG; i++) {
-        const a = pts[i], b = pts[i + 1], d = this.tmp.position.copy(b).sub(a), len = d.length() || 1e-4;
-        if (len <= rest) continue; // a rope pulls, it never pushes
-        d.multiplyScalar((len - rest) / len * 0.5);
-        if (i > 0) a.add(d);
-        if (i < SEG - 1) b.sub(d);
-      }
-      if (k % 4 !== 3) continue;
-      for (let i = 1; i < SEG; i++) {
-        const p = pts[i];
-        S.push(p, 0.035);
-        // round the astronaut, not through
-        if (i < SEG - 2) for (let b = 1; b < BODY.length; b++) {
-          const d = this.tmp.position.copy(p).sub(this.parts[b]), len = d.length(), min = BODY[b][3] + 0.04;
-          if (len < min && len > 0.001) p.addScaledVector(d.divideScalar(len), min - len);
-        }
-      }
-    }
-    pts[0].copy(this.anchor); pts[SEG].copy(clip);
-    const o = this.tmp, from = this.v[0].copy(pts[0]), to = this.v[1], d = this.v[2];
-    for (let i = 0; i < SEG; i++) {
-      const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], e = pts[Math.min(SEG, i + 2)];
-      for (let j = 1; j <= FINE; j++) {
-        const t = j / FINE, t2 = t * t, t3 = t2 * t; // a smooth curve through the points
-        to.set(0, 0, 0).addScaledVector(a, (-t3 + 2 * t2 - t) / 2).addScaledVector(b, (3 * t3 - 5 * t2 + 2) / 2).addScaledVector(c, (-3 * t3 + 4 * t2 + t) / 2).addScaledVector(e, (t3 - t2) / 2);
-        const len = d.copy(to).sub(from).length() || 1e-4;
-        o.position.copy(from).addScaledVector(d, 0.5); o.scale.set(1, len * 1.12, 1); o.quaternion.setFromUnitVectors(this.v[3], d.divideScalar(len)); o.updateMatrix();
-        this.rope.setMatrixAt(i * FINE + j - 1, o.matrix); from.copy(to);
-      }
-    }
-    this.rope.instanceMatrix.needsUpdate = true;
+  /** `clip` = where the rope meets the suit, `body` = the middle of the astronaut; `goal` = the place to reach, or -1. */
+  update(dt: number, time: number, clip: THREE.Vector3, body: THREE.Vector3, up: THREE.Vector3, bones: readonly Bone[], goal: number): void {
+    const step = Math.min(dt, 0.033);
+    this.line.update(dt, clip, body, up, bones, this.solids);
 
     this.globe.rotation.x += step * 0.0035; // the ground moves past below
     this.clouds.rotation.y += step * 0.0012;

@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { gameDrawn } from '@/lib/cell-rescue-store';
 import { moonHud, NEW_MOON, VIEWS, type MoonHud, type View } from '@/lib/moon-store';
-import { Astronaut, HEEL, STEP, type Grip } from './astronaut';
+import { Astronaut, HEEL, STEP, type Bone, type Grip } from './astronaut';
 import { clamp, damp, disposeAll, environment, smooth } from './kit';
 import { EARTH_G, FLAG, MOON_G, MOON_GOALS, MoonScene, SPAWN, SUN_MOON, YARD } from './moon';
 import { PORCH, SPACE_GOALS, SpaceScene, SUN_SPACE, type Deck } from './space';
@@ -330,7 +330,7 @@ export class MoonEngine {
     this.frameView(dt);
     const hud = moonHud.get();
     this.man.root.updateMatrixWorld();
-    if (part === 'space') { this.man.clip.getWorldPosition(this.clipAt); this.space.update(dt, this.time, this.clipAt, hud.goal); }
+    if (part === 'space') { this.man.clip.getWorldPosition(this.clipAt); this.space.update(dt, this.time, this.clipAt, this.pos, this.up, this.man.bones, hud.goal); }
     else if (part === 'base') { this.serve(dt, playing); this.hall?.update(dt, this.time, this.camera.position, !!this.air?.alarm); }
     else {
       this.moon.fill.intensity = damp(this.moon.fill.intensity, hud.view === 'front' ? 1.1 : hud.view === 'side' ? 0.45 : 0, 5, dt);
@@ -427,9 +427,8 @@ export class MoonEngine {
     spin.rotation.set(this.lean + Math.sin(this.time * 0.43) * 0.07 * this.near, 0, (Math.sin(this.time * 0.31) * 0.08 - turn * 0.25) * this.near);
 
     // nothing goes through anything: the body stops at every surface
-    const wasAt = this.v1.copy(this.pos);
-    knock = S.block(this.pos, this.vel, this.att.copy(root.quaternion).multiply(spin.quaternion));
-    const tug = S.hold(this.pos, this.vel);
+    const wasAt = this.v1.copy(this.pos), tug = S.hold(this.pos, this.vel);
+    knock = S.block(this.pos, this.vel, this.att.copy(root.quaternion).multiply(spin.quaternion), this.man.bones, this.loose);
     if (this.stood) {
       const back = wasAt.sub(this.pos).negate();
       if (back.lengthSq() > 1e-9) { this.stood.at.add(back.addScaledVector(this.up, -back.dot(this.up))); this.pos.copy(this.stood.at).addScaledVector(this.up, MID); }
@@ -452,8 +451,19 @@ export class MoonEngine {
       step: this.tread, walk, way: this.vel.x * Math.sin(this.heading) + this.vel.z * Math.cos(this.heading) < -0.1 ? -1 : 1, long: false, air: 0, rise: 0, crouch: this.crouch, tip: 0,
       float: this.stood ? 0 : 1, stood: !!this.stood, eyes, time: this.time, salute: 0, ...this.gesture(dt, g), grips: this.grips, clear: this.clearHand,
     }, dt);
+    this.man.trace();
+    // arms and legs have moved: once more, now with the body as it is drawn
+    this.grips.forEach((h, i) => { if (!h.on && S.touch(this.man.bones, i, this.v2)) this.man.fold(i, this.v2); });
+    if (!this.stood) { const at = this.v2.copy(this.pos); S.block(this.pos, this.vel, this.att, this.man.bones, this.bare); if (at.sub(this.pos).lengthSq() > 1e-8) { root.position.sub(at); this.man.trace(); } }
+    const sunk = this.stood ? S.sunk(this.man.bones) : 0;
+    if (sunk > 0) { root.position.addScaledVector(this.up, sunk); this.man.trace(); }
     if (moonHud.get().stood !== !!this.stood) moonHud.set({ stood: !!this.stood });
   }
+
+  /** a hand that holds on touches the wall, and boots stand on the floor: these do not push the body away */
+  private readonly loose = (b: Bone) => (b.hand >= 0 && this.grips[b.hand].k > 0.02) || (b.foot && !!this.stood);
+
+  private readonly bare = (b: Bone) => b.hand >= 0;
 
   private readonly clearHand = (p: THREE.Vector3) => { this.space.solids.push(p, 0.09); };
 
