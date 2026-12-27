@@ -642,7 +642,8 @@ export class MoonEngine {
       const to = b.at(x, 0, z, this.v1), tx = to.x, tz = to.z;
       this.moon.collide(to, this.v2.set(0, 0, 0));
       if (Math.hypot(to.x - tx, to.z - tz) > 0.12) continue;
-      Object.assign(this.ride, { on: false, to: new THREE.Vector3(tx, this.moon.height(tx, tz), tz) });
+      // he lands upright and looks the way the buggy points (not the way he looked when he got on)
+      Object.assign(this.ride, { on: false, to: new THREE.Vector3(tx, this.moon.height(tx, tz), tz), turn: new THREE.Quaternion().setFromAxisAngle(UP, b.heading) });
       b.vel.set(0, 0, 0); this.sound.motor(-1);
       return;
     }
