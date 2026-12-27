@@ -2,13 +2,14 @@
 // frontend/src/lib/moon-lesson.ts, into frontend/public/games/moon/voice-<n>.mp3. No AI calls while students play.
 // A part that is already recorded is skipped; --redo 3,5 records those parts again. About Rs 1 per 1,000 characters.
 // Usage (in backend/): npx tsx --env-file=.env scripts/make-moon-voices.ts [--redo 3,5] [--dry-run]
-// --missions = the first and the last words of missions 1 to 3 instead (mission-<n>-start.mp3, mission-<n>-end.mp3); there --redo 1-end,3-start
+// --missions = the first and the last words of missions 1 to 4 instead (mission-<n>-start.mp3, mission-<n>-end.mp3); there --redo 1-end,3-start
 import { existsSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MOON_LESSON, lessonText } from '../../frontend/src/lib/moon-lesson.ts';
 import * as power from '../../frontend/src/lib/moon-power.ts';
 import * as air from '../../frontend/src/lib/moon-air.ts';
 import * as ice from '../../frontend/src/lib/moon-ice.ts';
+import * as water from '../../frontend/src/lib/moon-water.ts';
 import { HEAD_TEACHER } from '../src/shared/class-teachers.ts';
 import { speak } from '../src/shared/speech.ts';
 import { compressVoice } from './voice-compress.ts';
@@ -18,7 +19,7 @@ const redo = new Set(at > 0 ? process.argv[at + 1].split(',') : []);
 const dry = process.argv.includes('--dry-run');
 let chars = 0, cost = 0;
 const list = process.argv.includes('--missions')
-  ? [power, air, ice].flatMap((m, i) => [{ id: `${i + 1}-start`, name: `mission-${i + 1}-start`, words: m.START }, { id: `${i + 1}-end`, name: `mission-${i + 1}-end`, words: m.END }])
+  ? [power, air, ice, water].flatMap((m, i) => [{ id: `${i + 1}-start`, name: `mission-${i + 1}-start`, words: m.START }, { id: `${i + 1}-end`, name: `mission-${i + 1}-end`, words: m.END }])
   : MOON_LESSON.map((part, i) => ({ id: String(i + 1), name: `voice-${i + 1}`, words: lessonText(part) }));
 for (const { id, name, words } of list) {
   const file = fileURLToPath(new URL(`../../frontend/public/games/moon/${name}.mp3`, import.meta.url));

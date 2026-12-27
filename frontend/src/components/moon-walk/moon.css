@@ -238,6 +238,13 @@
   .mw-ruler { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14px; } .mw-ruler th, .mw-ruler td { padding: 8px 4px; text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.1); color: #eaf0fb; } .mw-ruler thead th { border: 0; font-size: 11.5px; color: #9fb4d6; } .mw-ruler td:nth-child(3) { color: #7ff0c8; font-weight: 700; } .mw-ruler td:last-child { color: #ffd574; }
   .mw-warn { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 0; padding: 7px 12px; border-radius: 11px; text-align: left; font-size: 13px; color: #ffd9cf; background: rgba(255, 138, 107, 0.12); border: 1px solid rgba(255, 138, 107, 0.4); }
 
+  /* mission 4: coloured dots, gates and fluids */
+  .mw-dot { flex: none; display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: var(--dot); border: 2px solid var(--dot); } .mw-dot.is-off { background: none; opacity: 0.6; }
+  .mw-stuff li { padding: 4px 8px; } .mw-stuff li b { flex: 1; } .mw-stuff li span { font-size: 12px; color: #b9c8e6; } .mw-stuff li em { min-width: 46px; text-align: right; font-style: normal; font-weight: 700; font-size: 14px; color: #8fd8ff; font-variant-numeric: tabular-nums; }
+  .mw-fluids table { width: 100%; margin-top: 7px; border-collapse: collapse; font-size: 13px; } .mw-fluids :is(th, td) { padding: 6px 4px; text-align: center; color: #eaf0fb; border-top: 1px solid rgba(255, 255, 255, 0.09); } .mw-fluids thead th { border: 0; padding: 2px; font-size: 11px; color: #9fb4d6; }
+  .mw-fluids tbody th { font-size: 16px; color: #ffd574; } .mw-fluids td .mw-dot { width: 10px; height: 10px; margin-right: 5px; } .mw-fluids tr.is-here { background: rgba(255, 201, 74, 0.12); } .mw-fluids .is-blood th { font-size: 11px; line-height: 1.2; color: #ff9d9d; } .mw-fluids .is-blood td { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mw-nephron path { fill: none; } .mw-n-blood { stroke: #e0565c; stroke-width: 3.4; stroke-linecap: round; } .mw-n-tube { stroke: #dfe9fb; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .mw-n-way { stroke: #7ff0c8; stroke-width: 2; } .mw-circuit .mw-n-word { fill: #9fb4d6; font-size: 10.5px; }
+
   @media (max-height: 800px) { .mw.has-job .mw-keys { display: none; } }
   @media (max-height: 660px) {
     .mw.has-job .mw-title { top: 12px; padding: 6px 14px; } .mw.has-job .mw-name { display: none; } .mw.has-job .mw-part { margin: 0; }

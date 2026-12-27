@@ -95,6 +95,14 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   faceLarger: { subject: 'physics', search: 'uses of concave mirrors shaving mirrors larger image of the face', quote: 'shaving mirrors to see a larger image of the face' },
   solarFurnace: { subject: 'physics', search: 'large concave mirrors concentrate sunlight heat solar furnaces', quote: 'Large concave mirrors are used to concentrate sunlight to produce heat in solar furnaces' },
   convexSmall: { subject: 'physics', search: 'convex mirrors rear-view erect though diminished image', quote: 'they always give an erect, though diminished, image' },
+  // Lunar Mission 4 "Clean the water"
+  filterUnit: { search: 'nephron filtration glucose amino acids salts water selectively re-absorbed urine', quote: 'is a cluster of very thin-walled blood capillaries' },
+  takeBack: { search: 'nephron filtration glucose amino acids salts water selectively re-absorbed urine', quote: 'such as glucose, amino acids, salts and a major amount of water, are selectively re-absorbed' },
+  waterDepends: { search: 'amount of water re-absorbed depends excess water dissolved waste', quote: 'The amount of water re-absorbed depends on how much excess water there is in the body, and on how much of dissolved waste there is to be excreted' },
+  dayLitres: { search: 'initial filtrate 180 L daily litre or two urine', quote: 'the initial filtrate in the kidneys is about 180 L daily' },
+  fluidSame: { search: 'artificial kidney hemodialysis dialysing fluid urea', quote: 'This fluid has the same osmotic pressure as blood, except that it is devoid of nitrogenous wastes' },
+  wasteSpreads: { search: 'artificial kidney hemodialysis dialysing fluid urea', quote: 'the waste products from the blood pass into dialysing fluid by diffusion' },
+  noTakeBack: { search: 'artificial kidney hemodialysis dialysing fluid urea', quote: 'it is different since there is no re-absorption involved' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

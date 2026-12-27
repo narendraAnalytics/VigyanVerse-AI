@@ -2,32 +2,15 @@
 // It is built only when the student goes in. A wall is not drawn while the eye is behind it, so the eye can stand back.
 // Kept light for a small laptop: two lamps only, few corners, and the soft shade and the glow are painted, not reckoned.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { JARS, LETTERS, pct, USUAL, type JarId, type Paper } from '@/lib/moon-air';
 import { join } from './buggy';
-import { add, ball, canvasTexture, capsule, clamp, cyl, damp, disposeAll, foil, group, noise, ring, rng, smooth, std } from './kit';
-import { Solids } from './solids';
+import { add, ball, canvasTexture, capsule, clamp, cyl, damp, foil, group, noise, ring, rng, smooth, std } from './kit';
+import { box, Cabin, HX, HZ, TOP, type Screen } from './cabin';
 
-/** a box with one small rounded edge: a fifth of the corners of the outdoor one */
-const box = (w: number, h: number, d: number, r = 0.04) => new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2, h / 2, d / 2));
-/** What shiny things in the room reflect: pale walls, a dark floor and two light strips. */
-function reflections(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
-  const s = new THREE.Scene(), flat = (c: THREE.Color) => new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide });
-  s.background = new THREE.Color(0.42, 0.45, 0.5);
-  const low = new THREE.Mesh(new THREE.BoxGeometry(16, 0.1, 16), flat(new THREE.Color(0.1, 0.11, 0.13))); low.position.y = -3; s.add(low);
-  for (const z of [-3, 3]) { const m = new THREE.Mesh(new THREE.BoxGeometry(9, 0.1, 0.9), flat(new THREE.Color(9, 8.8, 8.2))); m.position.set(0, 4, z); s.add(m); }
-  const pm = new THREE.PMREMGenerator(renderer), out = pm.fromScene(s, 0.03); pm.dispose(); disposeAll(s);
-  return out;
-}
-
-/** half the width, half the depth and the height of the cabin */
-const HX = 4, HZ = 3, TOP = 3;
 const BENCH = { x: 0.2, z: -2.6, wide: 3.9, deep: 0.7, y: 0.92 };
 const JAR_X: Record<JarId, number> = { acid: -0.75, salt: 0.35, base: 1.45 }, JAR_Z = -2.5, JAR_Y = 1.1;
 /** the front of the bench; the hose has this many links, and lies this high on the floor */
 const BENCH_FRONT = BENCH.z + BENCH.deep / 2, LINKS = 40, LOW = 0.026;
-/** What stands out of the round body: backpack, shoulders, and last a filter in the glove (sideways, forwards, size). */
-const PARTS = [[0, -0.22, 0.3], [0.32, 0, 0.19], [-0.32, 0, 0.19], [-0.24, 0.68, 0.2]];
 export const DOORSTEP = new THREE.Vector3(0, 0, 1.9);
 /** the middle of the air meter's screen */
 export const METER = new THREE.Vector3(-2.85, 1.7, -2.84);
@@ -46,26 +29,18 @@ const INK: Record<Paper, string> = { red: '#e0506c', blue: '#3f63d6' };
 
 interface Strip { g: THREE.Group; top: THREE.MeshStandardMaterial; end: THREE.MeshStandardMaterial }
 interface Filter { g: THREE.Group; face: Screen; grip: THREE.MeshStandardMaterial }
-interface Screen { map: THREE.CanvasTexture; g: CanvasRenderingContext2D; was: string }
 interface Jar { milk: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; cloud: number; ring: THREE.MeshStandardMaterial; screen: Screen }
 interface Bubble { x: number; z: number; y: number; v: number; s: number; t: number }
 
-export class BaseRoom {
-  readonly scene = new THREE.Scene();
-  readonly solids = new Solids();
-  readonly env: THREE.WebGLRenderTarget;
+export class BaseRoom extends Cabin {
   /** the end of the air hose */
   readonly nozzle = new THREE.Group();
   private readonly hose: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly walls: { g: THREE.Group; hide: (p: THREE.Vector3) => boolean }[] = [];
-  private readonly blocks: { x: number; z: number; hx: number; hz: number }[] = [];
   /** the hose stands out of the bench here: at the pump always, and at the jar where it is plugged in */
   private readonly loop = { x: PUMP_OUT.x + 0.15, z: PUMP_OUT.z + 0.05, hx: 0.19, hz: 0.15 };
   private readonly plug = { x: 0, z: BENCH_FRONT + 0.14, hx: 0.05, hz: 0.14 };
   /** the hose along the bench, from the pump to that jar: only backpack and shoulders come so near */
   private readonly along = { x: 0, z: BENCH_FRONT + 0.05, hx: 0, hz: 0.06 };
-  private solid: { x: number; z: number; hx: number; hz: number }[] = [];
-  private near: { x: number; z: number; hx: number; hz: number }[] = [];
   private readonly jars = {} as Record<JarId, Jar>;
   private readonly rotor: THREE.Group;
   private readonly lamp: THREE.MeshStandardMaterial;
@@ -93,37 +68,16 @@ export class BaseRoom {
   private readonly empty: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
   constructor(renderer: THREE.WebGLRenderer, low: boolean) {
+    super(renderer);
     const s = this.scene;
-    s.background = new THREE.Color('#070a11');
-    this.env = reflections(renderer); s.environment = this.env.texture; s.environmentIntensity = 0.5;
 
     const pad = std('#d3d6d8', 0.72, 0, { vertexColors: true }), white = std('#c9ccce', 0.72, 0), grey = std('#8a919c', 0.55, 0.25), dark = std('#20252e', 0.6, 0.3), metal = std('#aeb5bf', 0.32, 0.85), gold = foil(), orange = std('#d9762b', 0.55, 0.1);
-    const strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.22, 1.14) });
 
-    // the floor: dark plates that do not slip, and a yellow line in front of the bench
-    const plates = canvasTexture(256, 256, (g, w, h) => {
-      const r = rng(7), img = g.createImageData(w, h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = 62 + noise(x / 26, y / 26, 20) * 16 + r() * 7, i = (y * w + x) * 4; img.data[i] = v; img.data[i + 1] = v + 4; img.data[i + 2] = v + 10; img.data[i + 3] = 255; }
-      g.putImageData(img, 0, 0);
-      g.fillStyle = 'rgba(190,205,225,0.13)'; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.beginPath(); g.arc(x * 16 + 8, y * 16 + 8, 2.6, 0, 7); g.fill(); }
-      g.strokeStyle = '#14181f'; g.lineWidth = 4; g.strokeRect(0, 0, w, h);
-    });
-    plates.wrapS = plates.wrapT = THREE.RepeatWrapping; plates.repeat.set(8, 6);
-    const ground = group(s);
-    const floor = add(ground, new THREE.PlaneGeometry(HX * 2, HZ * 2), std('#ffffff', 0.5, 0.25, { map: plates }), { rx: -Math.PI / 2, cast: false }); floor.receiveShadow = true;
-    add(ground, box(HX * 2 + 0.3, 0.2, HZ * 2 + 0.3, 0.05), dark, { y: -0.11, cast: false });
+    const ground = this.floor(dark); // and a yellow line in front of the bench
     add(ground, new THREE.PlaneGeometry(4.3, 0.05), std('#e8b52e', 0.6, 0), { x: BENCH.x, y: 0.004, z: -1.98, rx: -Math.PI / 2, cast: false });
 
-    // painted on the floor: the soft dark along the walls and under the bench, and the blue light that falls from the bench
-    const shade = canvasTexture(256, 192, (g, w, h) => {
-      const edge = (x0: number, y0: number, x1: number, y1: number, k: number) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, `rgba(4,6,12,${k})`); q.addColorStop(1, 'rgba(4,6,12,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); };
-      edge(0, 0, 0, 62, 0.85); edge(0, h, 0, h - 34, 0.6); edge(0, 0, 36, 0, 0.65); edge(w, 0, w - 36, 0, 0.65);
-    });
-    const dim = add(ground, new THREE.PlaneGeometry(HX * 2, HZ * 2), new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }), { y: 0.006, rx: -Math.PI / 2, cast: false }); dim.receiveShadow = false;
-    const halo = canvasTexture(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#ffffff'); q.addColorStop(0.35, '#6a6a6a'); q.addColorStop(1, '#000000'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
-    const glow = (c: string, k: number) => new THREE.MeshBasicMaterial({ map: halo, color: new THREE.Color(c).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
     const cool = new THREE.MeshBasicMaterial({ color: '#8fdcff' });
-    add(ground, new THREE.PlaneGeometry(5, 1.7), glow('#3f9fe0', 0.42), { x: BENCH.x, y: 0.009, z: -1.95, rx: -Math.PI / 2, cast: false });
+    add(ground, new THREE.PlaneGeometry(5, 1.7), this.glow('#3f9fe0', 0.42), { x: BENCH.x, y: 0.009, z: -1.95, rx: -Math.PI / 2, cast: false });
 
     /* ---- the back wall */
     const back = this.wall((p) => p.z < -HZ);
@@ -155,7 +109,7 @@ export class BaseRoom {
     this.lamp = std('#5b3a12', 0.35, 0, { emissive: '#ff9a2c', emissiveIntensity: 0 });
     const beacon = add(back, capsule(0.055, 0.12), this.lamp, { x: METER.x, y: METER.y + 0.57, z: -HZ + 0.16, rz: Math.PI / 2, cast: false });
     this.meter = this.screen(640, 448); const glass = add(back, new THREE.PlaneGeometry(1.04, 0.728), new THREE.MeshBasicMaterial({ map: this.meter.map, toneMapped: false }), { x: METER.x, y: METER.y, z: METER.z + 0.012, cast: false });
-    this.amber = glow('#ff9a3c', 1); const aura = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.1), this.amber); aura.position.set(METER.x, METER.y + 0.57, -HZ + 0.24);
+    this.amber = this.glow('#ff9a3c', 1); const aura = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.1), this.amber); aura.position.set(METER.x, METER.y + 0.57, -HZ + 0.24);
 
     // the test bench
     const b = BENCH, bench = group(back);
@@ -230,7 +184,7 @@ export class BaseRoom {
       join(f, [name]); f.position.copy(SHELF[i]); s.add(f); this.filters.push({ g: f, face, grip });
     }
 
-    this.empty = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), glow('#ffc94a', 1.5)); this.empty.rotation.x = -Math.PI / 2; this.empty.visible = false; s.add(this.empty);
+    this.empty = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), this.glow('#ffc94a', 1.5)); this.empty.rotation.x = -Math.PI / 2; this.empty.visible = false; s.add(this.empty);
 
     // the air cleaner: it has power, but nothing in its filter slot
     const c = group(back, 3.15, 0, -2.55);
@@ -271,15 +225,8 @@ export class BaseRoom {
     this.padded(front, HX * 2, pad, dark, (x, y, g) => { g.position.set(x, y, HZ); g.rotation.y = Math.PI; });
     add(front, box(1.5, 2.4, 0.14, 0.08), grey, { y: 1.2, z: HZ - 0.1 }); add(front, box(1.2, 2.14, 0.14, 0.06), metal, { y: 1.1, z: HZ - 0.13 }); add(front, ring(0.22, 0.024), orange, { y: 1.25, z: HZ - 0.24 }); for (const a of [0, 1]) add(front, box(0.44, 0.03, 0.03, 0.01), orange, { y: 1.25, z: HZ - 0.24, rz: a * Math.PI / 2 });
     join(front, []);
-    const roof = this.wall((p) => p.y > TOP - 0.06);
-    add(roof, box(HX * 2, 0.08, HZ * 2, 0.02), white, { y: TOP + 0.04, cast: false }); for (const z of [-1.5, 1.2]) { add(roof, box(5.6, 0.05, 0.34, 0.02), grey, { y: TOP - 0.02, z, cast: false }); add(roof, box(5.3, 0.03, 0.2, 0.01), strip, { y: TOP - 0.045, z, cast: false }); }
-    join(roof, []);
-
-    /* ---- light: one lamp gives the shadows, the rest is soft */
-    s.add(new THREE.HemisphereLight('#eef4ff', '#5a5f69', 1.05));
-    const sun = new THREE.DirectionalLight('#fff4e2', 1.5); sun.position.set(1.8, 6, 3.4); sun.target.position.set(0, 0, -1.2); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 512 : 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
-    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4.5, bottom: -4.5, near: 0.5, far: 12 }); s.add(sun, sun.target);
-    for (const g of [roof, left, right, front]) g.traverse((o) => { o.castShadow = false; });
+    this.roof(white, grey); this.lamps(low);
+    for (const g of [left, right, front]) g.traverse((o) => { o.castShadow = false; });
     this.shaded(pad);
 
     // the hose and its end
@@ -295,24 +242,6 @@ export class BaseRoom {
     this.solids.box(0, 1.5, -HZ - 0.4, 12, 6, 1); this.solids.box(b.x, 0.75, b.z, b.wide, 1.5, b.deep); this.solids.box(3.15, 1.1, -2.55, 1.2, 2.2, 0.9); this.solids.box(0, -0.5, 0, 14, 1.1, 14); this.solids.box(q, 0.6, -2.83, 1.4, 1.2, 0.4);
   }
 
-  private wall(hide: (p: THREE.Vector3) => boolean): THREE.Group { const g = group(this.scene); this.walls.push({ g, hide }); return g; }
-  /** White padded panels with dark gaps. `put` stands one panel on its wall: along it, how high. */
-  private padded(g: THREE.Group, len: number, soft: THREE.Material, dark: THREE.Material, put: (along: number, y: number, p: THREE.Group) => void): void {
-    const n = Math.round(len), w = len / n, h = TOP / 3, behind = group(g); put(0, TOP / 2, behind); add(behind, box(len, TOP, 0.06, 0.01), dark, { z: -0.03, cast: false });
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const p = group(g); put((i + 0.5) * w - len / 2, (k + 0.5) * h, p); { const b = box(w - 0.035, h - 0.035, 0.09, 0.042); b.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.attributes.position.count * 3), 3)); add(p, b, soft, { cast: false }); } }
-  }
-  /** The panels are a little darker near the floor, the ceiling and the corners, as in a real room. */
-  private shaded(mat: THREE.Material): void {
-    this.scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || o.material !== mat) return;
-      o.castShadow = false;
-      const p = (o.geometry as THREE.BufferGeometry).attributes.position, c = (o.geometry as THREE.BufferGeometry).attributes.color;
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), side = Math.min(HX - Math.abs(x), 9) + Math.min(HZ - Math.abs(z), 9), k = (0.62 + 0.38 * smooth(y / 1.3)) * (0.86 + 0.14 * smooth((TOP - y) / 0.5)) * (0.74 + 0.26 * smooth(side / 1.1)); c.setXYZ(i, k * 0.985, k * 0.995, k); }
-    });
-  }
-  private label(text: string, w: number, h: number, size: number): THREE.Material { const map = canvasTexture(w, h, (g) => { g.fillStyle = '#161c29'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd574'; g.textAlign = 'center'; g.font = `700 ${size}px system-ui`; g.fillText(text, w / 2, h / 2 + size * 0.36); }); return new THREE.MeshBasicMaterial({ map, toneMapped: false }); }
-  private screen(w: number, h: number): Screen { let g!: CanvasRenderingContext2D; const map = canvasTexture(w, h, (c) => { g = c; }); return { map, g, was: '' }; }
-
   /** One litmus paper: the lower end is the one that goes into the liquid. */
   private strip(parent: THREE.Object3D): Strip {
     const g = group(parent), top = std('#ffffff', 0.9, 0), end = std('#ffffff', 0.9, 0);
@@ -320,41 +249,6 @@ export class BaseRoom {
     return { g, top, end };
   }
   ink(t: Strip, top: Paper, end: Paper): void { t.top.color.set(INK[top]); t.end.color.set(INK[end]); }
-
-  /** The floor is flat. */
-  height(): number { return 0; }
-  /** The body stays in the room and outside the furniture. True = a hard knock. */
-  collide(pos: THREE.Vector3, vel: THREE.Vector3): boolean {
-    const r = 0.34; let hit = false;
-    const stop = (nx: number, nz: number) => { const into = vel.x * nx + vel.z * nz; if (into < 0) { vel.x -= nx * into; vel.z -= nz * into; if (into < -0.8) hit = true; } };
-    for (const b of this.solid) {
-      const dx = pos.x - b.x, dz = pos.z - b.z, ox = b.hx + r - Math.abs(dx), oz = b.hz + r - Math.abs(dz);
-      if (ox <= 0 || oz <= 0) continue;
-      if (ox < oz) { const n = Math.sign(dx) || 1; pos.x += n * ox; stop(n, 0); } else { const n = Math.sign(dz) || 1; pos.z += n * oz; stop(0, n); }
-    }
-    const x = clamp(pos.x, -HX + r + 0.08, HX - r - 0.08), z = clamp(pos.z, -HZ + r + 0.12, HZ - r - 0.1);
-    if (x !== pos.x) { stop(Math.sign(x - pos.x), 0); pos.x = x; } if (z !== pos.z) { stop(0, Math.sign(z - pos.z)); pos.z = z; }
-    return hit;
-  }
-
-  /** Backpack, shoulders and a carried filter stay outside the furniture too: the feet give way softly while he turns. */
-  settle(pos: THREE.Vector3, way: number, load: boolean, dt: number): void {
-    const c = Math.cos(way), s = Math.sin(way), most = 1.6 * dt; let px = 0, pz = 0;
-    const far = (n: number, was: number) => (Math.abs(n) > Math.abs(was) ? n : was);
-    PARTS.forEach(([X, Z, r], i) => {
-      if (i === 3 && !load) return;
-      const x = pos.x + X * c + Z * s, z = pos.z - X * s + Z * c;
-      for (const b of this.near) {
-        if (Math.abs(x - b.x) >= b.hx + r || Math.abs(z - b.z) >= b.hz + r) continue;
-        // back to the side where he stands, never through to the other side
-        const nx = Math.sign(pos.x - b.x) || 1, nz = Math.sign(pos.z - b.z) || 1, ox = Math.abs(pos.x - b.x) > b.hx ? b.hx + r - nx * (x - b.x) : 9, oz = Math.abs(pos.z - b.z) > b.hz ? b.hz + r - nz * (z - b.z) : 9;
-        if (ox < oz) px = far(nx * ox, px); else if (oz < 9) pz = far(nz * oz, pz);
-      }
-      if (X && i < 3) return;
-      px = far(clamp(x, -HX + 0.06 + r, HX - 0.06 - r) - x, px); pz = far(clamp(z, -HZ + 0.06 + r, HZ - 0.06 - r) - z, pz);
-    });
-    pos.x += clamp(px, -most, most); pos.z += clamp(pz, -most, most);
-  }
 
   /* ---------------------------------------------------------------- what changes */
 
@@ -477,7 +371,7 @@ export class BaseRoom {
   }
 
   update(dt: number, time: number, eye: THREE.Vector3, alarm: boolean): void {
-    for (const w of this.walls) w.g.visible = !w.hide(eye);
+    this.unwall(eye);
     const beat = alarm ? 0.5 + 0.5 * Math.sin(time * 2.6) : 0;
     this.lamp.emissiveIntensity = damp(this.lamp.emissiveIntensity, beat * 2.4, 8, dt); this.amber.opacity = damp(this.amber.opacity, beat * 0.75, 8, dt);
     this.spin = damp(this.spin, this.bubbling ? 13 : 0, 2.6, dt); this.rotor.rotation.z -= this.spin * dt;

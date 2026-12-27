@@ -4,19 +4,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Check, DoorOpen, Droplets, Eye, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, Wind, X, Square, Zap } from 'lucide-react';
+import { Check, DoorOpen, Droplets, Eye, Filter, Lightbulb, Maximize, Pause, Play, RotateCcw, Send, Volume2, VolumeX, Wind, X, Square, Zap } from 'lucide-react';
 import { closeGame, gameDrawn } from '@/lib/cell-rescue-store';
 import { isLowPower } from '@/lib/device';
 import { AIR_OPEN, AIR_PROBLEMS, AIR_STEPS, pct, STAGE } from '@/lib/moon-air';
 import { ICE_OPEN, ICE_PROBLEMS, ICE_STAGE, ICE_STEPS } from '@/lib/moon-ice';
 import { MOON_LESSON } from '@/lib/moon-lesson';
 import { POWER_STEPS, PROBLEMS } from '@/lib/moon-power';
+import { WATER_OPEN, WATER_PROBLEMS, WATER_STAGE, WATER_STEPS } from '@/lib/moon-water';
 import { moonHud, VIEWS, type StageWords, type View } from '@/lib/moon-store';
 import { useStore } from '@/lib/store';
 import { AirLearned, FilterPanel, JarTable, LitmusTable } from './AirPanel';
 import { MoonEngine } from './engine';
 import { HelmetTable, IceLearned, MachinePanel, MirrorTable } from './IcePanel';
 import { CircuitMap, Coach, Learned } from './PowerPanel';
+import { FilterTable, FluidTable, GateTable, WaterLearned } from './WaterPanel';
 import './moon.css';
 
 /** The short ways into a job on the opening page: only on the developer's computer (owner 2026-12-26). */
@@ -64,7 +66,7 @@ function Round({ again }: { again: () => void }) {
   // after part 8 the student can hide the card; key B plays the lesson again and brings it back
   const over = !!hud.talk?.over;
   useEffect(() => { if (!over) setHidden(false); }, [over]);
-  const inside = hud.part === 'base', air = inside ? hud.air : null, ice = inside ? null : hud.ice, job = inside ? null : hud.job, doing = air ?? ice ?? job, back = () => root.current?.focus({ preventScroll: true }); // the keys work again after a click
+  const inside = hud.part === 'base', air = inside ? hud.air : null, water = inside ? hud.water : null, ice = inside ? null : hud.ice, job = inside ? null : hud.job, doing = air ?? water ?? ice ?? job, back = () => root.current?.focus({ preventScroll: true }); // the keys work again after a click
   const space = hud.part === 'space', talk = space || inside || (over && hidden) || ((job || ice) && !hud.talk?.on) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
   const key = (label: string, codes: string[], wide = false) => <kbd className={clsx(wide && 'is-wide', codes.some((c) => down.has(c)) && 'is-down')}>{label}</kbd>;
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.(); };
@@ -79,7 +81,7 @@ function Round({ again }: { again: () => void }) {
 
       <header className="mw-title">
         <p className="mw-name">Lunar Mission</p>
-        <p className="mw-part">{space ? 'Part 1 · Outside the station' : inside ? 'Mission 2 · Clean air' : ice ? 'Mission 3 · Water from ice' : job ? 'Mission 1 · Power' : 'Part 2 · On the Moon'}</p>
+        <p className="mw-part">{space ? 'Part 1 · Outside the station' : water ? 'Mission 4 · Clean the water' : inside ? 'Mission 2 · Clean air' : ice ? 'Mission 3 · Water from ice' : job ? 'Mission 1 · Power' : 'Part 2 · On the Moon'}</p>
       </header>
       {job && (
         <div className="mw-side">
@@ -103,6 +105,15 @@ function Round({ again }: { again: () => void }) {
           {(ice.step === 'mirrors' || ice.step === 'found') && <MirrorTable ice={ice} />}
           {ice.step === 'proof' && <HelmetTable ice={ice} />}
           {(['aim', 'focus', 'melt', 'half'].includes(ice.step) || ice.on !== null) && <MachinePanel ice={ice} onCover={ice.step === 'proof' ? () => { engine.current?.power(); back(); } : undefined} />}
+        </div>
+      )}
+
+      {water && playing && (
+        <div className="mw-side is-tall">
+          <Coach name="Mission 4" steps={WATER_STEPS} step={water.step} problem={WATER_PROBLEMS[water.step]} solved={water.step === 'done'} job={water} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />
+          {['known', 'filter', 'through'].includes(water.step) && <FilterTable water={water} onPump={water.step === 'filter' ? () => { engine.current?.power(); back(); } : undefined} />}
+          {['tube', 'chosen', 'share', 'enough'].includes(water.step) && <GateTable water={water} onPump={water.step === 'tube' || water.step === 'share' ? () => { engine.current?.power(); back(); } : undefined} />}
+          {(water.step === 'proof' || water.step === 'done') && <FluidTable water={water} onPump={water.step === 'proof' ? () => { engine.current?.power(); back(); } : undefined} />}
         </div>
       )}
 
@@ -151,7 +162,7 @@ function Round({ again }: { again: () => void }) {
         </div>
       )}
 
-      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a mission: E takes or plugs in a cable, the air hose or a filter, X puts it back, Q is the power switch, the pump or the fan, Enter goes on. At a beaker E dips the red litmus paper and X the blue one. At a wheel E holds it or lets go, A and D turn it, and Q opens the cover of the mirror.'}>
+      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a mission: E takes or plugs in a cable, the air hose or a filter, X puts it back, Q is the power switch, the pump or the fan, Enter goes on. At a beaker E dips the red litmus paper and X the blue one. At a wheel E holds it or lets go, A and D turn it, and Q opens the cover of the mirror. In the water room E opens or closes a gate, turns the water wheel up or tests a fluid, X turns the wheel down, and Q starts the pump.'}>
         <div className="mw-wasd">
           <div>{key('W', ['KeyW', 'ArrowUp'])}</div>
           <div>{key('A', ['KeyA', 'ArrowLeft'])}{key('S', ['KeyS', 'ArrowDown'])}{key('D', ['KeyD', 'ArrowRight'])}</div>
@@ -164,6 +175,7 @@ function Round({ again }: { again: () => void }) {
             : hud.ride || inside ? null : <p>{key('Shift', ['ShiftLeft', 'ShiftRight'], true)}<small>Long hops</small></p>}
           {!space && !inside && <p className={clsx(!(ice ? ice.prompt?.e : job && job.step !== 'done' ? job.prompt?.e : hud.near) && 'is-dim')}>{key('E', ['KeyE'])}<small>{hud.ride ? 'Get off' : ice ? 'Use' : job && job.step !== 'done' ? 'Cable' : 'Buggy'}</small></p>}
           {air && <><p className={clsx(!air.prompt?.e && 'is-dim')}>{key('E', ['KeyE'])}<small>Use</small></p><p className={clsx(!air.prompt?.x && 'is-dim')}>{key('X', ['KeyX'])}<small>{air.step === 'proof' && !air.hold ? 'Blue paper' : 'Put back'}</small></p><p className={clsx(!['jars', 'fit', 'proof'].includes(air.step) && 'is-dim')}>{key('Q', ['KeyQ'])}<small>{air.step === 'fit' || air.step === 'proof' ? 'Fan' : 'Pump'}</small></p></>}
+          {water && <><p className={clsx(!water.prompt?.e && 'is-dim')}>{key('E', ['KeyE'])}<small>Use</small></p>{water.step === 'share' && <p className={clsx(!water.prompt?.x && 'is-dim')}>{key('X', ['KeyX'])}<small>Less</small></p>}<p className={clsx((!['filter', 'tube', 'share', 'proof'].includes(water.step) || water.run) && 'is-dim')}>{key('Q', ['KeyQ'])}<small>Pump</small></p></>}
           {ice?.step === 'proof' && <p className={clsx(!ice.prompt?.q && 'is-dim')}>{key('Q', ['KeyQ'])}<small>Cover</small></p>}
           <p>{key('F', ['KeyF'])}<small>Wave</small></p>
           {!space && (doing || hud.talk) && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
@@ -180,7 +192,7 @@ function Round({ again }: { again: () => void }) {
       )}
       {playing && !space && !inside && !hud.ride && hud.near && (!job || job.step === 'done') && (!ice || ice.step === 'done') && <p className="mw-press"><kbd>E</kbd> Get on the buggy</p>}
       {playing && space && <button type="button" className="mw-skip" onClick={() => engine.current?.skip()}>Go to the Moon ›</button>}
-      {playing && !space && !doing && <button type="button" className="mw-skip" onClick={() => { engine.current?.startJob(); back(); }}>Go to Mission 1: Power ›</button>}
+      {playing && !space && !doing && !hud.home && <button type="button" className="mw-skip" onClick={() => { engine.current?.startJob(); back(); }}>Go to Mission 1: Power ›</button>}
 
       <div className={clsx('mw-map', inside && 'is-off')} aria-hidden><span ref={needle} className="mw-needle"><i>N</i></span><span className="mw-me" /><span ref={blip} className="mw-blip" /></div>
 
@@ -198,12 +210,14 @@ function Round({ again }: { again: () => void }) {
               <li><b><Zap aria-hidden /></b><p><strong>Mission 1: Power for the base</strong><span>Join real circuits: series and parallel</span></p></li>
               <li><b><Wind aria-hidden /></b><p><strong>Mission 2: Clean air</strong><span>Opens when Mission 1 is complete</span></p></li>
               {ICE_OPEN && <li><b><Droplets aria-hidden /></b><p><strong>Mission 3: Water from ice</strong><span>Opens when Mission 2 is complete</span></p></li>}
+              {WATER_OPEN && <li><b><Filter aria-hidden /></b><p><strong>Mission 4: Clean the water</strong><span>Opens when Mission 3 is complete</span></p></li>}
             </ol>
             <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
             <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
             {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Mission 1</button>}
             {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Mission 2</button>}
             {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startIce(); back(); }}>Go straight to Mission 3</button>}
+            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startWater(); back(); }}>Go straight to Mission 4</button>}
             <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
           </div>
           <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
@@ -233,9 +247,18 @@ function Round({ again }: { again: () => void }) {
       )}
       {hud.phase === 'done' && ice && (
         <IceLearned ice={ice}>
-          <button type="button" className="mw-go" onClick={() => { engine.current?.startIce(); back(); }}><RotateCcw /> Do Mission 3 again</button>
+          {WATER_OPEN && <p className="mw-nextup"><Filter aria-hidden /><span><b>Next · {WATER_STAGE.next}</b>{WATER_STAGE.why}</span></p>}
+          {WATER_OPEN && <button type="button" className="mw-go" onClick={() => { engine.current?.startWater(); back(); }}><DoorOpen /> Start Mission 4</button>}
+          <button type="button" className={WATER_OPEN ? 'mw-ghost' : 'mw-go'} onClick={() => { engine.current?.startIce(); back(); }}><RotateCcw /> Do Mission 3 again</button>
           <button type="button" className="mw-ghost" onClick={() => { engine.current?.explore(); back(); }}><Play /> Look around</button>
         </IceLearned>
+      )}
+      {hud.phase === 'done' && water && (
+        <WaterLearned water={water}>
+          <button type="button" className="mw-go" onClick={() => { engine.current?.sendReady(); back(); }}><Send /> Send: “Moon base is ready”</button>
+          <button type="button" className="mw-ghost" onClick={() => { engine.current?.startWater(); back(); }}><RotateCcw /> Do Mission 4 again</button>
+          <button type="button" className="mw-ghost" onClick={() => { engine.current?.explore(); back(); }}><Play /> Look around</button>
+        </WaterLearned>
       )}
       {hud.phase === 'done' && !doing && (
         <Card eyebrow="You reached the base" title="But the base is dark">

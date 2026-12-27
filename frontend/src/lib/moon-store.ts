@@ -4,6 +4,7 @@ import type { AirStep, Dips, Hose, JarId, Tests } from './moon-air';
 import type { IceStep } from './moon-ice';
 import type { Kind, Mirror } from './moon-mirror';
 import type { Note, PowerStep } from './moon-power';
+import type { Fluid, Gates, SMALL, Stuff, WaterStep } from './moon-water';
 import { createStore } from './store';
 
 /** outside the station, on the ground of the Moon, inside the base */
@@ -41,6 +42,14 @@ export interface IceHud {
   /** the new mirrors A, B, C: their kinds, which ones the student has looked into, and which one is on the machine */ rack: Kind[]; looks: boolean[]; on: number | null;
   /** how often the cover was opened in the last step */ tries: number; /** where the ice melted: the first time, and in the last step */ found: number | null; again: number | null;
 }
+/** Mission 4 "Clean the water": written by moon-walk/water.ts, drawn by moon-walk/WaterPanel.tsx. */
+export interface WaterHud {
+  step: WaterStep; note: Note; next: string | null; help: boolean; prompt: { e?: string; x?: string } | null; tip: string;
+  /** the pump runs */ run: boolean;
+  /** the four gates, the water that goes back (percent), and what the last run brought back; null = not tried since the last change */ gates: Gates; share: number; result: Record<Stuff, number> | null;
+  /** the fluids A, B, C, which ones were tested, the one in the spare machine, and what is left in the model blood, percent */ rack: Fluid[]; looks: boolean[]; on: number | null; left: Record<(typeof SMALL)[number], number> | null;
+  /** how often the pump was started in the last step */ tries: number;
+}
 /** Between two missions: the words in the dark. */
 export interface StageWords { done: string; cheer: string; next: string; why: string }
 
@@ -74,7 +83,11 @@ export interface MoonHud {
   air: AirHud | null;
   /** mission 3 in the ice yard, or null */
   ice: IceHud | null;
+  /** mission 4 in the water room, or null */
+  water: WaterHud | null;
+  /** all four missions are done and the message is sent */
+  home: boolean;
 }
 
-export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: null, stage: null, job: null, air: null, ice: null };
+export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: null, stage: null, job: null, air: null, ice: null, water: null, home: false };
 export const moonHud = createStore<MoonHud>(NEW_MOON);
