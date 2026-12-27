@@ -340,5 +340,23 @@
     "from": 7,
     "to": 8,
     "chunk": "6650a5d6-1a3a-4eac-9526-794e4e7d2027"
+  },
+  "litmus": {
+    "chapter": 2,
+    "from": 17,
+    "to": 17,
+    "chunk": "1458a178-9f38-4c98-b59b-4ce5943c6d46"
+  },
+  "hydroxideIons": {
+    "chapter": 2,
+    "from": 23,
+    "to": 24,
+    "chunk": "30eae328-1c3d-4066-84c7-f3e78f29bdf5"
+  },
+  "neutralSalt": {
+    "chapter": 2,
+    "from": 29,
+    "to": 29,
+    "chunk": "8898c22e-de6c-455f-b0db-5a3d192d0abb"
   }
 }

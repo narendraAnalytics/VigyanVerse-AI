@@ -1,6 +1,6 @@
 // The Moon mission: what the 3D engine shows on the screen. The engine writes it, components/moon-walk/MoonScreen.tsx draws it.
 import type { MachineId, Reading, Wire } from './moon-circuit';
-import type { AirStep, Hose, JarId, Tests } from './moon-air';
+import type { AirStep, Dips, Hose, JarId, Tests } from './moon-air';
 import type { Note, PowerStep } from './moon-power';
 import { createStore } from './store';
 
@@ -24,6 +24,10 @@ export interface AirHud {
   step: AirStep; note: Note; next: string | null; help: boolean; prompt: { e?: string; x?: string } | null; tip: string;
   /** carbon dioxide in the air of the base, percent */ co2: number;
   hose: Hose; /** the pump blows air through this jar now */ run: JarId | null; /** the two numbers while it runs; out is null until the air has come through */ live: { into: number; out: number | null } | null; tests: Tests;
+  /** the three filters from left to right, and whether their names are gone (then they are A, B, C) */ rack: JarId[]; secret: boolean;
+  /** the filter in the hand, and the one in the air cleaner */ hold: JarId | null; slot: JarId | null;
+  /** the fan of the air cleaner: the air that goes in, the air that comes out, and how much base is left (1 = all) */ fan: { on: boolean; into: number; out: number; left: number | null } | null;
+  /** the litmus papers already used in each beaker */ dips: Partial<Record<JarId, Dips>>; /** how often the fan was started in the last step */ tries: number;
 }
 
 export interface MoonHud {
@@ -48,11 +52,13 @@ export interface MoonHud {
   talk: { part: number; line: string; on: boolean; over: boolean } | null;
   /** dark between two scenes, with these words */
   fade: string | null;
+  /** Mission 1 is done and Mission 2 begins: the dark shows a message for the student */
+  stage: boolean;
   /** a job on the Moon, or null while exploring */
   job: JobHud | null;
   /** the job inside the base, or null */
   air: AirHud | null;
 }
 
-export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: null, job: null, air: null };
+export const NEW_MOON: MoonHud = { phase: 'ready', part: 'space', goal: 0, oxygen: 98, co2: 6, battery: 96, jump: null, radio: null, muted: false, view: 'behind', stood: true, ride: false, near: false, talk: null, fade: null, stage: false, job: null, air: null };
 export const moonHud = createStore<MoonHud>(NEW_MOON);

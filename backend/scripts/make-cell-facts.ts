@@ -80,6 +80,9 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   co2Base: { subject: 'chemistry', search: 'non-metallic oxides acidic react with bases calcium hydroxide carbon dioxide salt water', quote: 'Calcium hydroxide, which is a base, reacts with carbon dioxide to produce a salt and water' },
   co2Acidic: { subject: 'chemistry', search: 'non-metallic oxides acidic react with bases calcium hydroxide carbon dioxide salt water', quote: 'non-metallic oxides are acidic in nature' },
   limeWall: { subject: 'chemistry', search: 'quick lime calcium oxide water slaked lime', quote: 'Calcium hydroxide reacts slowly with the carbon dioxide in air to form a thin layer of calcium carbonate' },
+  litmus: { subject: 'chemistry', search: 'acids sour blue litmus red bases bitter red litmus blue', quote: 'change the colour of blue litmus to red, whereas, bases are bitter and change the colour of the red litmus to blue' },
+  hydroxideIons: { subject: 'chemistry', search: 'metal hydroxides bases sodium hydroxide calcium hydroxide OH ions', quote: 'Bases generate hydroxide (OH' },
+  neutralSalt: { subject: 'chemistry', search: 'neutral salt pH 7 strong acid strong base litmus', quote: 'Salts of a strong acid and a strong base are neutral' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

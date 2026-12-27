@@ -4,15 +4,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { DoorOpen, Eye, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, X, Square, Zap } from 'lucide-react';
+import { Check, DoorOpen, Eye, Lightbulb, Maximize, Pause, Play, RotateCcw, Volume2, VolumeX, Wind, X, Square, Zap } from 'lucide-react';
 import { closeGame, gameDrawn } from '@/lib/cell-rescue-store';
 import { isLowPower } from '@/lib/device';
-import { AIR_OPEN, AIR_PROBLEMS, AIR_STEPS, pct } from '@/lib/moon-air';
+import { AIR_OPEN, AIR_PROBLEMS, AIR_STEPS, pct, STAGE } from '@/lib/moon-air';
 import { MOON_LESSON } from '@/lib/moon-lesson';
 import { POWER_STEPS, PROBLEMS } from '@/lib/moon-power';
 import { moonHud, VIEWS, type View } from '@/lib/moon-store';
 import { useStore } from '@/lib/store';
-import { AirLearned, JarTable } from './AirPanel';
+import { AirLearned, FilterPanel, JarTable, LitmusTable } from './AirPanel';
 import { MoonEngine } from './engine';
 import { CircuitMap, Coach, Learned } from './PowerPanel';
 import './moon.css';
@@ -89,7 +89,9 @@ function Round({ again }: { again: () => void }) {
       {air && playing && (
         <div className="mw-side">
           <Coach name="Mission 2" steps={AIR_STEPS} step={air.step} problem={AIR_PROBLEMS[air.step]} solved={air.step === 'done'} job={air} onNext={() => { engine.current?.next(); back(); }} onHint={() => { engine.current?.hint(); back(); }} />
-          {(air.step === 'jars' || air.step === 'found') && <JarTable air={air} onPump={air.step === 'jars' ? () => { engine.current?.power(); back(); } : undefined} />}
+          {air.step === 'proof' && <LitmusTable air={air} />}
+          {(air.step === 'jars' || air.step === 'found' || (air.step === 'fit' && !air.slot)) && <JarTable air={air} onPump={air.step === 'jars' ? () => { engine.current?.power(); back(); } : undefined} />}
+          {(air.slot || air.fan) && <FilterPanel air={air} onFan={air.step === 'fit' || air.step === 'proof' ? () => { engine.current?.power(); back(); } : undefined} />}
         </div>
       )}
 
@@ -138,7 +140,7 @@ function Round({ again }: { again: () => void }) {
         </div>
       )}
 
-      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a mission: E takes or plugs in a cable or the air hose, X puts it back, Q is the power switch or the pump, Enter goes on.'}>
+      <div className="mw-keys" aria-label={space ? 'W A S D: fly, or walk when you stand. Space: push off, up. C: down. X: stop. F: wave.' : 'W A S D: walk. Space: jump. Shift: long hops. E: get on or off the buggy. F: wave. B: stop or play the teacher. In a mission: E takes or plugs in a cable, the air hose or a filter, X puts it back, Q is the power switch, the pump or the fan, Enter goes on. At a beaker E dips the red litmus paper and X the blue one.'}>
         <div className="mw-wasd">
           <div>{key('W', ['KeyW', 'ArrowUp'])}</div>
           <div>{key('A', ['KeyA', 'ArrowLeft'])}{key('S', ['KeyS', 'ArrowDown'])}{key('D', ['KeyD', 'ArrowRight'])}</div>
@@ -150,7 +152,7 @@ function Round({ again }: { again: () => void }) {
             ? <><p>{key('C', ['KeyC'])}<small>Down</small></p><p>{key('X', ['KeyX'])}<small>Stop</small></p></>
             : hud.ride || inside ? null : <p>{key('Shift', ['ShiftLeft', 'ShiftRight'], true)}<small>Long hops</small></p>}
           {!space && !inside && <p className={clsx(!(job && job.step !== 'done' ? job.prompt?.e : hud.near) && 'is-dim')}>{key('E', ['KeyE'])}<small>{hud.ride ? 'Get off' : job && job.step !== 'done' ? 'Cable' : 'Buggy'}</small></p>}
-          {air && <><p className={clsx(!air.prompt?.e && 'is-dim')}>{key('E', ['KeyE'])}<small>Use</small></p><p className={clsx(air.step !== 'jars' && 'is-dim')}>{key('Q', ['KeyQ'])}<small>Pump</small></p></>}
+          {air && <><p className={clsx(!air.prompt?.e && 'is-dim')}>{key('E', ['KeyE'])}<small>Use</small></p><p className={clsx(!air.prompt?.x && 'is-dim')}>{key('X', ['KeyX'])}<small>{air.step === 'proof' && !air.hold ? 'Blue paper' : 'Put back'}</small></p><p className={clsx(!['jars', 'fit', 'proof'].includes(air.step) && 'is-dim')}>{key('Q', ['KeyQ'])}<small>{air.step === 'fit' || air.step === 'proof' ? 'Fan' : 'Pump'}</small></p></>}
           <p>{key('F', ['KeyF'])}<small>Wave</small></p>
           {!space && !inside && hud.talk && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
           <p className="mw-hint">Drag the mouse to look around</p>
@@ -170,7 +172,7 @@ function Round({ again }: { again: () => void }) {
 
       <div className={clsx('mw-map', inside && 'is-off')} aria-hidden><span ref={needle} className="mw-needle"><i>N</i></span><span className="mw-me" /><span ref={blip} className="mw-blip" /></div>
 
-      <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade}><p>{hud.fade}</p></div>
+      <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade} role="status">{hud.stage ? <Stage /> : <p>{hud.fade}</p>}</div>
 
       {hud.phase === 'ready' && (
         <div className="mw-intro">
@@ -182,11 +184,12 @@ function Round({ again }: { again: () => void }) {
               <li><b>1</b><p><strong>Float on a rope</strong><span>Stand on a space station, push off and fly above the Earth</span></p></li>
               <li><b>2</b><p><strong>Walk and drive on the Moon</strong><span>High jumps, footprints that stay and a Moon buggy</span></p></li>
               <li><b><Zap aria-hidden /></b><p><strong>Mission 1: Power for the base</strong><span>Join real circuits: series and parallel</span></p></li>
+              <li><b><Wind aria-hidden /></b><p><strong>Mission 2: Clean air</strong><span>Opens when Mission 1 is complete</span></p></li>
             </ol>
             <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
             <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
             {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Mission 1</button>}
-            {AIR_OPEN && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Mission 2</button>}
+            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Mission 2</button>}
             <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
           </div>
           <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
@@ -200,14 +203,15 @@ function Round({ again }: { again: () => void }) {
       )}
       {hud.phase === 'done' && job && (
         <Learned job={job}>
-          {AIR_OPEN && <button type="button" className="mw-go" onClick={() => { engine.current?.startAir(); back(); }}><DoorOpen /> Go inside the base</button>}
+          {AIR_OPEN && <p className="mw-nextup"><Wind aria-hidden /><span><b>Next · {STAGE.next}</b>{STAGE.why}</span></p>}
+          {AIR_OPEN && <button type="button" className="mw-go" onClick={() => { engine.current?.startAir(); back(); }}><DoorOpen /> Start Mission 2</button>}
           <button type="button" className={AIR_OPEN ? 'mw-ghost' : 'mw-go'} onClick={() => { engine.current?.explore(); back(); }}><Play /> Keep exploring</button>
           <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}><RotateCcw /> Do Mission 1 again</button>
         </Learned>
       )}
       {hud.phase === 'done' && air && (
         <AirLearned air={air}>
-          <button type="button" className="mw-go" onClick={() => { engine.current?.startAir(); back(); }}><RotateCcw /> Do part 1 again</button>
+          <button type="button" className="mw-go" onClick={() => { engine.current?.startAir(); back(); }}><RotateCcw /> Do Mission 2 again</button>
           <button type="button" className="mw-ghost" onClick={() => { engine.current?.explore(); back(); }}><Play /> Look around</button>
         </AirLearned>
       )}
@@ -225,6 +229,20 @@ function Round({ again }: { again: () => void }) {
           <button type="button" className="mw-go" onClick={again}><RotateCcw /> Try again</button>
         </Card>
       )}
+    </div>
+  );
+}
+
+/** Mission 1 is done, Mission 2 begins. */
+function Stage() {
+  return (
+    <div className="mw-stage">
+      <p className="mw-stage-done"><Check aria-hidden />{STAGE.done}</p>
+      <h2>{STAGE.cheer}</h2>
+      <i aria-hidden />
+      <small>Now</small>
+      <h3>{STAGE.next}</h3>
+      <p>{STAGE.why}</p>
     </div>
   );
 }

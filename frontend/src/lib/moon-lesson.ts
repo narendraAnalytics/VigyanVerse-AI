@@ -17,7 +17,7 @@ export const MOON_LESSON: readonly LessonPart[] = [
   { title: 'Chandrayaan-1', shows: 'Chandrayaan-1 · model', lines: [[0, 'Now, India\'s story. In 2008, India sent its first mission to the Moon, Chandrayaan-1.'], [7.2, 'It carried instruments from India and other countries.'], [11.2, 'One of them, made by NASA, helped to find water molecules on the Moon.']] },
   { title: 'Chandrayaan-2', shows: 'Chandrayaan-2 orbiter · model', lines: [[0, 'In 2019 came Chandrayaan-2.'], [3, 'Its lander lost contact close to the ground and landed too hard.'], [7.9, 'But its orbiter kept working around the Moon.'], [10.95, 'Our scientists learned from this, and tried again.']] },
   { title: 'Chandrayaan-3', shows: 'Vikram and Pragyan · model', lines: [[0, 'On 23 August 2023, Chandrayaan-3 landed safely near the south pole of the Moon.'], [7.3, 'The lander is Vikram, and the small rover is Pragyan.'], [11.1, 'The landing place is named Shiv Shakti.']] },
-  { title: 'What we found', shows: 'Vikram\'s soil thermometer · model', lines: [[0, 'Vikram also carried a thermometer for the Moon\'s soil.'], [3.8, 'In the daytime, the ground there reached about 82 degrees Celsius.'], [8.3, 'Now you know the Moon. Your jobs are waiting for you!']] },
+  { title: 'What we found', shows: 'Vikram\'s soil thermometer · model', lines: [[0, 'Vikram also carried a thermometer for the Moon\'s soil.'], [4.05, 'In the daytime, the ground there reached about 82 degrees Celsius.'], [8.7, 'Now you know the Moon. Your missions are waiting for you!']] },
 ];
 
 /** All words of a part, as they are spoken. */

@@ -223,7 +223,8 @@ export class MoonEngine {
   startAir(): void {
     if (this.leaving || !AIR_OPEN) return;
     if (moonHud.get().phase === 'ready') this.sound.start();
-    this.keys.clear(); this.lesson.stop(); this.toJob = false; this.toAir = true; this.leaving = 0.001; moonHud.set({ phase: 'play', goal: -1, radio: null, jump: null, fade: 'Going inside the base…' });
+    this.keys.clear(); this.lesson.stop(); const won = moonHud.get().part === 'moon' && moonHud.get().job?.step === 'done'; // Mission 1 is just done: time to read the message
+    this.toJob = false; this.toAir = true; this.leaving = won ? -3.2 : 0.001; moonHud.set({ phase: 'play', goal: -1, radio: null, jump: null, stage: won, fade: 'Going inside the base…' }); if (won) this.sound.chime();
   }
   /** the job the student is in now */
   private get work(): PowerJob | AirJob { return moonHud.get().part === 'base' && this.air ? this.air : this.job; }
@@ -330,7 +331,7 @@ export class MoonEngine {
     const hud = moonHud.get();
     this.man.root.updateMatrixWorld();
     if (part === 'space') { this.man.clip.getWorldPosition(this.clipAt); this.space.update(dt, this.time, this.clipAt, hud.goal); }
-    else if (part === 'base') { this.serve(dt, playing); this.hall?.update(dt, this.time, this.camera.position, this.air?.step === 'meter' || this.air?.step === 'alarm'); }
+    else if (part === 'base') { this.serve(dt, playing); this.hall?.update(dt, this.time, this.camera.position, !!this.air?.alarm); }
     else {
       this.moon.fill.intensity = damp(this.moon.fill.intensity, hud.view === 'front' ? 1.1 : hud.view === 'side' ? 0.45 : 0, 5, dt);
       if (this.job.active) this.moon.hemi.intensity = 0.72 + this.moon.fill.intensity * 0.5;
@@ -456,6 +457,8 @@ export class MoonEngine {
 
   private readonly clearHand = (p: THREE.Vector3) => { this.space.solids.push(p, 0.09); };
 
+  private readonly clearIn = (p: THREE.Vector3) => { this.hall?.solids.push(p, 0.1); };
+
   /** Boots on the station. They hold by themselves; Space pushes off. */
   private stand(dt: number, push: THREE.Vector3, deck: Deck): void {
     const v = this.vel, n = deck.up;
@@ -565,6 +568,7 @@ export class MoonEngine {
     if (!this.grounded) { v.y -= MOON_G * dt; p.y += v.y * dt; }
     p.x += v.x * dt; p.z += v.z * dt;
     if (M.collide(p, v)) this.sound.thud(0.5);
+    if (inside && !job.act) this.hall?.settle(p, this.heading, !!this.air?.load, dt);
     const floor = M.height(p.x, p.z);
     if (this.jumping) { this.jumping.t += dt; this.jumping.peak = Math.max(this.jumping.peak, p.y); }
     if (this.hop) this.hop += dt;
@@ -602,7 +606,7 @@ export class MoonEngine {
     if (salute && !eyes) this.heading += Math.atan2(Math.sin(Math.atan2(FLAG.x + 0.5 - p.x, FLAG.z - p.z) - this.heading), Math.cos(Math.atan2(FLAG.x + 0.5 - p.x, FLAG.z - p.z) - this.heading)) * Math.min(1, dt * 3);
     const way = v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading) < -0.2 ? -1 : 1;
     this.man.pose({ step: gait ? this.tread : this.steps + stride, gait, wind: w ? (press > 0 ? -press : smooth(w / BEND)) : 0,
-      walk: speed > 0.12 && !this.jumping && !w ? clamp(speed / 0.95, 0.1, 1) : 0, way, long: lope, air: this.jumping ? 1 : 0, rise: v.y / PUSH, crouch: this.crouch, tip: this.tip * way, float: 0, eyes, time: this.time, salute, ...this.gesture(dt, next), ...(job.active ? { grips: this.grips } : {}) }, dt);
+      walk: speed > 0.12 && !this.jumping && !w ? clamp(speed / 0.95, 0.1, 1) : 0, way, long: lope, air: this.jumping ? 1 : 0, rise: v.y / PUSH, crouch: this.crouch, tip: this.tip * way, float: 0, eyes, time: this.time, salute, ...this.gesture(dt, next), ...(job.active ? { grips: this.grips } : {}), ...(inside ? { clear: this.clearIn } : {}) }, dt);
     if (flagAt < 5) this.say(LINES.flag, 'flag');
     const near = !this.leaving && !inside && Math.hypot(p.x - this.buggy.pos.x, p.z - this.buggy.pos.z) < 2.9;
     if (near !== hud.near) moonHud.set({ near });
@@ -737,7 +741,7 @@ export class MoonEngine {
       if (to) { this.even = false; this.pace60 = 0.016; if (this.ratio > 1) { this.ratio = 1; this.resize(); } this.far = 4; this.pitch = 0.16; this.air!.begin(); this.sound.radio(); }
       if (this.toJob) { this.buggy.put(YARD.x + 8, YARD.z + 6.2, 1.1); this.park(); this.moon.dusk(true); this.job.begin(); this.sound.radio(); }
     }
-    if (this.leaving >= 2.4) { this.leaving = 0; if (this.toJob || this.toAir) this.toJob = this.toAir = false; else { this.lesson.begin(); this.say(LINES.moon); } }
+    if (this.leaving >= 2.4) { this.leaving = 0; if (moonHud.get().stage) moonHud.set({ stage: false }); if (this.toJob || this.toAir) this.toJob = this.toAir = false; else { this.lesson.begin(); this.say(LINES.moon); } }
   }
 
   /** She speaks about the Earth or the sky: the eye turns there slowly, then back. Only while the astronaut stands still and the mouse is free. */
@@ -867,9 +871,11 @@ export class MoonEngine {
     const s = at.project(this.camera), c = this.renderer.domElement, w = c.clientWidth, h = c.clientHeight;
     let x = ((s.x + 1) / 2) * w, y = ((1 - s.y) / 2) * h;
     if (s.z > 1) { x = Math.sin(seen) > 0 ? w : 0; y = h / 2; }
+    const real = x;
     [x, y] = this.clearOf(clamp(x, 85, w - 85), clamp(y, this.work.active ? 60 : 140, h - 170), w, h);
     m.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-    const text = `${q.name} · ${d} m`;
+    // inside the base: the place is out of sight or behind a panel, so an arrow says which way
+    const side = part !== 'base' || Math.abs(real - x) < 70 ? 0 : Math.sign(real - x), text = `${side < 0 ? '◀ ' : ''}${q.name} · ${d} m${side > 0 ? ' ▶' : ''}`;
     if (m.textContent !== text) m.textContent = text;
     const reach = Math.min(1, d / 40) * 34 + 8;
     this.o.blip.style.transform = `translate(${Math.sin(rel) * reach}px, ${-Math.cos(rel) * reach}px)`;
