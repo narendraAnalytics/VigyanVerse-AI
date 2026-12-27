@@ -95,27 +95,34 @@
   /* the opening page: words on the left, the floating astronaut on the right */
   .mw.is-ready .mw-title, .mw.is-ready .mw-suit, .mw.is-ready .mw-tools, .mw.is-ready .mw-views, .mw.is-ready .mw-keys, .mw.is-ready .mw-map, .mw.is-ready .mw-marker { display: none; }
   .mw-intro { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; padding: 24px clamp(18px, 6vw, 96px); overflow-y: auto; background: linear-gradient(90deg, rgba(2, 5, 14, 0.94) 0%, rgba(2, 6, 18, 0.78) 34%, rgba(2, 6, 18, 0) 62%); }
-  .mw-hero { width: min(480px, 100%); margin: auto 0; }
+  .mw-hero { width: min(620px, 56%); margin: auto 0; }
+  /* the start button: bottom right, in sight before anything is read (owner 2026-12-27) */
+  .mw-launch { position: absolute; right: clamp(18px, 2.6vw, 40px); bottom: clamp(16px, 3.4vh, 34px); z-index: 5; text-align: center; animation: mw-up 0.7s 0.4s ease both; }
+  .mw-launch .mw-go { margin: 0; padding: 16px 36px; font-size: 18px; animation: mw-call 2.4s 1.4s ease-in-out infinite; } .mw-launch .mw-go:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+  .mw-launch .mw-small { padding: 3px 12px; border-radius: 20px; background: rgba(4, 8, 20, 0.62); color: #cdd9f1 !important; }
+  @keyframes mw-call { 50% { box-shadow: 0 8px 22px rgba(245, 174, 43, 0.35), 0 0 0 9px rgba(255, 201, 74, 0.2); } }
+  @media (prefers-reduced-motion: reduce) { .mw-launch, .mw-launch .mw-go { animation: none; } }
+  .mw-dev { display: flex; flex-wrap: wrap; gap: 6px; } .mw-dev .mw-ghost { margin: 0; padding: 5px 12px; font-size: 12px; }
   .mw-hero > * { animation: mw-up 0.7s ease both; }
   .mw-hero > :nth-child(2) { animation-delay: 0.08s; }
   .mw-hero > :nth-child(3) { animation-delay: 0.16s; }
   .mw-hero > :nth-child(4) { animation-delay: 0.24s; }
   .mw-hero > :nth-child(n + 5) { animation-delay: 0.32s; }
   .mw-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: #ffd574; }
-  .mw-hero h1 { margin: 0 0 8px; font-size: clamp(40px, 6.4vw, 78px); line-height: 0.98; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: transparent; filter: drop-shadow(0 6px 22px rgba(255, 190, 110, 0.28)); }
+  .mw-hero h1 { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 0 0.28em; font-size: clamp(36px, 4.5vw, 64px); line-height: 1; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: transparent; filter: drop-shadow(0 6px 22px rgba(255, 190, 110, 0.28)); }
   /* saffron, white and green, like our flag (owner 2026-12-26); each word has the three bands */
   .mw-hero h1 span { display: block; width: fit-content; background: linear-gradient(180deg, #ff9a33 41%, #ffffff 44%, #ffffff 65%, #2fbe55 68%); -webkit-background-clip: text; background-clip: text; }
-  .mw-lead { margin: 0 0 20px; font-size: 17px; line-height: 1.55; color: #cdd9f1; }
-  .mw-journey { position: relative; margin: 0 0 16px; padding: 0; list-style: none; }
-  .mw-journey::before { content: ''; position: absolute; left: 17px; top: 30px; bottom: 30px; width: 2px; background: linear-gradient(#ffc94a, rgba(255, 201, 74, 0.15)); }
-  .mw-journey li { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+  .mw-lead { margin: 0 0 16px; font-size: 16.5px; line-height: 1.45; color: #cdd9f1; }
+  /* two columns, read downwards: first the way to the base, then the missions inside it. The golden line joins the steps of a column */
+  .mw-journey { display: grid; grid-template: repeat(3, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px 18px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .mw-journey li { position: relative; display: flex; gap: 11px; align-items: center; }
+  .mw-journey li:not(:nth-child(3n))::before { content: ''; position: absolute; left: 17px; top: 50%; height: calc(100% + 10px); width: 2px; background: linear-gradient(#ffc94a, rgba(255, 201, 74, 0.45)); }
   .mw-journey b { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid #ffc94a; background: #0b1328; color: #ffd574; font-size: 15px; box-shadow: 0 0 18px rgba(255, 201, 74, 0.35); }
-  .mw-journey p { flex: 1; margin: 0; padding: 10px 16px; border-radius: 14px; border: 1px solid rgba(150, 190, 255, 0.22); background: linear-gradient(160deg, rgba(28, 46, 84, 0.55), rgba(10, 17, 34, 0.4)); backdrop-filter: blur(8px); }
-  .mw-journey strong { display: block; font-size: 15.5px; color: #fff; }
-  .mw-journey span { font-size: 13px; color: #a9bbdd; }
-  .mw-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+  .mw-journey p { flex: 1; min-width: 0; align-self: stretch; display: grid; align-content: center; margin: 0; padding: 9px 13px; border-radius: 14px; border: 1px solid rgba(150, 190, 255, 0.22); background: linear-gradient(160deg, rgba(28, 46, 84, 0.55), rgba(10, 17, 34, 0.4)); backdrop-filter: blur(8px); }
+  .mw-journey strong { display: block; font-size: 14.5px; line-height: 1.3; color: #fff; }
+  .mw-journey span { font-size: 12.5px; line-height: 1.35; color: #a9bbdd; }
+  .mw-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
   .mw-facts li { padding: 5px 12px; border-radius: 30px; border: 1px solid rgba(127, 240, 200, 0.35); background: rgba(127, 240, 200, 0.09); color: #9df2d2; font-size: 12px; }
-  .mw-hero .mw-go { margin: 0; padding: 15px 34px; font-size: 16px; }
   .mw-back { position: absolute; top: 20px; right: 20px; display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 30px; border: 1px solid rgba(150, 190, 255, 0.3); background: rgba(9, 15, 30, 0.6); color: #eaf0fb; font-size: 13px; backdrop-filter: blur(8px); cursor: pointer; }
   .mw-back:hover { border-color: #ffc94a; color: #ffd574; }
   .mw-back svg { width: 15px; height: 15px; }
@@ -279,7 +286,7 @@
 
   @media (max-width: 1000px) {
     .mw-intro { background: linear-gradient(0deg, rgba(2, 5, 14, 0.95) 30%, rgba(2, 6, 18, 0.55)); }
-    .mw-hero { margin: auto auto 0; }
+    .mw-hero { width: min(620px, 100%); margin: auto auto 0; } .mw-intro { padding-bottom: 122px; } .mw-launch { left: 18px; right: 18px; }
     .mw-facts, .mw-journey span { display: none; }
     .mw-suit { width: 170px; }
     .mw-top { top: auto; bottom: 170px; width: min(520px, calc(100% - 36px)); }

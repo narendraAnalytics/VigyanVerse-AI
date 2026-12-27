@@ -213,14 +213,20 @@ function Round({ again }: { again: () => void }) {
               {WATER_OPEN && <li><b><Filter aria-hidden /></b><p><strong>Mission 4: Clean the water</strong><span>Opens when Mission 3 is complete</span></p></li>}
             </ol>
             <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
-            <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
-            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Mission 1</button>}
-            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Mission 2</button>}
-            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startIce(); back(); }}>Go straight to Mission 3</button>}
-            {DEV && <button type="button" className="mw-ghost" onClick={() => { engine.current?.startWater(); back(); }}>Go straight to Mission 4</button>}
-            <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
+            {DEV && <div className="mw-dev">
+              <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Mission 1</button>
+              <button type="button" className="mw-ghost" onClick={() => { engine.current?.startAir(); back(); }}>Go straight to Mission 2</button>
+              <button type="button" className="mw-ghost" onClick={() => { engine.current?.startIce(); back(); }}>Go straight to Mission 3</button>
+              <button type="button" className="mw-ghost" onClick={() => { engine.current?.startWater(); back(); }}>Go straight to Mission 4</button>
+            </div>}
           </div>
           <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
+        </div>
+      )}
+      {hud.phase === 'ready' && ( // outside the page that may scroll: always in sight
+        <div className="mw-launch">
+          <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
+          <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
         </div>
       )}
       {hud.phase === 'paused' && (
