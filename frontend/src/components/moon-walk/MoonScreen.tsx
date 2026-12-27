@@ -166,7 +166,7 @@ function Round({ again }: { again: () => void }) {
           {air && <><p className={clsx(!air.prompt?.e && 'is-dim')}>{key('E', ['KeyE'])}<small>Use</small></p><p className={clsx(!air.prompt?.x && 'is-dim')}>{key('X', ['KeyX'])}<small>{air.step === 'proof' && !air.hold ? 'Blue paper' : 'Put back'}</small></p><p className={clsx(!['jars', 'fit', 'proof'].includes(air.step) && 'is-dim')}>{key('Q', ['KeyQ'])}<small>{air.step === 'fit' || air.step === 'proof' ? 'Fan' : 'Pump'}</small></p></>}
           {ice?.step === 'proof' && <p className={clsx(!ice.prompt?.q && 'is-dim')}>{key('Q', ['KeyQ'])}<small>Cover</small></p>}
           <p>{key('F', ['KeyF'])}<small>Wave</small></p>
-          {!space && !inside && hud.talk && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
+          {!space && (doing || hud.talk) && <p>{key('B', ['KeyB'])}<small>Voice</small></p>}
           <p className="mw-hint">Drag the mouse to look around</p>
         </div>
       </div>

@@ -5,6 +5,40 @@ import { moonHud } from '@/lib/moon-store';
 
 const GAP = 0.9; // a breath between two parts
 
+/** The first and the last words of a mission. They never disturb the game (owner 2026-12-27): nothing waits for her, she speaks softly, and when
+ *  the student goes on to the next step she fades out. The same words stand on the note card, so nothing is lost. */
+export class MissionVoice {
+  private readonly voice = new Audio();
+  /** begun and not yet at the end */
+  open = false;
+  private on = false;
+  private held = false;
+  private now = '';
+  private step = '';
+  /** the student went on: her voice gets softer and stops */
+  private fades = false;
+  constructor() { this.voice.addEventListener('ended', this.quiet); this.voice.addEventListener('error', this.quiet); }
+  get speaking(): boolean { return this.open && this.on && !this.held; }
+  /** `what` = "3-start" or "3-end"; null = no mission. Asked in every picture: only a change says something. */
+  tell(what: string | null, step: string, dt: number): boolean {
+    if ((what ?? '') === this.now) {
+      if (this.open && step !== this.step) this.fades = true;
+      if (this.open && this.fades) { const v = this.voice.volume - dt * 0.9; if (v > 0.02) this.voice.volume = v; else { this.voice.pause(); this.quiet(); } }
+      return false;
+    }
+    this.now = what ?? ''; this.step = step; this.fades = false; this.voice.pause(); this.voice.volume = 0.75; this.open = this.on = !!what;
+    if (what) { this.voice.src = `/games/moon/mission-${what}.mp3`; this.run(); }
+    return !!what;
+  }
+  /** Key B: stop, and go on from the same second. */
+  toggle(): void { this.on = !this.on; if (this.on) this.run(); else this.voice.pause(); }
+  hold(on: boolean): void { this.held = on; if (on) this.voice.pause(); else this.run(); }
+  mute(on: boolean): void { this.voice.muted = on; }
+  dispose(): void { this.voice.removeEventListener('ended', this.quiet); this.voice.removeEventListener('error', this.quiet); this.quiet(); this.voice.pause(); this.voice.removeAttribute('src'); this.voice.load(); }
+  private run(): void { if (this.speaking) this.voice.play().catch((e: unknown) => { if ((e as { name?: string }).name !== 'AbortError') this.quiet(); }); }
+  private readonly quiet = () => { this.open = this.on = false; };
+}
+
 export class Lesson {
   private readonly voice = new Audio();
   private part = -1;

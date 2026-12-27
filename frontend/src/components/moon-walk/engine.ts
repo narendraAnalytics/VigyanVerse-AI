@@ -15,7 +15,7 @@ import { Hit } from './solids';
 import { SuitSound } from './sound';
 import { Buggy } from './buggy';
 import { Exhibit } from './exhibit';
-import { Lesson } from './lesson';
+import { Lesson, MissionVoice } from './lesson';
 import { PowerJob } from './power';
 import { AirJob } from './air';
 import { BaseRoom, DOORSTEP } from './base';
@@ -74,6 +74,8 @@ export class MoonEngine {
   private ride: { k: number; on: boolean; from: THREE.Vector3; turn: THREE.Quaternion; to: THREE.Vector3 } | null = null;
   private readonly sound = new SuitSound();
   private readonly lesson = new Lesson();
+  /** her first and last words in a mission */
+  private readonly words = new MissionVoice();
   private readonly exhibit: Exhibit;
   private readonly job: PowerJob;
   /** inside the base: built when the student goes in for the first time */
@@ -203,12 +205,12 @@ export class MoonEngine {
   start(): void { this.sound.start(); moonHud.set({ phase: 'play' }); this.say(LINES.space); }
   pause(on: boolean): void {
     const { phase } = moonHud.get();
-    if (on && phase === 'play') { this.keys.clear(); this.sound.hush(true); this.lesson.hold(true); moonHud.set({ phase: 'paused' }); }
-    if (!on && phase === 'paused') { this.sound.hush(false); this.lesson.hold(false); moonHud.set({ phase: 'play' }); }
+    if (on && phase === 'play') { this.keys.clear(); this.sound.hush(true); this.lesson.hold(true); this.words.hold(true); moonHud.set({ phase: 'paused' }); }
+    if (!on && phase === 'paused') { this.sound.hush(false); this.lesson.hold(false); this.words.hold(false); moonHud.set({ phase: 'play' }); }
   }
   /** Stop or play the teacher's voice. */
   toggleVoice(): void { this.lesson.toggle(); }
-  setMuted(on: boolean): void { this.sound.setMuted(on); this.lesson.mute(on); moonHud.set({ muted: on }); }
+  setMuted(on: boolean): void { this.sound.setMuted(on); this.lesson.mute(on); this.words.mute(on); moonHud.set({ muted: on }); }
   setView(view: View): void {
     if (view === moonHud.get().view) return;
     if (view === 'eyes') this.pitch = 0.24; // a little down, so the hands are seen
@@ -243,6 +245,11 @@ export class MoonEngine {
   private get yard(): PowerJob | IceJob { return this.ice?.active ? this.ice : this.job; }
   /** the job the student is in now */
   private get work(): PowerJob | AirJob | IceJob { return moonHud.get().part === 'base' && this.air ? this.air : this.yard; }
+  /** Bindu Ma'am's words that belong to this moment: a mission begins, or it is complete. */
+  private mission(): string | null {
+    const j = this.work; if (this.leaving || !j.active) return null;
+    return `${j instanceof AirJob ? 2 : j instanceof IceJob ? 3 : 1}-${j.step === 'done' ? 'end' : 'start'}`;
+  }
   /** a wheel is in the hand: A and D turn it, the feet stand still */
   private get tied(): boolean { return !!this.ice?.active && this.ice.tied; }
   power(): void { this.work.toggle(); }
@@ -272,7 +279,7 @@ export class MoonEngine {
       if (code === 'KeyX' && !this.ride) this.work.take();
     }
     if (code === 'KeyE' && (this.ride || !this.grounded || !this.work.press(this.pos)) && (this.ride || !this.work.busy)) this.board();
-    if (code === 'KeyB' && moonHud.get().part !== 'base') this.toggleVoice(); // her Moon lesson is for outside
+    if (code === 'KeyB') { if (this.words.open) this.words.toggle(); else if (moonHud.get().part !== 'base') this.toggleVoice(); } // her Moon lesson is for outside
     if (code === 'KeyF') this.waveTill = this.time + 2.6;
     if (code === 'Space' && moonHud.get().part === 'moon' && !this.ride && this.grounded && !this.winding && !this.jumping && !this.tied) this.winding = 0.001;
     if (code === 'Space' && this.stood && !this.winding && moonHud.get().part === 'space') this.winding = 0.001;
@@ -295,7 +302,7 @@ export class MoonEngine {
 
   private say(line: string, once?: string): void {
     if (once) { if (this.said.has(once)) return; this.said.add(once); }
-    if (!this.lesson.speaking) this.sound.radio(); // no beeps over her voice
+    if (!this.lesson.speaking && !this.words.speaking) this.sound.radio(); // no beeps over her voice
     this.radioOff = this.time + 8; moonHud.set({ radio: line });
   }
 
@@ -339,7 +346,8 @@ export class MoonEngine {
     this.time += dt; this.dragged += dt;
     const part = moonHud.get().part;
     if (part === 'space') this.float(dt, playing); else if (this.ride) this.drive(dt, playing); else this.walk(dt, playing);
-    this.lesson.update(dt); this.sound.duck(this.lesson.speaking);
+    if (this.words.tell(this.mission(), this.work.step ?? '', dt)) this.lesson.stop(); // one voice at a time
+    this.lesson.update(dt); this.sound.duck(this.lesson.speaking || this.words.speaking);
     if (part === 'moon') this.watch(dt);
     this.camera3(dt, part);
     if (this.work.hit) this.jolted(part);
@@ -925,7 +933,7 @@ export class MoonEngine {
   dispose(): void {
     this.dead = true;
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost); // letting go of the picture below is not a fault
-    cancelAnimationFrame(this.raf); this.ro.disconnect(); this.sound.dispose(); this.lesson.dispose(); this.job.dispose();
+    cancelAnimationFrame(this.raf); this.ro.disconnect(); this.sound.dispose(); this.lesson.dispose(); this.words.dispose(); this.job.dispose();
     window.removeEventListener('keydown', this.onKeyDown, true); window.removeEventListener('keyup', this.onKeyUp, true);
     window.removeEventListener('blur', this.onBlur); document.removeEventListener('visibilitychange', this.onHide);
     window.removeEventListener('pointerup', this.onUp); window.removeEventListener('pointercancel', this.onUp); window.removeEventListener('pointermove', this.onMove);
