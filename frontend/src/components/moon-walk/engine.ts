@@ -437,7 +437,7 @@ export class MoonEngine {
     j.look(this.pos, !this.ride && this.grounded);
     const way = this.v1.set(Math.sin(this.heading), 0, Math.cos(this.heading));
     if (!this.ride) {
-      const to = j.act ? this.v2.copy(j.act.at) : j.carry ? root.localToWorld(this.v2.set(-0.24, eyes ? 1.3 : 1.14, eyes ? 0.52 : 0.46)) : null;
+      const to = j.act ? this.v2.copy(j.act.at) : j.carry ? root.localToWorld(j instanceof PowerJob ? this.v2.set(eyes ? -0.27 : -0.31, eyes ? 1.29 : 1.13, eyes ? 0.58 : 0.53) /* a cable: clear of the chest when he leans into a step */ : this.v2.set(-0.24, eyes ? 1.3 : 1.14, eyes ? 0.52 : 0.46)) : null;
       if (to) { if (g.k < 0.05) g.at.copy(to); else g.at.lerp(to, Math.min(1, dt * (j.act?.plug ? 26 : j.act ? 9 : 22))); }
       if (free.k) free.k = damp(free.k, 0, 9, dt); // the other hand lets go
       g.k = damp(g.k, to ? 1 : 0, 9, dt); g.rail = true; g.n.set(0, 1, 0); g.dir.copy(way);
@@ -531,6 +531,10 @@ export class MoonEngine {
     if (sunk > 0) { root.position.addScaledVector(this.up, sunk); this.man.trace(); }
     if (moonHud.get().stood !== !!this.stood) moonHud.set({ stood: !!this.stood });
   }
+
+  /** how high each boot stands on a cable */
+  private readonly over = [0, 0];
+  private readonly feet = [new THREE.Vector3(), new THREE.Vector3()];
 
   /** a hand that holds on touches the wall, and boots stand on the floor: these do not push the body away */
   private readonly loose = (b: Bone) => (b.hand >= 0 && this.grips[b.hand].k > 0.02) || (b.foot && !!this.stood);
@@ -679,7 +683,8 @@ export class MoonEngine {
       const dx = watch.x - p.x, dz = watch.z - p.z, f = (job as WaterJob).view.focus, a = (Math.abs(dx) > 0.6 && Math.abs(dx) > Math.abs(dz) ? Math.atan2(dx, dz) : Math.atan2(f.x - p.x, f.z - p.z)) - this.heading;
       if (!eyes) this.heading += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 6);
     }
-    if (this.ice?.active && !inside && !job.act) this.moon.settle(p, v, this.heading); // after the turn: the backpack has moved with it
+    if ((this.ice?.active || this.job.active) && !inside && !job.act) this.moon.settle(p, v, this.heading); // after the turn: the backpack has moved with it
+    if (this.job.active && !inside && !job.act) this.job.aside(p, this.heading, dt);
     this.tip = damp(this.tip, clamp((speed - this.pace) / Math.max(dt, 0.001) * 0.055, -0.14, 0.14), 4, dt);
     this.pace = speed;
     this.effort = damp(this.effort, clamp(speed / 3.3 + (this.jumping ? 0.4 : 0), 0, 1), 0.7, dt);
@@ -694,7 +699,9 @@ export class MoonEngine {
     const greets = this.waveTill > this.time, salute = greets && flagAt < 3.6 ? 1 : 0;
     if (salute && !eyes) this.heading += Math.atan2(Math.sin(Math.atan2(FLAG.x + 0.5 - p.x, FLAG.z - p.z) - this.heading), Math.cos(Math.atan2(FLAG.x + 0.5 - p.x, FLAG.z - p.z) - this.heading)) * Math.min(1, dt * 3);
     const way = v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading) < -0.2 ? -1 : 1;
-    this.man.pose({ step: gait ? this.tread : this.steps + stride, gait, wind: w ? (press > 0 ? -press : smooth(w / BEND)) : 0,
+    // cables on the ground: the boot steps on them
+    this.over.forEach((was, i) => { if (inside) { this.over[i] = 0; return; } const at = this.man.ankle(i, this.v1), next = this.v2.copy(at).multiplyScalar(2).sub(this.feet[i]); this.feet[i].copy(at); /* and where it will be in the next picture */ const to = Math.max(0, Math.max(this.job.over(at, this.heading), this.job.over(next, this.heading)) - Math.max(0, p.y - floor)); this.over[i] = to > was ? to : damp(was, to, 10, dt); });
+    this.man.pose({ step: gait ? this.tread : this.steps + stride, gait, over: this.over, ...(this.job.active && !inside ? { room: this.job.room(p, this.heading) } : {}), wind: w ? (press > 0 ? -press : smooth(w / BEND)) : 0,
       walk: speed > 0.12 && !this.jumping && !w ? clamp(speed / 0.95, 0.1, 1) : 0, way, long: lope, air: this.jumping ? 1 : 0, rise: v.y / PUSH, crouch: this.crouch, tip: this.tip * way, float: 0, eyes, time: this.time, salute, ...this.gesture(dt, next), ...(job.active ? { grips: this.grips } : {}), ...(inside ? { clear: this.clearIn } : this.ice?.active ? { clear: this.moon.clear } : {}) }, dt);
     if (flagAt < 5) this.say(LINES.flag, 'flag');
     const near = !this.leaving && !inside && Math.hypot(p.x - this.buggy.pos.x, p.z - this.buggy.pos.z) < 2.9;

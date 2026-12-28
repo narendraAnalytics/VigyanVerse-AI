@@ -23,10 +23,18 @@ interface End { root: THREE.Group; lock: THREE.Mesh; at: THREE.Vector3 | null; s
 /** `pts` = how the cable lies now, `to` = how it comes to rest, `mix` = how far it is on the way */
 interface Lead { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; ends: [End, End]; map: THREE.Texture; lane: number; pts: THREE.Vector3[]; from: THREE.Vector3[]; to: THREE.Vector3[]; mix: number }
 /** The hand at work. `stand` = where the feet go first, `roll` = the turn of the wrist that locks the plug. */
-export interface Work { at: THREE.Vector3; t: number; stand?: THREE.Vector3; roll: number; plug?: { lead: Lead; end: End; out: boolean; from: THREE.Vector3; reach: number; time: number; beat: number } }
+export interface Work { at: THREE.Vector3; t: number; stand?: THREE.Vector3; roll: number; plug?: { lead: Lead; end: End; out: boolean; from: THREE.Vector3; /** how it is turned in the hand */ turn: number; reach: number; time: number; beat: number } }
 
 // a plug: from its metal nose (z < 0) over the locking ring and the rubber grip to the cable (z = TAIL)
-const TAIL = 0.2, GRIP = 0.095, PUSH = 0.2, TURN = 0.24, REST = 0.12, FLARE = 0.55, SEAT = -0.03, PTS = 30;
+const TAIL = 0.2, GRIP = 0.095, PUSH = 0.2, TURN = 0.24, REST = 0.12, FLARE = 0.55, SEAT = -0.03;
+// a cable: how thick, how many points and rings, and how much of each end gets more of them (there it bends most)
+const THICK = 0.026, PTS = 48, SEG = 72, END = 2;
+/** in the hand the cable leaves the plug to his right, away from the chest */
+const ASIDE = 1.15;
+/** how far from the middle of a machine he stands while his hand is at a socket */
+const CLOSE = 0.8;
+const share = (u: number, len: number) => { const e = Math.min(END / len, 0.35); return u < 0.25 ? (u / 0.25) * e : u > 0.75 ? 1 - ((1 - u) / 0.25) * e : e + ((u - 0.25) / 0.5) * (1 - 2 * e); };
+const curve = (p: THREE.Vector3[]) => new THREE.CatmullRomCurve3(p, false, 'centripetal');
 const paintOf = (g: THREE.BufferGeometry, c: string, z = 0, round = true) => { if (round) g.rotateX(Math.PI / 2); g.translate(0, 0, z); const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 function plugShape(): THREE.BufferGeometry {
   const ribs = [0.06, 0.08, 0.1, 0.12].map((z) => paintOf(new THREE.TorusGeometry(0.0375, 0.0055, 6, 20), '#2b303a', z, false));
@@ -201,7 +209,7 @@ export class PowerJob {
       join(root, []); root.children.forEach((m) => { m.castShadow = false; }); // too small for a shadow, and there are ten
       this.plugs.set(sock, { root, at: new THREE.Vector3(x + sx, g.position.y + HIGH - 0.06, Z + FACE), ring: light });
     });
-    this.moon.solid(x, Z, 0, 0.88, 0.12);
+    this.moon.solid(x, Z + 0.07, 0, 0.88, 0.19); // with the plugs and the cables that hang in front
     return g;
   }
   private body(x: number, back: number, hx: number, hz: number): void { this.moon.solid(x, Z - back, 0, hx, hz); this.moon.bulk(x, 0.8, Z - back, x, 2.4, Z - back, Math.max(hz, 0.45)); }
@@ -282,7 +290,7 @@ export class PowerJob {
     for (const h of this.hops) {
       if (h.mesh.geometry !== h.geo) continue; // this cable was moved by hand
       const p = h.geo.attributes.position, up = Math.sin(Math.min(1, k) * Math.PI) * 0.24;
-      for (let n = 0; n < p.count; n++) { const u = Math.floor(n / 8) / 60, s = Math.sin(u * Math.PI); p.setY(n, h.y[n] + up * s * s * (0.55 + 0.45 * Math.sin(u * 15 + h.k * 1.9))); }
+      for (let n = 0; n < p.count; n++) { const u = Math.floor(n / 8) / SEG, s = Math.sin(u * Math.PI), free = smooth((Math.hypot(p.getX(n) - this.me.x, p.getZ(n) - this.me.z) - 0.5) / 0.5); /* not under his boots */ p.setY(n, h.y[n] + up * free * s * s * (0.55 + 0.45 * Math.sin(u * 15 + h.k * 1.9))); }
       p.needsUpdate = true;
     }
   }
@@ -349,9 +357,10 @@ export class PowerJob {
 
   /** The hand goes to a socket: step close, line the plug up, push it in, turn the ring. Or the same backwards. */
   private start(lead: Lead, i: 0 | 1, s: Socket, out = false): void {
-    const end = lead.ends[i], seat = out ? end.at! : this.seat(end, s), stand = new THREE.Vector3(this.plugs.get(s)!.at.x - 0.33, 0, Z + 0.74), reach = clamp(Math.hypot(this.me.x - stand.x, this.me.z - stand.z) / 1.5 + 0.12, 0.34, 0.95);
-    const from = out ? seat.clone() : lead === this.live ? seat.clone().add(this.v.set(0.03, -0.1, 0.34)) : end.root.position.clone();
-    this.act = { at: seat.clone().setZ(seat.z + GRIP), t: reach + PUSH + TURN + REST, stand, roll: 0, plug: { lead, end, out, from, reach, time: 0, beat: 0 } };
+    const end = lead.ends[i], seat = out ? end.at! : this.seat(end, s), stand = new THREE.Vector3(this.plugs.get(s)!.at.x - 0.34, 0, Z + CLOSE), reach = clamp(Math.hypot(this.me.x - stand.x, this.me.z - stand.z) / 1.5 + 0.2, 0.34, 1);
+    const from = out ? seat.clone() : lead === this.live ? seat.clone().add(this.v.set(0.06, -0.06, 0.15)) : end.root.position.clone();
+    const held = lead !== this.live && !out ? end.root.rotation.y : -0.35, turn = Math.atan2(Math.sin(held), Math.cos(held));
+    this.act = { at: seat.clone().setZ(seat.z + GRIP), t: reach + PUSH + TURN + REST, stand, roll: 0, plug: { lead, end, out, from, turn, reach, time: 0, beat: 0 } };
     if (!out) end.lock.rotation.z = -1.1;
     end.root.visible = true;
   }
@@ -368,13 +377,14 @@ export class PowerJob {
     a.t -= dt;
     if (!p) { if (a.t <= 0) this.act = null; return; }
     p.time += dt;
+    a.stand!.z = Z + CLOSE + clamp(Math.abs(this.me.x - a.stand!.x) - 0.04, 0, 0.4) * 0.6; // to the side first, then close: clear of the plugs
     const seat = p.end.at!, body = p.end.root, k = p.time - p.reach, half = Math.sin(clamp(k / (p.out ? TURN : PUSH), 0, 1) * Math.PI);
     const beat = (n: number, sound: () => void) => { if (p.beat < n) { p.beat = n; sound(); } };
     if (!p.out) {
       const go = smooth(p.time / p.reach), push = clamp(k / PUSH, 0, 1), turn = smooth((k - PUSH) / TURN);
       this.v.copy(seat).setZ(seat.z + 0.13); body.position.lerpVectors(p.from, this.v, go); body.position.y -= Math.sin(go * Math.PI) * 0.03;
       if (k > 0) { body.position.z = seat.z + 0.13 * (1 - push * push); beat(1, () => this.sound.plug(0)); }
-      body.rotation.set((1 - go) * 0.5, (1 - go) * -0.35, 0); p.end.lock.rotation.z = -1.1 * (1 - turn); a.roll = 0.55 * Math.sin(turn * Math.PI);
+      body.rotation.set((1 - go) * 0.5, (1 - go) * p.turn, 0); p.end.lock.rotation.z = -1.1 * (1 - turn); a.roll = 0.55 * Math.sin(turn * Math.PI);
       if (k > PUSH + TURN * 0.7) beat(2, () => { this.sound.plug(1); this.flash = { s: p.end.sock!, t: 0.5 }; });
     } else {
       const turn = clamp(k / TURN, 0, 1), pull = smooth((k - TURN) / PUSH);
@@ -409,28 +419,67 @@ export class PowerJob {
   }
   private ground(x: number, z: number): number { return this.moon.height(x, z) + 0.032; }
   private lay(l: Lead, pts: THREE.Vector3[]): void {
-    const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), len = c.getLength();
-    l.mesh.geometry.dispose(); l.mesh.geometry = new THREE.TubeGeometry(c, 60, 0.026, 7); l.map.repeat.set(len / 0.62, 1); l.pts = pts;
+    const c = curve(pts), len = c.getLength(), at = c.getPointAt.bind(c), along = c.getTangentAt.bind(c);
+    c.getPointAt = (u, out) => at(share(u, len), out); c.getTangentAt = (u, out) => along(share(u, len), out);
+    const g = new THREE.TubeGeometry(c, SEG, THICK, 7), uv = g.attributes.uv;
+    for (let n = 0; n < uv.count; n++) uv.setX(n, share(Math.floor(n / 8) / SEG, len)); // the light on the cable keeps its even dashes
+    l.mesh.geometry.dispose(); l.mesh.geometry = g; l.map.repeat.set(len / 0.62, 1); l.pts = pts;
   }
   /** where the cable leaves a plug */
   private tail(e: End): THREE.Vector3 { return e.root.localToWorld(new THREE.Vector3(0, 0, TAIL - 0.02)); }
+  /** From a plug straight down, close to the machine, to the ground: nobody can stand there. The upper holes hang in front of the lower ones. */
+  private fall(e: End, k: number): THREE.Vector3[] {
+    const p = this.tail(e), d = this.v.set(0, 0, 1).applyQuaternion(e.root.quaternion), out = e.slot % 4 < 2 ? 0.05 : 0, z = Z + 0.3 + out, floor = this.ground(p.x, z);
+    return [p, new THREE.Vector3(p.x + d.x * 0.05, p.y - 0.02, p.z + d.z * 0.05 + out), new THREE.Vector3(p.x + d.x * 0.05 + k * 0.01, p.y - 0.14, (p.z + Z + 0.31) / 2 + d.z * 0.055 + out), new THREE.Vector3(p.x + k * 0.02, p.y - 0.5, z), new THREE.Vector3(p.x + k * 0.03, floor + 0.12, z), new THREE.Vector3(p.x + k * 0.06, floor, z + 0.08)];
+  }
+  /** a place at his right side */
+  private beside(way: number, side: number, front: number, y: number): THREE.Vector3 { const c = Math.cos(way), s = Math.sin(way); return this.v2.set(this.me.x - c * side + s * front, y, this.me.z + s * side + c * front); }
+  /** From the ground beside his boots up to what he holds: past his legs, never through them. */
+  private rise(way: number, h: THREE.Vector3, last: THREE.Vector3[]): THREE.Vector3[] {
+    const top = h.clone(), g = this.beside(way, 0.58, 0.16, 0).clone(); g.y = this.ground(g.x, g.z);
+    const up = (k: number, y: number) => new THREE.Vector3(g.x + (top.x - g.x) * k, g.y + (top.y - g.y) * y, g.z + (top.z - g.z) * k);
+    const turn = this.beside(way, 0.64, 0.22, g.y + 0.07).clone(); // a round bend, not a sharp one
+    return [g, turn, up(0.1, 0.24), up(0.45, 0.6), ...last, top];
+  }
   /** Both ends are in: the cable sinks to its own lane on the ground, so that every one can be followed with the eye. */
   private settle(l: Lead): void {
-    const a = l.ends[0].at!, b = l.ends[1].at!, way = Math.sign(b.x - a.x) || 1, z = Z + 0.95 + (l.lane % 9) * 0.24, pts: THREE.Vector3[] = [];
-    const fall = (p: THREE.Vector3, k: number) => [new THREE.Vector3(p.x, p.y, p.z + TAIL - 0.02), new THREE.Vector3(p.x, p.y - 0.025, p.z + TAIL + 0.07), new THREE.Vector3(p.x + k * 0.03, p.y - 0.5, p.z + 0.44), new THREE.Vector3(p.x + k * 0.12, this.ground(p.x, z - 0.12), (p.z + 0.44 + z) / 2)];
-    pts.push(...fall(a, way));
+    const a = l.ends[0].at!, b = l.ends[1].at!, way = Math.sign(b.x - a.x) || 1, z = Z + 0.95 + (l.lane % 9) * 0.24, pts = this.fall(l.ends[0], way);
     const x1 = a.x + way * 0.45, x2 = b.x - way * 0.45, n = Math.max(1, Math.round(Math.abs(x2 - x1) / 0.9));
+    const out = (x: number, k: number) => { const zz = (Z + 0.4 + z) / 2; return new THREE.Vector3(x + k * 0.14, this.ground(x, zz), zz); };
+    pts.push(out(a.x, way));
     if ((x2 - x1) * way > 0) for (let k = 0; k <= n; k++) { const x = x1 + ((x2 - x1) * k) / n, zz = z + Math.sin(x * 1.7 + l.lane * 2) * 0.06; pts.push(new THREE.Vector3(x, this.ground(x, zz), zz)); }
-    pts.push(...fall(b, -way).reverse());
-    const even = (p: THREE.Vector3[]) => new THREE.CatmullRomCurve3(p, false, 'centripetal').getSpacedPoints(PTS);
+    pts.push(out(b.x, -way), ...this.fall(l.ends[1], -way).reverse());
+    const even = (p: THREE.Vector3[]) => { const c = curve(p), len = c.getLength(); return Array.from({ length: PTS + 1 }, (_, i) => c.getPointAt(share(i / PTS, len))); };
     l.to = even(pts); l.from = l.pts.length > 1 ? even(l.pts) : l.to; l.mix = 0;
   }
-  /** A cable from a plug to `h`: it hangs when there is little of it, and lies on the ground when there is much. */
-  private hang(l: Lead, a: THREE.Vector3, h: THREE.Vector3, end: THREE.Vector3[]): void {
-    const d = Math.hypot(h.x - a.x, h.z - a.z), pts = [a, new THREE.Vector3(a.x, a.y - 0.025, a.z + 0.09)];
-    if (d > 1.7) { pts.push(new THREE.Vector3(a.x, a.y - 0.55, a.z + 0.28)); const n = Math.max(2, Math.round(d / 1.2)); for (let i = 1; i < n; i++) { const k = i / n, x = a.x + (h.x - a.x) * k, z = Math.max(Z + 0.9, a.z + 0.4) * (1 - k) + h.z * k; pts.push(new THREE.Vector3(x, this.ground(x, z), z)); } }
-    else pts.push(new THREE.Vector3((a.x + h.x) / 2, Math.max(this.ground(a.x, a.z), (a.y + h.y) / 2 - (1.9 - d) * 0.42), (a.z + h.z) / 2 + 0.12));
-    this.lay(l, [...pts, ...end]);
+  /** A cable that is plugged in at `e` and goes over the ground to `up` (its first point lies on the ground). */
+  private hang(l: Lead, e: End, up: THREE.Vector3[]): void {
+    const g = up[0], pts = this.fall(e, Math.sign(g.x - e.at!.x) || 1), a = pts[pts.length - 1], d = Math.hypot(g.x - a.x, g.z - a.z), n = Math.round(d / 1.1);
+    for (let i = 1; i < n; i++) { const k = i / n, x = a.x + (g.x - a.x) * k, z = (Z + 0.9) * (1 - k) + g.z * k; pts.push(new THREE.Vector3(x, this.ground(x, z), z)); }
+    this.lay(l, [...pts, ...up]);
+  }
+  /** Plugs and cables hang in front of this machine up to here (z), or null when nothing is plugged in. */
+  private front(x: number): number | null {
+    for (const id of Object.keys(AT) as (keyof typeof AT)[]) if (Math.abs(x - AT[id]) < 1.15 && this.all().some((l) => l.ends.some((e) => e.at && Math.abs(e.at.x - AT[id]) < 0.8))) return Z + 0.45;
+    return null;
+  }
+  /** Beside a machine with cables he keeps his elbow and his backpack clear of them, also when he turns. */
+  aside(p: THREE.Vector3, way: number, dt: number): void { const f = p.z > Z ? this.front(p.x) : null; if (f !== null) p.z += clamp(f + 0.4 + 0.27 * Math.abs(Math.sin(way)) - p.z, 0, 2 * dt); }
+  /** how far a boot can swing ahead before the toe is at the cables */
+  room(p: THREE.Vector3, way: number): number { const f = p.z > Z && Math.cos(way) < -0.2 ? this.front(p.x) : null; return f === null ? 9 : Math.max(0.02, (p.z - f) / -Math.cos(way) - 0.28); }
+  /** How high a boot must stand here, so that it is on the cables and not in them. `at` = the ankle, `way` = where the toe points. */
+  over(at: THREE.Vector3, way: number): number {
+    const c = Math.cos(way), s = Math.sin(way), low = this.me.y; let up = 0;
+    for (const l of this.all()) for (let i = 1; i < l.pts.length; i++) {
+      const p = l.pts[i - 1], q = l.pts[i], long = Math.hypot(q.x - p.x, q.z - p.z);
+      if (Math.min(p.y, q.y) > low + 0.12 || Math.hypot((p.x + q.x) / 2 - at.x, (p.z + q.z) / 2 - at.z) > long / 2 + 0.4) continue;
+      for (let k = 0, n = Math.max(1, Math.ceil(long / 0.06)); k <= n; k++) {
+        const t = k / n, y = p.y + (q.y - p.y) * t; if (y > low + 0.12) continue;
+        const x = p.x + (q.x - p.x) * t - at.x, z = p.z + (q.z - p.z) * t - at.z, side = Math.max(0, Math.abs(x * c - z * s) - 0.103), front = Math.max(0, Math.abs(x * s + z * c - 0.052) - 0.17);
+        up = Math.max(up, (y + THICK + 0.01 - low) * (1 - smooth((Math.hypot(side, front) - THICK - 0.05) / 0.12)));
+      }
+    }
+    return up;
   }
 
   /* ---------------------------------------------------------------- what is seen */
@@ -479,22 +528,27 @@ export class PowerJob {
     this.time += dt;
     if (this.act) this.works(dt);
     this.helmet.intensity = damp(this.helmet.intensity, this.act?.plug ? 8 : 3.6, 5, dt); // more light on the hand at work
-    const p = this.act?.plug, hip = this.v2.set(this.me.x + Math.sin(way) * 0.22, this.me.y + 0.95, this.me.z + Math.cos(way) * 0.22);
+    const p = this.act?.plug, hip = this.beside(way, 0.33, 0.08, this.me.y + 0.95);
     // the loose end: at the belt while the hand is busy, then in the glove
     if (this.live && this.carry) {
       const [a, e] = this.live.ends, busy = p?.lead === this.live;
       e.root.visible = !busy;
-      if (busy) { this.loose.copy(hip); this.hang(this.live, this.tail(a), hip, [hip.clone()]); }
+      if (busy) { this.loose.copy(hip); this.hang(this.live, a, this.rise(way, hip, [])); }
       else {
-        this.loose.lerp(hand, 1 - Math.exp(-16 * dt)); e.root.rotation.set(0, way + Math.PI, 0); e.root.position.copy(this.loose).add(this.hand.set(Math.sin(way) * GRIP, 0, Math.cos(way) * GRIP));
-        const h = this.tail(e); this.hang(this.live, this.tail(a), h, [new THREE.Vector3(h.x - Math.sin(way) * 0.12, h.y - 0.05, h.z - Math.cos(way) * 0.12), h]);
+        this.loose.lerp(hand, 1 - Math.exp(-26 * dt)); const to = way + Math.PI + ASIDE; e.root.rotation.set(0, to, 0); e.root.position.copy(this.loose).sub(this.hand.set(Math.sin(to) * GRIP, 0, Math.cos(to) * GRIP));
+        const h = this.tail(e); this.hang(this.live, a, this.rise(way, h, [new THREE.Vector3(h.x + Math.sin(to) * 0.1, h.y - 0.05, h.z + Math.cos(to) * 0.1)]));
       }
-    } else if (p && !p.out) { const h = this.tail(p.end); this.hang(p.lead, this.tail(p.lead.ends[0]), h, [new THREE.Vector3(h.x, h.y - 0.04, h.z + 0.1), h]); }
+    } else if (p && !p.out) this.hang(p.lead, p.lead.ends[0], this.fall(p.end, Math.sign(p.lead.ends[0].at!.x - p.end.at!.x) || 1).reverse());
     else if (p) {
       // pulled out: the loose cable runs back to the reel on the belt
       const h = this.tail(p.end), k = smooth((p.time - p.reach - TURN) / (PUSH + REST)), l = p.lead, other = l.ends[l.ends[0] === p.end ? 1 : 0];
       if (!l.from.length || l.mix !== 2) { l.from = l.pts.map((q) => q.clone()); l.mix = 2; }
-      if (k > 0) { other.root.visible = false; this.lay(l, l.from.map((q) => q.clone().lerp(h, k * 0.94))); }
+      if (k > 0) {
+        // it slides along the way it lies, so it never sweeps through him
+        other.root.visible = false;
+        const first = l.ends[0] === p.end, c = curve(first ? l.from : [...l.from].reverse()), len = c.getLength(), left = len * (1 - 0.96 * k), off = h.clone().sub(c.points[0]);
+        this.lay(l, Array.from({ length: PTS + 1 }, (_, i) => { const s = share(i / PTS, left) * left; return c.getPointAt(s / len).addScaledVector(off, clamp(1 - s / 0.4, 0, 1)); }));
+      }
     }
     for (const l of this.leads.values()) if (l.mix < 1 && l.to.length) { l.mix = Math.min(1, l.mix + dt / 0.55); const k = smooth(l.mix); this.lay(l, l.to.map((q, i) => l.from[i].clone().lerp(q, k))); }
     for (const w of this.wires) {

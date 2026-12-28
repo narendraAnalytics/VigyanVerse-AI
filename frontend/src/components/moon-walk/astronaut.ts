@@ -46,6 +46,8 @@ export interface Pose {
   /** a hello with the right hand, 0 to 1 */ wave: number;
   /** the right hand at the helmet for the flag, 0 to 1 */ salute: number;
   /** where the helmet looks, left or right of the chest */ glance: number;
+  /** how high each boot stands on something that lies on the ground, right boot first */ over?: readonly number[];
+  /** how far a boot can swing ahead before it meets something */ room?: number;
   /** the two gloves on something, right hand first */ grips?: Grip[];
   /** moves a glove out of anything solid */ clear?: (p: THREE.Vector3) => void;
   time: number;
@@ -63,7 +65,7 @@ export class Astronaut {
   private readonly arms: Limb[] = [];
   private readonly legs: Limb[] = [];
   private readonly lamps: THREE.MeshStandardMaterial;
-  private readonly now = { walk: 0, air: 0, float: 0, eyes: 0, long: 0, stood: 0, wave: 0, salute: 0, glance: 0, gait: 0 };
+  private readonly now = { walk: 0, air: 0, float: 0, eyes: 0, long: 0, stood: 0, wave: 0, salute: 0, glance: 0, gait: 0, lift: 0 };
   private readonly hands: Hand[] = [];
   /** legs that stay behind when the body is pushed: forwards, sideways, and their speed */
   private readonly sway = { z: 0, x: 0, vz: 0, vx: 0 };
@@ -189,6 +191,9 @@ export class Astronaut {
   /** The helmet is not drawn when the student looks out of it. */
   firstPerson(on: boolean): void { this.head.visible = !on; }
 
+  /** Where an ankle is, in the world. 0 = right, 1 = left. */
+  ankle(i: number, out: THREE.Vector3): THREE.Vector3 { return this.legs[i].end.getWorldPosition(out); }
+
   /** Where the eyes are, in the world. */
   eye(out: THREE.Vector3): THREE.Vector3 { return this.body.localToWorld(out.set(0, 1.74, 0.2)); }
 
@@ -225,7 +230,8 @@ export class Astronaut {
     // walking: the body is lowest when the heel comes down, highest over the standing leg, and goes over that leg
     const roll = n.gait * walk * (1 - air), sink = crouch * DROP * ground + roll * (0.062 + 0.018 * Math.cos(2 * Math.PI * p.step)), over = roll * Math.sin(Math.PI * p.step);
     const lean = crouch * 0.34 + (walk * (0.07 + n.long * 0.08 + roll * 0.05) + p.tip - air * 0.1 * clamp(p.rise, -1, 1)) * ground;
-    this.body.position.set(-0.034 * over, -1.05 - sink, 0);
+    n.lift = damp(n.lift, p.over ? Math.min(p.over[0], p.over[1]) : 0, 6, dt); // both boots stand on cables: the whole body does
+    this.body.position.set(-0.034 * over, -1.05 - sink + n.lift, 0);
     this.body.rotation.set(lean, roll * 0.07 * Math.cos(Math.PI * p.step), 0.03 * over);
     this.head.rotation.set(0.05 * Math.sin(t * 0.5) - lean * 0.6, n.glance, 0);
     this.root.updateMatrixWorld(true);
@@ -261,9 +267,11 @@ export class Astronaut {
       y += (tuck * (i ? 0.3 : 0.2) + Math.max(0, -up) * 0.02 - y) * air;
       z += (-0.14 * Math.max(0, up) + 0.16 * Math.max(0, -up) + tuck * (i ? 0.16 : -0.02) + side * 0.04 - z) * air;
       tilt += (0.75 * Math.max(0, up) + 0.3 * tuck - 0.24 * Math.max(0, -up) - tilt) * air;
+      if (p.room !== undefined) { const k = clamp(p.room / 0.6, 0.12, 1); y *= k; tilt *= k; } // small steps close to a machine: the knee stays low
       // the last push before a jump goes through the toes
       const toes = p.wind !== undefined && p.wind < 0 ? -p.wind : 0;
-      y += ANKLE + sink + toes * 0.09; z += HIP * Math.sin(lean); tilt += toes * 0.55;
+      y += ANKLE + sink + toes * 0.09 + (p.over ? p.over[i] : 0) - n.lift; z += HIP * Math.sin(lean); tilt += toes * 0.55;
+      if (p.room !== undefined) z = Math.min(z, p.room);
       const dy = y * Math.cos(lean) + z * Math.sin(lean) - HIP, dz = -y * Math.sin(lean) + z * Math.cos(lean);
       const far = clamp(Math.hypot(dy, dz), 0.3, BONE * 2 - 0.004), bend = 2 * Math.acos(far / (BONE * 2));
       const hip = -Math.atan2(dz, -dy) - bend / 2;

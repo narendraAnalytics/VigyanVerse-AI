@@ -15,7 +15,7 @@ T.PMREMGenerator.prototype.dispose = () => {};
 const swap = (name: string, with_: Record<string, unknown>) => { const at = load.resolve(`../src/components/moon-walk/${name}`), real = load(at) as object; load.cache[at]!.exports = { ...real, ...with_ }; };
 swap('kit', { canvasTexture: (w: number, h: number, draw: (c: unknown, w: number, h: number) => void) => { if (w === 256 && h === 160) draw(ctx, w, h); return new T.Texture(); } }); // only the thermometer needs its canvas
 swap('exhibit', { Exhibit: class { update() {} show() {} hide() {} dispose() {} } });
-swap('power', { PowerJob: class { active = false; hit = false; busy = false; act = null; carry = false; press() { return false; } look() {} end() {} dispose() {} } });
+swap('power', { PowerJob: class { active = false; hit = false; busy = false; act = null; carry = false; press() { return false; } look() {} over() { return 0; } end() {} dispose() {} } });
 
 type V = import('three').Vector3;
 const CELL = 0.25, key = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;

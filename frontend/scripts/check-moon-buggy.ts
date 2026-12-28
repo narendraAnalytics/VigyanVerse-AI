@@ -18,7 +18,7 @@ T.PMREMGenerator.prototype.dispose = () => {};
 const swap = (name: string, with_: Record<string, unknown>) => { const at = load.resolve(`../src/components/moon-walk/${name}`), real = load(at) as object; load.cache[at]!.exports = { ...real, ...with_ }; };
 swap('kit', { canvasTexture: () => new T.Texture() });
 swap('exhibit', { Exhibit: class { update() {} show() {} hide() {} dispose() {} } });
-swap('power', { PowerJob: class { active = false; hit = false; busy = false; act = null; press() { return false; } look() {} dispose() {} } });
+swap('power', { PowerJob: class { active = false; hit = false; busy = false; act = null; press() { return false; } look() {} over() { return 0; } dispose() {} } });
 
 async function main() {
   const { MoonEngine } = await import('../src/components/moon-walk/engine'), { moonHud } = await import('../src/lib/moon-store');
