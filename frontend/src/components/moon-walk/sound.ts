@@ -107,6 +107,8 @@ export class SuitSound {
     if (k === 1) { this.tone(420, at, 0.035, 0.13, 260); this.tone(300, at + 0.055, 0.07, 0.17, 120); this.puff(at + 0.055, 0.06, 1100, 0.2); return; }
     this.puff(at, 0.17, k ? 650 : 480, 0.2); this.tone(k ? 170 : 130, at + (k ? 0 : 0.12), 0.1, 0.14, k ? 90 : 70);
   }
+  /** a drop falls into water, on the opening page */
+  plop(): void { if (!this.ctx) return; const at = this.ctx.currentTime; this.tone(380, at, 0.09, 0.3, 1250); this.tone(250, at + 0.1, 0.17, 0.16, 720); this.puff(at + 0.02, 1.1, 620, 0.22); [523, 659, 784, 1047].forEach((f, i) => this.tone(f, at + 0.2 + i * 0.16, 0.5, 0.05)); }
   chime(): void {
     if (!this.ctx) return;
     const at = this.ctx.currentTime;

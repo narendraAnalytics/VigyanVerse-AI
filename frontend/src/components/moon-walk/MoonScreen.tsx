@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, DoorOpen, Droplets, Eye, Filter, Lightbulb, Maximize, Pause, Play, RotateCcw, Send, Volume2, VolumeX, Wind, X, Square, Zap } from 'lucide-react';
 import { closeGame, gameDrawn } from '@/lib/cell-rescue-store';
-import { isLowPower } from '@/lib/device';
+import { isLowPower, useReducedMotion } from '@/lib/device';
 import { AIR_OPEN, AIR_PROBLEMS, AIR_STEPS, pct, STAGE } from '@/lib/moon-air';
 import { ICE_OPEN, ICE_PROBLEMS, ICE_STAGE, ICE_STEPS } from '@/lib/moon-ice';
 import { MOON_LESSON } from '@/lib/moon-lesson';
@@ -15,6 +15,7 @@ import { WATER_OPEN, WATER_PROBLEMS, WATER_STAGE, WATER_STEPS } from '@/lib/moon
 import { moonHud, VIEWS, type StageWords, type View } from '@/lib/moon-store';
 import { useStore } from '@/lib/store';
 import { AirLearned, FilterPanel, JarTable, LitmusTable } from './AirPanel';
+import { playDrop } from './drop';
 import { MoonEngine } from './engine';
 import { HelmetTable, IceLearned, MachinePanel, MirrorTable } from './IcePanel';
 import { CircuitMap, Coach, Learned } from './PowerPanel';
@@ -33,6 +34,26 @@ export default function MoonScreen() {
   return createPortal(<Round key={round} again={() => setRound((r) => r + 1)} />, document.body);
 }
 
+/** The four missions as stops on one road over the Moon. */
+function MissionMap() {
+  const stops = [
+    { icon: <Zap aria-hidden />, name: 'Power for the base', what: 'Join real circuits: series and parallel', open: true },
+    { icon: <Wind aria-hidden />, name: 'Clean air', what: 'Opens when Mission 1 is complete', open: AIR_OPEN },
+    { icon: <Droplets aria-hidden />, name: 'Water from ice', what: 'Opens when Mission 2 is complete', open: ICE_OPEN },
+    { icon: <Filter aria-hidden />, name: 'Clean the water', what: 'Opens when Mission 3 is complete', open: WATER_OPEN },
+  ];
+  const road = 'M-10 62 C30 30 60 30 110 50 S230 40 290 52 S420 70 392 108 S250 112 200 116 S20 110 12 146 S70 190 120 178 S240 168 300 180 S380 176 420 160';
+  return (
+    <div className="mw-quest">
+      <svg viewBox="0 0 410 226" preserveAspectRatio="none" aria-hidden>
+        <g className="mw-craters"><ellipse cx="205" cy="22" rx="22" ry="8" /><ellipse cx="60" cy="112" rx="26" ry="9" /><ellipse cx="330" cy="119" rx="16" ry="6" /><ellipse cx="206" cy="208" rx="30" ry="9" /><ellipse cx="398" cy="24" rx="16" ry="7" /></g>
+        <path d={road} className="mw-road-edge" /><path d={road} className="mw-road" /><path d={road} className="mw-road-line" />
+      </svg>
+      <ol>{stops.map((s, i) => s.open && <li key={s.name}><b>{s.icon}</b><p><strong><small>Mission {i + 1}:</small> {s.name}</strong><span>{s.what}</span></p></li>)}</ol>
+    </div>
+  );
+}
+
 function Round({ again }: { again: () => void }) {
   const host = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLDivElement>(null), needle = useRef<HTMLSpanElement>(null), blip = useRef<HTMLSpanElement>(null);
@@ -40,6 +61,8 @@ function Round({ again }: { again: () => void }) {
   const [down, setDown] = useState<ReadonlySet<string>>(new Set());
   const [hidden, setHidden] = useState(false);
   const hud = useStore(moonHud);
+  /** the start button is clicked: the drop falls, and then the mission starts */
+  const [drop, setDrop] = useState(false), rain = useRef<HTMLCanvasElement>(null), calm = useReducedMotion(), ready = hud.phase === 'ready';
 
   const onKey = useCallback((code: string, on: boolean) => {
     setDown((old) => {
@@ -63,6 +86,12 @@ function Round({ again }: { again: () => void }) {
     return () => { engine.current?.dispose(); engine.current = null; };
   }, [onKey]);
 
+  const go = useCallback(() => { setDrop(false); engine.current?.start(); root.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    if (!drop || !ready || !root.current || !rain.current || !engine.current) return;
+    return playDrop({ root: root.current, canvas: rain.current, engine: engine.current, calm, done: go });
+  }, [drop, ready, calm, go]);
+
   // after part 8 the student can hide the card; key B plays the lesson again and brings it back
   const over = !!hud.talk?.over;
   useEffect(() => { if (!over) setHidden(false); }, [over]);
@@ -75,7 +104,7 @@ function Round({ again }: { again: () => void }) {
     : ['Walk to the yellow light', 'Jump inside the light', 'Get on the Moon buggy', 'Drive to the research module'][hud.goal];
 
   return (
-    <div ref={root} className={clsx('mw', talk && 'has-talk', doing && 'has-job', hud.phase === 'ready' && 'is-ready')} tabIndex={-1} role="application" aria-label="Lunar mission" onPointerDown={(e) => e.stopPropagation() /* a finger dragged to look around must not turn the page of the book */}>
+    <div ref={root} className={clsx('mw', talk && 'has-talk', doing && 'has-job', ready && 'is-ready')} tabIndex={-1} role="application" aria-label="Lunar mission" onPointerDown={(e) => e.stopPropagation() /* a finger dragged to look around must not turn the page of the book */}>
       <div ref={host} className="mw-world" />
       {hud.view === 'eyes' && <div className="mw-visor" aria-hidden />}
 
@@ -198,20 +227,20 @@ function Round({ again }: { again: () => void }) {
 
       <div className={clsx('mw-fade', hud.fade && 'is-on')} aria-hidden={!hud.fade} role="status">{hud.stage ? <Stage words={hud.stage} /> : <p>{hud.fade}</p>}</div>
 
-      {hud.phase === 'ready' && (
+      {ready && <div className="mw-paper" aria-hidden />}
+      {ready && (
         <div className="mw-intro">
           <div className="mw-hero">
             <p className="mw-kicker">VigyanVerse · Learn &amp; Play</p>
             <h1><span>Lunar</span> <span>Mission</span></h1>
             <p className="mw-lead">Leave the station. Reach the Moon. Feel what an astronaut feels.</p>
-            <ol className="mw-journey">
-              <li><b>1</b><p><strong>Float on a rope</strong><span>Stand on a space station, push off and fly above the Earth</span></p></li>
-              <li><b>2</b><p><strong>Walk and drive on the Moon</strong><span>High jumps, footprints that stay and a Moon buggy</span></p></li>
-              <li><b><Zap aria-hidden /></b><p><strong>Mission 1: Power for the base</strong><span>Join real circuits: series and parallel</span></p></li>
-              <li><b><Wind aria-hidden /></b><p><strong>Mission 2: Clean air</strong><span>Opens when Mission 1 is complete</span></p></li>
-              {ICE_OPEN && <li><b><Droplets aria-hidden /></b><p><strong>Mission 3: Water from ice</strong><span>Opens when Mission 2 is complete</span></p></li>}
-              {WATER_OPEN && <li><b><Filter aria-hidden /></b><p><strong>Mission 4: Clean the water</strong><span>Opens when Mission 3 is complete</span></p></li>}
-            </ol>
+            <div className="mw-plan">
+              <ol className="mw-journey">
+                <li><b>1</b><p><strong>Float on a rope</strong><span>Stand on a space station, push off and fly above the Earth</span></p></li>
+                <li><b>2</b><p><strong>Walk and drive on the Moon</strong><span>High jumps, footprints that stay and a Moon buggy</span></p></li>
+              </ol>
+              <MissionMap />
+            </div>
             <ul className="mw-facts"><li>No air to slow you</li><li>One sixth of Earth&rsquo;s pull</li><li>A black sky in daytime</li></ul>
             {DEV && <div className="mw-dev">
               <button type="button" className="mw-ghost" onClick={() => { engine.current?.startJob(); back(); }}>Go straight to Mission 1</button>
@@ -223,9 +252,11 @@ function Round({ again }: { again: () => void }) {
           <button type="button" onClick={closeGame} className="mw-back"><X /> Leave</button>
         </div>
       )}
-      {hud.phase === 'ready' && ( // outside the page that may scroll: always in sight
+      {ready && <div className="mw-ink" aria-hidden />}
+      {ready && drop && <canvas ref={rain} className="mw-rain" aria-hidden />}
+      {ready && ( // outside the page that may scroll: always in sight
         <div className="mw-launch">
-          <button type="button" className="mw-go" onClick={() => { engine.current?.start(); root.current?.focus({ preventScroll: true }); }}><Play /> Start the mission</button>
+          <button type="button" className="mw-go" onClick={(e) => { if (drop) { if (e.detail < 2) go(); /* a second click skips the drop, a double click does not */ } else { engine.current?.wake(); setDrop(true); } }}><Play /> Start the mission</button>
           <p className="mw-small">Keyboard and mouse · Turn your sound on</p>
         </div>
       )}

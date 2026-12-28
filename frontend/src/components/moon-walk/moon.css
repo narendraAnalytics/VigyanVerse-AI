@@ -94,37 +94,69 @@
 
   /* the opening page: words on the left, the floating astronaut on the right */
   .mw.is-ready .mw-title, .mw.is-ready .mw-suit, .mw.is-ready .mw-tools, .mw.is-ready .mw-views, .mw.is-ready .mw-keys, .mw.is-ready .mw-map, .mw.is-ready .mw-marker { display: none; }
-  .mw-intro { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; padding: 24px clamp(18px, 6vw, 96px); overflow-y: auto; background: linear-gradient(90deg, rgba(2, 5, 14, 0.94) 0%, rgba(2, 6, 18, 0.78) 34%, rgba(2, 6, 18, 0) 62%); }
-  .mw-hero { width: min(620px, 56%); margin: auto 0; }
-  /* the start button: bottom right, in sight before anything is read (owner 2026-12-27) */
+  /* a comic (owner 2026-12-28): this is the page in full colour. .mw-ink lies over it and makes it black and white, with a round
+     hole that grows with the wave of the drop (drop.ts cuts the hole and writes --ink); the 3D view does the same in comic.ts */
+  .mw { --pad: clamp(18px, 6vw, 96px); --hero: min(620px, calc((100vw - 2 * var(--pad)) * 0.56)); --page: calc(var(--pad) + var(--hero) + 62px); --cut: polygon(0 0, 100% 0, calc(100% - 44px) 100%, 0 100%); --line: #15101f; }
+  .mw-paper { position: absolute; top: 0; bottom: 0; left: 0; z-index: 4; width: var(--page); background: var(--line); clip-path: var(--cut); }
+  .mw-paper::before { content: ''; position: absolute; inset: 0 7px 0 0; clip-path: var(--cut);
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 2.2px, transparent 2.9px) 0 0 / 13px 13px, radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 2.2px, transparent 2.9px) 6.5px 6.5px / 13px 13px, linear-gradient(160deg, #37c3ff 20%, #6fd9ff 55%, #ff9ccb); }
+  .mw-ink { position: absolute; top: 0; bottom: 0; left: 0; z-index: 4; width: var(--page); clip-path: var(--cut); pointer-events: none; opacity: var(--ink, 1);
+    -webkit-backdrop-filter: grayscale(1) contrast(1.4) brightness(1.1) sepia(0.22); backdrop-filter: grayscale(1) contrast(1.4) brightness(1.1) sepia(0.22); }
+  .mw-rain { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+  /* a weak device has no ink effect in the 3D view: the page does it alone */
+  .mw-world[data-plain] { transition: filter 0.7s; } .mw.is-ready .mw-world[data-plain] { filter: saturate(1.9) contrast(1.12); }
+  .mw-world[data-plain] ~ .mw-ink { width: 100%; clip-path: none; }
+  /* the mission begins: the page slides away */
+  .mw-intro, .mw-paper { transition: transform 0.36s cubic-bezier(0.6, 0, 0.9, 0.5); } .mw[data-leaving] .mw-intro, .mw[data-leaving] .mw-paper { transform: translateX(calc(-1 * var(--page))); }
+  .mw-launch { transition: opacity 0.3s; } .mw[data-leaving] .mw-launch { opacity: 0; }
+
+  .mw-intro { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; padding: 20px var(--pad); overflow: hidden auto; color: var(--line); }
+  .mw-hero { width: var(--hero); margin: auto 0; }
+  /* the start button: bottom right, in sight before anything is read (owner 2026-12-27), and the only colour before the drop */
   .mw-launch { position: absolute; right: clamp(18px, 2.6vw, 40px); bottom: clamp(16px, 3.4vh, 34px); z-index: 5; text-align: center; animation: mw-up 0.7s 0.4s ease both; }
-  .mw-launch .mw-go { margin: 0; padding: 16px 36px; font-size: 18px; animation: mw-call 2.4s 1.4s ease-in-out infinite; } .mw-launch .mw-go:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
-  .mw-launch .mw-small { padding: 3px 12px; border-radius: 20px; background: rgba(4, 8, 20, 0.62); color: #cdd9f1 !important; }
-  @keyframes mw-call { 50% { box-shadow: 0 8px 22px rgba(245, 174, 43, 0.35), 0 0 0 9px rgba(255, 201, 74, 0.2); } }
-  @media (prefers-reduced-motion: reduce) { .mw-launch, .mw-launch .mw-go { animation: none; } }
-  .mw-dev { display: flex; flex-wrap: wrap; gap: 6px; } .mw-dev .mw-ghost { margin: 0; padding: 5px 12px; font-size: 12px; }
+  .mw-launch .mw-go { margin: 0; padding: 15px 34px; font-size: 18px; border: 3.5px solid var(--line); background: #ffd21f; color: var(--line); box-shadow: 5px 6px 0 var(--line); animation: mw-call 2.4s 1.4s ease-in-out infinite; transition: transform 0.1s, box-shadow 0.1s; }
+  .mw-launch .mw-go:active { transform: translate(4px, 5px); box-shadow: 1px 1px 0 var(--line); } .mw-launch .mw-go:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+  .mw-launch .mw-small { display: block; width: fit-content; margin: 14px auto 0 !important; padding: 3px 12px; border: 2px solid var(--line); border-radius: 20px; background: #fff; color: var(--line) !important; }
+  @keyframes mw-call { 50% { box-shadow: 5px 6px 0 var(--line), 0 0 0 11px rgba(255, 210, 31, 0.42); } }
+  .mw-dev { display: flex; flex-wrap: wrap; gap: 6px; } .mw-dev .mw-ghost { margin: 0; padding: 3px 11px; font-size: 12px; border: 2px solid var(--line); background: #fff; color: var(--line); }
   .mw-hero > * { animation: mw-up 0.7s ease both; }
   .mw-hero > :nth-child(2) { animation-delay: 0.08s; }
   .mw-hero > :nth-child(3) { animation-delay: 0.16s; }
   .mw-hero > :nth-child(4) { animation-delay: 0.24s; }
   .mw-hero > :nth-child(n + 5) { animation-delay: 0.32s; }
-  .mw-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: #ffd574; }
-  .mw-hero h1 { margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 0 0.28em; font-size: clamp(36px, 4.5vw, 64px); line-height: 1; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: transparent; filter: drop-shadow(0 6px 22px rgba(255, 190, 110, 0.28)); }
+  @media (prefers-reduced-motion: reduce) { .mw-launch, .mw-launch .mw-go, .mw-hero > * { animation: none; } .mw-intro, .mw-paper { transition: none; } }
+  .mw-kicker { width: fit-content; margin: 0 0 9px; padding: 3px 12px; border: 2.5px solid var(--line); background: #ffe14d; box-shadow: 3px 3px 0 var(--line); font-size: 11.5px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--line); }
+  .mw-hero h1 { margin: 0 0 13px; display: flex; flex-wrap: wrap; gap: 4px 0.28em; font-size: clamp(36px, 4.5vw, 64px); line-height: 1; font-weight: 900; letter-spacing: 0.035em; text-transform: uppercase; color: transparent;
+    filter: drop-shadow(2px 0 0 var(--line)) drop-shadow(-2px 0 0 var(--line)) drop-shadow(0 2px 0 var(--line)) drop-shadow(0 -2px 0 var(--line)) drop-shadow(4px 5px 0 var(--line)); }
   /* saffron, white and green, like our flag (owner 2026-12-26); each word has the three bands */
   .mw-hero h1 span { display: block; width: fit-content; background: linear-gradient(180deg, #ff9a33 41%, #ffffff 44%, #ffffff 65%, #2fbe55 68%); -webkit-background-clip: text; background-clip: text; }
-  .mw-lead { margin: 0 0 16px; font-size: 16.5px; line-height: 1.45; color: #cdd9f1; }
-  /* two columns, read downwards: first the way to the base, then the missions inside it. The golden line joins the steps of a column */
-  .mw-journey { display: grid; grid-template: repeat(3, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px 18px; margin: 0 0 16px; padding: 0; list-style: none; }
-  .mw-journey li { position: relative; display: flex; gap: 11px; align-items: center; }
-  .mw-journey li:not(:nth-child(3n))::before { content: ''; position: absolute; left: 17px; top: 50%; height: calc(100% + 10px); width: 2px; background: linear-gradient(#ffc94a, rgba(255, 201, 74, 0.45)); }
-  .mw-journey b { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid #ffc94a; background: #0b1328; color: #ffd574; font-size: 15px; box-shadow: 0 0 18px rgba(255, 201, 74, 0.35); }
-  .mw-journey p { flex: 1; min-width: 0; align-self: stretch; display: grid; align-content: center; margin: 0; padding: 9px 13px; border-radius: 14px; border: 1px solid rgba(150, 190, 255, 0.22); background: linear-gradient(160deg, rgba(28, 46, 84, 0.55), rgba(10, 17, 34, 0.4)); backdrop-filter: blur(8px); }
-  .mw-journey strong { display: block; font-size: 14.5px; line-height: 1.3; color: #fff; }
-  .mw-journey span { font-size: 12.5px; line-height: 1.35; color: #a9bbdd; }
-  .mw-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
-  .mw-facts li { padding: 5px 12px; border-radius: 30px; border: 1px solid rgba(127, 240, 200, 0.35); background: rgba(127, 240, 200, 0.09); color: #9df2d2; font-size: 12px; }
-  .mw-back { position: absolute; top: 20px; right: 20px; display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 30px; border: 1px solid rgba(150, 190, 255, 0.3); background: rgba(9, 15, 30, 0.6); color: #eaf0fb; font-size: 13px; backdrop-filter: blur(8px); cursor: pointer; }
-  .mw-back:hover { border-color: #ffc94a; color: #ffd574; }
+  .mw-lead { width: fit-content; margin: 0 0 14px; padding: 4px 13px; border: 2.5px solid var(--line); border-radius: 12px; background: #fff; font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--line); }
+  /* left: the way to the Moon, two steps joined by an ink line. Right: the four missions on one road over the Moon (owner 2026-12-28) */
+  .mw-plan { display: grid; grid-template-columns: minmax(0, 0.46fr) minmax(0, 1fr); gap: 16px; margin: 0 0 14px; }
+  .mw-journey { display: grid; grid-template-rows: 1fr 1fr; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  .mw-journey li { --card: #ffe14d; position: relative; display: grid; } .mw-journey li + li { --card: #ffb35c; }
+  .mw-journey li:first-child::after { content: ''; position: absolute; left: 50%; bottom: -15px; width: 3px; height: 15px; background: var(--line); }
+  .mw-journey p, .mw-quest p { margin: 0; border: 2.5px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 4px 4px 0 var(--line); }
+  .mw-journey p { display: grid; align-content: center; padding: 10px 11px 9px 13px; }
+  .mw-journey b, .mw-quest b { position: absolute; z-index: 1; display: grid; place-items: center; border: 3px solid var(--line); border-radius: 50%; background: #fff; color: var(--line); }
+  .mw-journey b { right: -9px; top: -8px; width: 32px; height: 32px; font-size: 15px; }
+  .mw-plan strong { display: block; font-size: 14.5px; font-weight: 800; line-height: 1.25; color: var(--line); }
+  .mw-plan span { margin-top: 2px; font-size: 12.5px; font-weight: 500; line-height: 1.3; color: #2c2438; }
+  .mw-quest { position: relative; border: 3px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, #ffe9b8, #f7c98b); box-shadow: 5px 5px 0 var(--line); }
+  .mw-quest > svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 11px; overflow: hidden; }
+  .mw-quest path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .mw-road-edge { stroke: var(--line); stroke-width: 21; } .mw-road { stroke: #fff; stroke-width: 15; } .mw-road-line { stroke: #ff5a3c; stroke-width: 3.5; stroke-dasharray: 1 10; }
+  .mw-craters ellipse { fill: #e6a868; stroke: var(--line); stroke-width: 1.6; }
+  .mw-quest ol { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 30px; height: 100%; margin: 0; padding: 18px 12px 14px 20px; list-style: none; }
+  .mw-quest li { --card: #ff9ec7; position: relative; display: grid; } .mw-quest li:nth-child(2) { --card: #8ff0b4; } .mw-quest li:nth-child(3) { --card: #9fe8ff; } .mw-quest li:nth-child(4) { --card: #cdb8ff; }
+  .mw-quest p { align-self: center; padding: 6px 4px 7px 24px; } .mw-quest strong { font-size: 13.5px; } .mw-quest li:nth-child(even) p { transform: translateY(-4px); }
+  .mw-quest b { left: -16px; top: 50%; width: 36px; height: 36px; margin-top: -18px; background: var(--card); } .mw-quest b svg { width: 19px; height: 19px; }
+  .mw-quest small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+  .mw-quest span { display: block; font-size: 12px; }
+  .mw-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 11px; padding: 0; list-style: none; }
+  .mw-facts li { padding: 3px 12px; border-radius: 30px; border: 2.5px solid var(--line); background: #fff; color: var(--line); font-size: 12px; font-weight: 700; }
+  .mw-back { position: absolute; top: 20px; right: 20px; display: inline-flex; align-items: center; gap: 7px; padding: 7px 16px; border-radius: 30px; border: 2.5px solid var(--line); background: #fff; box-shadow: 3px 3px 0 var(--line); color: var(--line); font-size: 13px; font-weight: 700; cursor: pointer; }
+  .mw-back:hover { background: #ffe14d; }
   .mw-back svg { width: 15px; height: 15px; }
 
   .mw-fade { position: absolute; inset: 0; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.1s ease; z-index: 3; }
@@ -285,9 +317,11 @@
   @keyframes mw-pulse { 50% { opacity: 0.45; transform: scale(0.8); } }
 
   @media (max-width: 1000px) {
-    .mw-intro { background: linear-gradient(0deg, rgba(2, 5, 14, 0.95) 30%, rgba(2, 6, 18, 0.55)); }
-    .mw-hero { width: min(620px, 100%); margin: auto auto 0; } .mw-intro { padding-bottom: 122px; } .mw-launch { left: 18px; right: 18px; }
-    .mw-facts, .mw-journey span { display: none; }
+    .mw { --page: 100%; --cut: none; --hero: min(620px, 100%); }
+    /* one column: the words are a card of the comic at the bottom, the station is seen above it */
+    .mw-paper { display: none; } .mw-intro { padding: 60px 14px 146px; } .mw[data-leaving] .mw-intro { transform: translateX(-100vw); }
+    .mw-hero { margin: auto auto 0; padding: 14px; border: 3.5px solid var(--line); border-radius: 14px; background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 2.2px, transparent 2.9px) 0 0 / 13px 13px, linear-gradient(160deg, #37c3ff, #6fd9ff 55%, #ff9ccb); } .mw-launch { left: 18px; right: 18px; }
+    .mw-facts, .mw-plan span { display: none; }
     .mw-suit { width: 170px; }
     .mw-top { top: auto; bottom: 170px; width: min(520px, calc(100% - 36px)); }
     .mw-shows { left: 27%; top: 52%; font-size: 11px; }

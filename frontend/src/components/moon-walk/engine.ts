@@ -24,6 +24,7 @@ import { AIR_OPEN, STAGE } from '@/lib/moon-air';
 import { ICE_OPEN, ICE_STAGE } from '@/lib/moon-ice';
 import { READY_STAGE, WATER_OPEN, WATER_STAGE } from '@/lib/moon-water';
 import type { Cabin } from './cabin';
+import { ComicPass } from './comic';
 import { WaterJob } from './water';
 import { DOOR, WaterRoom } from './water-room';
 
@@ -70,6 +71,8 @@ export class MoonEngine {
   private composer: EffectComposer | null = null;
   private pass: RenderPass | null = null;
   private bloom: UnrealBloomPass | null = null;
+  /** the comic look of the opening page; gone once the mission has started */
+  private comic: ComicPass | null = null;
   private readonly envs: THREE.WebGLRenderTarget[];
   private readonly space: SpaceScene;
   private readonly moon: MoonScene;
@@ -193,7 +196,8 @@ export class MoonEngine {
       this.pass = new RenderPass(this.space.scene, this.camera); this.composer.addPass(this.pass);
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.34, 0.55, 0.96);
       this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
-    }
+      this.comic = new ComicPass(); this.composer.addPass(this.comic);
+    } else o.host.dataset.plain = '';
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(o.host); this.resize();
     window.addEventListener('keydown', this.onKeyDown, true); window.addEventListener('keyup', this.onKeyUp, true);
     window.addEventListener('blur', this.onBlur); document.addEventListener('visibilitychange', this.onHide);
@@ -206,6 +210,12 @@ export class MoonEngine {
 
   /* ---------------------------------------------------------------- what the screen asks for */
 
+  /** The start button is clicked: a browser allows sound only from here. */
+  wake(): void { this.sound.start(); }
+  /** The drop hits the comic page, its wave runs, or (no motion) the colours simply come: see drop.ts. */
+  plop(): void { this.sound.plop(); }
+  wave(x: number, y: number, reach: number, age: number): void { this.comic?.wave(x, y, reach, age, this.ratio); }
+  colour(k: number): void { if (this.comic) this.comic.uniforms.all.value = k; }
   start(): void { this.sound.start(); moonHud.set({ phase: 'play' }); this.say(LINES.space); }
   pause(on: boolean): void {
     const { phase } = moonHud.get();
@@ -339,9 +349,25 @@ export class MoonEngine {
     // the long shadows of the dark yard hardly move: every second picture is enough for them
     const still = moonHud.get().part !== 'space' && this.work.active;
     this.renderer.shadowMap.autoUpdate = !still; if (still && (this.odd = !this.odd)) this.renderer.shadowMap.needsUpdate = true;
+    this.paint(Math.min(raw, 0.05), phase === 'ready');
     if (this.composer && part !== 'base') this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    if (this.comic && this.bloom && phase === 'ready') this.bloom.enabled = false; // the comic has no glow; the first picture had it, so that it is ready later
     gameDrawn(); this.adapt(raw);
   };
+
+  /** The mission has started: the ink of the comic melts away, then the effect is thrown out and costs nothing. */
+  private paint(dt: number, ready: boolean): void {
+    const c = this.comic;
+    if (!c || ready) return;
+    if (this.bloom) this.bloom.enabled = true;
+    c.uniforms.amount.value -= dt / 0.7;
+    if (c.uniforms.amount.value <= 0) { this.composer?.removePass(c); c.dispose(); this.comic = null; }
+  }
+  /** No glow and no comic any more: the page (moon.css) then makes the opening black and white by itself. */
+  private plain(): void {
+    this.composer?.dispose(); this.bloom?.dispose(); this.comic?.dispose(); this.composer = this.bloom = this.pass = this.comic = null;
+    this.o.host.dataset.plain = '';
+  }
 
   private get scene(): THREE.Scene { const { part } = moonHud.get(); return part === 'space' ? this.space.scene : part === 'base' && this.hall ? this.hall.scene : this.moon.scene; }
   /** what is under the boots: the Moon, or the floor of the base */
@@ -354,10 +380,10 @@ export class MoonEngine {
     const job = moonHud.get().part !== 'space' && this.work.active; // in the dark yard the glow costs most and is missed least
     if (this.slow < (job ? 0.45 : 0.7)) return;
     this.slow = 0;
-    if (job && this.composer) { this.composer.dispose(); this.bloom?.dispose(); this.composer = this.bloom = this.pass = null; }
+    if (job && this.composer) this.plain();
     else if (this.ratio > 1) { this.ratio = 1; this.resize(); }
     else if (this.ratio > 0.8) { this.ratio = 0.8; this.resize(); }
-    else if (this.composer) { this.composer.dispose(); this.bloom?.dispose(); this.composer = this.bloom = this.pass = null; }
+    else if (this.composer) this.plain();
   }
 
   private tick(dt: number, playing: boolean): void {
@@ -963,6 +989,7 @@ export class MoonEngine {
     const w = Math.max(1, this.o.host.clientWidth), h = Math.max(1, this.o.host.clientHeight);
     this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h);
     if (this.composer) { this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); }
+    if (this.comic) this.comic.uniforms.ratio.value = this.ratio;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
 
@@ -975,7 +1002,7 @@ export class MoonEngine {
     window.removeEventListener('pointerup', this.onUp); window.removeEventListener('pointercancel', this.onUp); window.removeEventListener('pointermove', this.onMove);
     disposeAll(this.space.scene); disposeAll(this.moon.scene); disposeAll(this.man.root); for (const room of [this.cabin, this.wash]) if (room) { disposeAll(room.scene); room.env.dispose(); }
     this.envs.forEach((e) => e.dispose());
-    this.composer?.dispose(); this.bloom?.dispose();
+    this.composer?.dispose(); this.bloom?.dispose(); this.comic?.dispose();
     this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove();
   }
 }
