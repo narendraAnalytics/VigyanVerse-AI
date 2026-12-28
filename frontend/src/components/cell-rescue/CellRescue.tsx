@@ -88,6 +88,8 @@ function About() {
   const moon = MISSIONS.find((m) => m.open && forAll(m.id));
   return (
     <div className="cr-about">
+      <h1 data-page-heading tabIndex={-1} className="font-display text-4xl leading-none text-[var(--game)] outline-none">{COPY.heading}</h1>
+      <p className="cr-motto">{COPY.mission}</p>
       {moon && (
         <button type="button" className="cr-moon" onClick={() => chooseMission(moon.id)}>
           <Image src={PAGES[moon.id].cover} alt="" fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
@@ -99,8 +101,6 @@ function About() {
           </span>
         </button>
       )}
-      <h1 data-page-heading tabIndex={-1} className="font-display text-4xl leading-none text-[var(--game)] outline-none">{COPY.heading}</h1>
-      <p className="cr-motto">{COPY.mission}</p>
       <p className="text-ink-soft">{COPY.why}</p>
       <div className="cr-worlds">
         <section className="is-today"><h2>{COPY.today.title}</h2><p>{COPY.today.text}</p></section>
