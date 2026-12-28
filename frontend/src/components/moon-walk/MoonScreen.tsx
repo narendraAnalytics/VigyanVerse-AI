@@ -186,7 +186,7 @@ function Round({ again }: { again: () => void }) {
         )}
         {playing && !doing && hud.radio && <p className="mw-radio" role="status">{hud.radio}</p>}
       </div>
-      {playing && !inside && hud.talk && !hud.talk.over && MOON_LESSON[hud.talk.part].shows && <p className="mw-shows">{MOON_LESSON[hud.talk.part].shows}</p>}
+      {playing && talk && !talk.over && MOON_LESSON[talk.part].shows && <p className="mw-shows">{MOON_LESSON[talk.part].shows}</p>}
       <div ref={marker} className={clsx('mw-marker', !playing && 'is-off')} />
 
       {hud.jump && (

@@ -406,7 +406,7 @@ export class MoonEngine {
       if (this.yard.active) this.moon.hemi.intensity = this.moon.soft + this.moon.fill.intensity * 0.5;
       this.moon.update(dt, this.time, this.camera.position, this.pos, this.target('moon', hud.goal)?.at ?? null);
       if (this.yard.active) this.serve(dt, playing);
-      this.exhibit.update(dt, this.camera, this.lesson.now, this.lesson.time);
+      this.exhibit.update(dt, this.camera, this.yard.active && !hud.talk?.on ? -1 : this.lesson.now, this.lesson.time); // in a mission her picture goes with her card
     }
     this.guide(part, hud.goal);
     if (!playing) return;
