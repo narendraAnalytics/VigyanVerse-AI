@@ -259,11 +259,15 @@ export class PowerJob {
     if (shape === 'short') { this.fuse = 0.45; this.sound.thud(0.4); return; } // the eye turns to the yard first, then bang()
     const most = Math.max(...this.solved.machines.map((m) => m.power));
     if (most) this.sound.power(most); else this.sound.thud(0.4);
-    if (shape === 'open') this.jolt(this.solved.machines.filter((m) => m.why !== 'ok').map((m) => m.id), 0.065, 0.4);
     if (this.step === 'line' && shape === 'line') { this.line = volts; this.go('weak'); }
     else if (this.step === 'full' && shape === 'side') { this.side = volts; this.sound.chime(); this.tries = 0; this.go('bright'); }
     else if (this.step === 'pump' && shape === 'side') { this.sound.chime(); this.go('done'); }
-    else this.tell(explain(this.solved, this.step, this.wires));
+    else {
+      // a wrong test jerks what is wrong: no power, or weak. Not yet one line = the whole circuit, so all of them.
+      const wrong = this.solved.machines.filter((m) => (shape === 'open' ? m.why !== 'ok' : this.step === 'line' || m.volts < VOLTS * 0.98));
+      this.jolt(wrong.map((m) => m.id), 0.065, 0.4);
+      this.tell(explain(this.solved, this.step, this.wires));
+    }
   }
 
   /** The fuse goes: flash, sparks, the cables jump, and the power is off. */
