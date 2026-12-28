@@ -1,7 +1,7 @@
 'use client';
 
 // The Moon mission: the full-window game. The 3D world is engine.ts; this file draws everything flat on top of it.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Check, DoorOpen, Droplets, Eye, Filter, Lightbulb, Maximize, Pause, Play, RotateCcw, Send, Volume2, VolumeX, Wind, X, Square, Zap } from 'lucide-react';
@@ -25,6 +25,13 @@ import './moon.css';
 /** The short ways into a job on the opening page: only on the developer's computer (owner 2026-12-26). */
 const DEV = process.env.NODE_ENV !== 'production';
 const VIEW_NAMES: Record<View, string> = { behind: 'Behind', eyes: 'My eyes', front: 'Front', side: 'Side' };
+/** One small drawing for each view: the pack on the back, an eye, the helmet from the front and from the side. */
+const VIEW_ICONS: Record<View, ReactNode> = {
+  behind: <svg viewBox="0 0 24 24" aria-hidden><path d="M8 8.2a4.2 4.2 0 1 1 8 0" /><rect x="6" y="8.2" width="12" height="12.3" rx="2.6" /><path d="M9.5 12h5M9.5 15.5h5" /></svg>,
+  eyes: <Eye aria-hidden />,
+  front: <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="11" r="8.2" /><rect x="6.8" y="7.6" width="10.4" height="7" rx="3.4" fill="currentColor" fillOpacity="0.35" /><path d="M7.5 21h9" /></svg>,
+  side: <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="11" r="8.2" /><path d="M19.6 7.6h-4.2a3.5 3.5 0 0 0 0 7h4.2" fill="currentColor" fillOpacity="0.35" /><path d="M7.5 21h9" /></svg>,
+};
 
 export default function MoonScreen() {
   const [round, setRound] = useState(0);
@@ -162,8 +169,7 @@ function Round({ again }: { again: () => void }) {
       </div>
 
       <div className="mw-views" role="group" aria-label="View (V)">
-        <Eye aria-hidden />
-        {VIEWS.map((v) => <button key={v} type="button" aria-pressed={hud.view === v} onClick={() => { engine.current?.setView(v); root.current?.focus({ preventScroll: true }); }}>{VIEW_NAMES[v]}</button>)}
+        {VIEWS.map((v) => <button key={v} type="button" className={`is-${v}`} aria-label={VIEW_NAMES[v]} aria-pressed={hud.view === v} onClick={() => { engine.current?.setView(v); root.current?.focus({ preventScroll: true }); }}>{VIEW_ICONS[v]}<span>{VIEW_NAMES[v]}</span></button>)}
         <kbd>V</kbd>
       </div>
 

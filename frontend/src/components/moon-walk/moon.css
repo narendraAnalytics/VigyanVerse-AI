@@ -24,19 +24,31 @@
   .mw-ok { padding-top: 6px; border-top: 1px solid rgba(150, 190, 255, 0.16); margin-top: 6px !important; }
   .mw-ok b { color: #7ff0c8; }
 
-  .mw-tools { position: absolute; top: 222px; right: 18px; display: flex; gap: 8px; }
+  .mw-tools { position: absolute; z-index: 1; /* its name notes lie over the views below */ top: 222px; right: 18px; display: flex; gap: 8px; }
   .mw-tools button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #eaf0fb; cursor: pointer; }
   .mw-tools svg { width: 18px; height: 18px; }
   .mw-tools span { position: absolute; top: 46px; right: 0; padding: 4px 9px; border-radius: 8px; background: #ffe7a6; color: #4a2c05; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
   .mw-tools button:hover span, .mw-tools button:focus-visible span { opacity: 1; }
   .mw-tools button:hover { border-color: #ffc94a; color: #ffd574; }
 
-  .mw-views { position: absolute; top: 270px; right: 18px; display: flex; align-items: center; gap: 3px; padding: 5px 7px; border-radius: 14px; }
-  .mw-views > svg { width: 16px; height: 16px; margin: 0 4px; color: #b9c8e6; }
-  .mw-views button { padding: 6px 9px; border-radius: 9px; border: 0; background: none; color: #eaf0fb; font-size: 12px; white-space: nowrap; cursor: pointer; }
+  /* the views: a slim column at the edge, one colour and one drawing each; the name comes beside it on hover (owner 2026-12-28) */
+  .mw-views { position: absolute; top: 272px; right: 18px; width: 48px; display: grid; gap: 3px; padding: 4px; border-radius: 14px; }
+  .mw-views button { --tone: #ffc94a; position: relative; display: grid; justify-items: center; gap: 2px; padding: 7px 0; border-radius: 10px; border: 0; background: none; color: #eaf0fb; font-size: 10.5px; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+  .mw-views .is-eyes { --tone: #6fd3ff; } .mw-views .is-front { --tone: #6ff0bf; } .mw-views .is-side { --tone: #d3adff; }
+  .mw-views svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--tone); }
   .mw-views button:hover { background: rgba(255, 255, 255, 0.1); }
-  .mw-views button[aria-pressed='true'] { background: #ffc94a; color: #2b1a02; font-weight: 700; }
-  .mw-views kbd { margin-left: 3px; padding: 2px 6px; border-radius: 6px; border: 1px solid rgba(170, 200, 255, 0.45); font: 600 11px system-ui; color: #b9c8e6; }
+  @media (hover: hover) {
+    .mw-views span { position: absolute; top: 50%; right: calc(100% + 12px); padding: 5px 12px; border-radius: 9px; background: var(--tone); color: #14192b; font-size: 13px; font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); opacity: 0; transform: translate(6px, -50%); pointer-events: none; transition: opacity 0.15s, transform 0.15s; }
+    .mw-views span::after { content: ''; position: absolute; top: 50%; right: -4px; width: 9px; height: 9px; background: inherit; transform: translateY(-50%) rotate(45deg); }
+    .mw-views button:hover span, .mw-views button:focus-visible span { opacity: 1; transform: translate(0, -50%); }
+  }
+  @media (hover: none) { .mw-views { width: 62px; } } /* a finger cannot hover: the names stay under the drawings */
+  .mw-views button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .mw-views button:is([aria-pressed='true'], [aria-pressed='true']:hover) { background: var(--tone); color: #14192b; font-weight: 700; }
+  .mw-views button[aria-pressed='true'] svg { color: inherit; }
+  .mw-views kbd { justify-self: center; margin: 1px 0 2px; padding: 1px 7px; border-radius: 6px; border: 1px solid rgba(170, 200, 255, 0.45); font: 600 11px system-ui; color: #b9c8e6; }
+  @media (max-height: 640px) { .mw-views kbd { display: none; } } /* a low screen: clear of the round map */
+  @media (max-height: 640px) and (hover: none) { .mw-views span { display: none; } }
   .mw-top { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(500px, calc(100% - 590px)); min-width: 280px; display: grid; gap: 8px; }
   .mw-talk { justify-self: center; display: flex; align-items: center; gap: 11px; max-width: 100%; padding: 6px 13px 7px 7px; border-radius: 12px; background: rgba(13, 22, 50, 0.86); border: 1px solid rgba(255, 201, 74, 0.35); color: #f2f5fd; animation: mw-in 0.4s ease both; }
   .mw-talk button { flex: none; display: flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
