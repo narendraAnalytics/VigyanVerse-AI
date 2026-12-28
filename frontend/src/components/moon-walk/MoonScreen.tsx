@@ -103,7 +103,7 @@ function Round({ again }: { again: () => void }) {
   const over = !!hud.talk?.over;
   useEffect(() => { if (!over) setHidden(false); }, [over]);
   const inside = hud.part === 'base', air = inside ? hud.air : null, water = inside ? hud.water : null, ice = inside ? null : hud.ice, job = inside ? null : hud.job, doing = air ?? water ?? ice ?? job, back = () => root.current?.focus({ preventScroll: true }); // the keys work again after a click
-  const space = hud.part === 'space', talk = space || inside || (over && hidden) || ((job || ice) && !hud.talk?.on) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
+  const space = hud.part === 'space', talk = space || inside || hud.talk?.away || (over && hidden) || ((job || ice) && !hud.talk?.on) ? null : hud.talk, stood = space && hud.stood, playing = hud.phase === 'play';
   const key = (label: string, codes: string[], wide = false) => <kbd className={clsx(wide && 'is-wide', codes.some((c) => down.has(c)) && 'is-down')}>{label}</kbd>;
   const full = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen?.(); };
   const task = space

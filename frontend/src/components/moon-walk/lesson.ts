@@ -67,8 +67,8 @@ export class Lesson {
     if (this.on) this.run(); else this.voice.pause();
     this.show();
   }
-  /** A job begins: she waits. Play goes on from the same second. */
-  stop(): void { if (this.on) this.toggle(); }
+  /** A job begins: she waits, and her card and picture are put away, also after the job. Key B goes on from the same second. */
+  stop(): void { if (this.on) this.toggle(); const talk = moonHud.get().talk; if (talk) moonHud.set({ talk: { ...talk, away: true } }); }
   hold(on: boolean): void { this.held = on; if (on) this.voice.pause(); else if (this.on) this.run(); }
   mute(on: boolean): void { this.voice.muted = on; }
 

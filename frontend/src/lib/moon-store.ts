@@ -72,7 +72,7 @@ export interface MoonHud {
   /** E works now: beside the buggy, or driving slowly enough to get off */
   near: boolean;
   /** Bindu Ma'am's lesson, only on the Moon: the part (from 0), the words she says now, speaking or stopped, all 8 parts heard */
-  talk: { part: number; line: string; on: boolean; over: boolean } | null;
+  talk: { part: number; line: string; on: boolean; over: boolean; /** a mission interrupted her: no card, no picture */ away?: boolean } | null;
   /** dark between two scenes, with these words */
   fade: string | null;
   /** a mission is done and the next one begins: the dark shows a message for the student */
