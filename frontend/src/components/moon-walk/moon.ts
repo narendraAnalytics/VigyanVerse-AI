@@ -15,6 +15,8 @@ export const YARD = new THREE.Vector3(-1, 0, -25);
 /** mission 3: the middle of the ice yard. The low Sun shines on it from the west (-x), through a gap in the hills */
 export const ICE = new THREE.Vector3(20, 0, -14);
 export const FLAG = new THREE.Vector3(2.7, 0, -3.2);
+/** its cloth: metres, and how far it is turned */
+const CLOTH = { wide: 1.35, high: 0.9, top: 2.35, turn: 0.2 };
 export const MOON_GOALS = [
   { at: new THREE.Vector3(-1.5, 0, -8), name: 'Yellow light' },
   { at: new THREE.Vector3(2, 0, -13), name: 'Jump here' },
@@ -35,7 +37,6 @@ export class MoonScene {
   readonly sun: THREE.DirectionalLight;
   /** a soft light from the eye's side, for the views that look at the astronaut's shaded side */
   readonly fill = new THREE.DirectionalLight('#cfdcff', 0);
-  private banner: THREE.Object3D | null = null;
   private readonly craters: Crater[] = [];
   private readonly blocks: Block[] = [];
   private readonly part = new THREE.Vector3();
@@ -315,9 +316,8 @@ export class MoonScene {
 
   /** The flag of India. No wind: a rod along the top holds it out, and the folds it was packed with stay. */
   private flag(x: number, z: number): void {
-    const g = group(this.scene, x, this.height(x, z), z), metal = std('#cfd3da', 0.3, 0.85), w = 1.35, h = 0.9, top = 2.35;
-    this.banner = g;
-    g.rotation.y = -0.2;
+    const g = group(this.scene, x, this.height(x, z), z), metal = std('#cfd3da', 0.3, 0.85), w = CLOTH.wide, h = CLOTH.high, top = CLOTH.top;
+    g.rotation.y = -CLOTH.turn;
     add(g, cyl(0.028, top + 0.1, 12), metal, { y: (top + 0.1) / 2 });
     add(g, cyl(0.018, w, 10), metal, { x: w / 2, y: top, rz: Math.PI / 2 });
     add(g, ball(0.045, 12), metal, { y: top + 0.12 });
@@ -331,6 +331,21 @@ export class MoonScene {
     mat.emissiveMap = mat.map; mat.emissive.set('#ffffff'); mat.emissiveIntensity = 0.22;
     add(g, cloth, mat, { x: w / 2 + 0.02, y: top - h / 2 });
     this.blocks.push({ x, z, r: 0.05 }, { x: x + Math.cos(0.2) * 0.7, z: z + Math.sin(0.2) * 0.7, r: 0, hx: 0.68, hz: 0.05, turn: -0.2 });
+  }
+
+  /** Would our flag hide a man at `man` (the middle of his chest) from an eye at `eye`? The flag is always drawn (owner 2026-12-28): the eye goes to one side instead. */
+  veiled(man: THREE.Vector3, eye: THREE.Vector3): boolean {
+    // the way along the cloth (u) and through it (v), both from the pole
+    const c = Math.cos(CLOTH.turn), s = Math.sin(CLOTH.turn), mx = man.x - FLAG.x, mz = man.z - FLAG.z, ex = eye.x - FLAG.x, ez = eye.z - FLAG.z, v0 = mz * c - mx * s, v1 = ez * c - ex * s;
+    if (v0 * v1 >= 0) return false; // both on the same side of the cloth
+    const k = v0 / (v0 - v1), u0 = mx * c + mz * s, u = u0 + (ex * c + ez * s - u0) * k, body = 0.5 * (1 - k) + 0.12, mid = man.y + (eye.y - man.y) * k - this.height(FLAG.x, FLAG.z);
+    return u > -body && u < CLOTH.wide + body && mid + 0.65 * (1 - k) > CLOTH.top - CLOTH.high && mid - 1.2 * (1 - k) < CLOTH.top;
+  }
+  /** Keeps the eye a little away from the cloth. */
+  offCloth(eye: THREE.Vector3, gap: number): void {
+    const c = Math.cos(CLOTH.turn), s = Math.sin(CLOTH.turn), x = eye.x - FLAG.x, z = eye.z - FLAG.z, u = x * c + z * s, v = z * c - x * s, y = eye.y - this.height(FLAG.x, FLAG.z);
+    if (u < -gap || u > CLOTH.wide + gap || y < CLOTH.top - CLOTH.high - gap || y > CLOTH.top + gap || Math.abs(v) >= gap) return;
+    const out = (v < 0 ? -gap : gap) - v; eye.x -= s * out; eye.z += c * out;
   }
 
   /** The Earth and the sun, as far away as the sky: they move with the eye. */
@@ -444,12 +459,6 @@ export class MoonScene {
     this.dust.geometry.attributes.position.needsUpdate = true;
     this.sky.position.copy(eye);
     this.fill.position.copy(eye);
-    // the flag must not stand between the eye and the astronaut
-    if (this.banner) {
-      const ax = focus.x - eye.x, az = focus.z - eye.z, far = Math.hypot(ax, az), fx = FLAG.x + 0.65 - eye.x, fz = FLAG.z - eye.z;
-      const along = far > 1.5 ? (fx * ax + fz * az) / far : 0;
-      this.banner.visible = !(far > 1.5 && along > -0.8 && along < far - 0.6 && Math.abs(fx * az - fz * ax) / far < 1.1);
-    }
     this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(this.toSun, 70);
     this.beacon.visible = !!place;
     if (place) {

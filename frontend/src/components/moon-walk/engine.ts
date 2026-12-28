@@ -922,10 +922,11 @@ export class MoonEngine {
     // a wall in the way: is there room a little to one side? The smallest step that is enough wins
     if ((this.seek -= dt) < 0) {
       this.seek = 0.2;
-      const round = this.yaw + ROUND[moonHud.get().view], cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), enough = Math.min(this.far, 4);
+      const round = this.yaw + ROUND[moonHud.get().view], cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), enough = Math.min(this.far, 4), moon = moonHud.get().part === 'moon', full = this.far + (this.ride ? 1.9 : 0);
       let best = -1;
       for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75]) {
-        const room = Math.min(enough, this.room(from, way.set(Math.sin(round + a) * cp, sp, Math.cos(round + a) * cp), enough)) - Math.abs(a) * 0.02 - Math.abs(a - this.dodgeTo) * 0.1;
+        const room = Math.min(enough, this.room(from, way.set(Math.sin(round + a) * cp, sp, Math.cos(round + a) * cp), enough)) - Math.abs(a) * 0.02 - Math.abs(a - this.dodgeTo) * 0.1
+          - (moon && this.moon.veiled(from, this.v2.copy(from).addScaledVector(way.set(Math.sin(round + a) * cp, sp, Math.cos(round + a) * cp), full).setY(from.y + sp * full + 0.35)) ? 2.5 : 0); // never behind our flag, if there is room beside it
         if (room > best + 0.3) { best = room; this.dodgeTo = a; }
         if (best > enough - 0.3) break;
       }
@@ -937,6 +938,7 @@ export class MoonEngine {
     this.roomy = free < this.roomy ? damp(this.roomy, free, 14, dt) : damp(this.roomy, free, 2.5, dt);
     this.camera.position.copy(from).addScaledVector(way, Math.min(len, this.roomy));
     this.walls.push(this.camera.position, 0.16);
+    if (moonHud.get().part === 'moon') this.moon.offCloth(this.camera.position, 0.2);
   }
 
   private frameView(dt: number): void {
