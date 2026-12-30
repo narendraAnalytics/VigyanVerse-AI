@@ -16,22 +16,31 @@ import { cellRescue, enterGames, leaveGames, loadCellRescue, openGame, forAll } 
 import { CITY, civicPage } from '@/lib/city-store';
 import { useStore } from '@/lib/store';
 import { Doorway, doorFrom, fetchGame } from '../cell-rescue/Doorway';
+import { ROAD } from '@/lib/road-store';
 import { CityHow, CityKeys } from './city/CityHow';
+import { RoadHow, RoadKeys } from './road/RoadHow';
 import { LaneScene } from './LaneScene';
 import { sign } from './sign-font';
 import '../cell-rescue/cell-rescue.css';
 import './civic.css';
 
 // three.js is loaded only after Play: the book page stays light
-const CityScreen = dynamic(() => import('./city/CityScreen'), { ssr: false });
+const CityScreen = dynamic(() => import('./city/CityScreen'), { ssr: false }), RoadScreen = dynamic(() => import('./road/RoadScreen'), { ssr: false });
+/** The games that can be played: the words of their page, the cover, how to play, the game. */
+const GAMES = {
+  [CITY]: { words: CIVIC.city, cover: '/games/clean-city.webp', How: CityHow, Keys: CityKeys, Screen: CityScreen },
+  [ROAD]: { words: CIVIC.road, cover: '/games/road-safety.webp', How: RoadHow, Keys: RoadKeys, Screen: RoadScreen },
+} as const;
 
 const ICONS: Record<CivicIcon, LucideIcon> = { bins: Recycle, road: TrafficCone, space: Car, help: HandHeart, tree: Sprout };
 
+/** The page goes back to the five games a moment after he left it; coming back in time stops that, or it would undo a new click on Play. */
+let later: ReturnType<typeof setTimeout> | undefined;
 export function CivicLeft() {
   const preview = usePreview();
   const { duties } = CIVIC, { game } = useStore(civicPage);
-  useEffect(() => { if (!preview) { enterGames(); return () => { leaveGames(); setTimeout(() => civicPage.set({ game: false }), 1600); }; } }, [preview]);
-  if (game) return <CityPage />;
+  useEffect(() => { if (!preview) { clearTimeout(later); enterGames(); return () => { leaveGames(); later = setTimeout(() => civicPage.set({ game: null, go: false }), 1600); }; } }, [preview]);
+  if (game) return <GamePage key={game} id={game as keyof typeof GAMES} />;
   return (
     <div className={clsx('cv-page', sign.variable)}>
       <h1 data-page-heading tabIndex={-1} className="cv-title">{CIVIC.name}</h1>
@@ -50,31 +59,41 @@ export function CivicLeft() {
   );
 }
 
-/** The page of game 1: its picture, Play, how to play and the keys. */
-function CityPage() {
+/** The page of one game: its picture, Play, how to play and the keys. */
+function GamePage({ id }: { id: keyof typeof GAMES }) {
   const preview = usePreview(), auth = useAuth(), { playing, best, door, failed } = useStore(cellRescue), cover = useRef<HTMLImageElement>(null);
-  const ready = !auth.loading && !!auth.user && nextSetupStep(auth) === null && auth.profile?.role === 'student', canPlay = ready || forAll(CITY), uid = auth.user?.id, b = best[CITY], { city } = CIVIC;
+  const ready = !auth.loading && !!auth.user && nextSetupStep(auth) === null && auth.profile?.role === 'student', canPlay = ready || forAll(id), uid = auth.user?.id, b = best[id], { words: game, cover: picture, How, Keys, Screen } = GAMES[id];
   useEffect(() => { if (ready && uid) loadCellRescue(uid); }, [ready, uid]);
+  // Play in the list: this page slides in, then the game opens through its picture, the same way as the Play button on the picture
+  const { go } = useStore(civicPage);
+  useEffect(() => {
+    if (preview || !go || auth.loading) return;
+    if (!canPlay) { civicPage.set({ go: false }); return; }
+    let gone = false; const img = cover.current, pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+    img?.scrollIntoView({ block: 'nearest' });
+    void Promise.all([pause(520), Promise.race([img?.decode().catch(() => {}), pause(1500)])]).then(() => { if (gone) return; civicPage.set({ go: false }); if (cover.current) openGame(doorFrom(cover.current)); });
+    return () => { gone = true; };
+  }, [go, preview, canPlay, auth.loading]);
   return (
-    <div className={clsx('cv-page', sign.variable)}>
-      <button type="button" className="cr-back cv-back" onClick={() => civicPage.set({ game: false })}><ArrowLeft aria-hidden /> About Civic Sense</button>
-      <h1 data-page-heading tabIndex={-1} className="cv-title">{city.name}</h1>
-      <p className="cv-what">{city.story}</p>
+    <div className={clsx('cv-page', !preview && 'cv-in', sign.variable)}>
+      <button type="button" className="cr-back cv-back" onClick={() => civicPage.set({ game: null, go: false })}><ArrowLeft aria-hidden /> About Civic Sense</button>
+      <h1 data-page-heading tabIndex={-1} className="cv-title">{game.name}</h1>
+      <p className="cv-what">{game.story}</p>
       <div className="cr-cover cv-game">
-        <Image ref={cover} src="/games/clean-city.webp" alt={city.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
-        {(canPlay || preview) && <button type="button" className="cr-play" onPointerEnter={() => { if (!preview) fetchGame(CITY).catch(() => {}); }} onClick={() => { if (!preview && cover.current) openGame(doorFrom(cover.current)); }}><Play aria-hidden /> Play</button>}
+        <Image ref={cover} src={picture} alt={game.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
+        {(canPlay || preview) && <button type="button" className="cr-play" onPointerEnter={() => { if (!preview) fetchGame(id).catch(() => {}); }} onClick={() => { if (!preview && cover.current) openGame(doorFrom(cover.current)); }}><Play aria-hidden /> Play</button>}
       </div>
       {failed && <p role="alert" className="cv-what">The game could not load. Check your internet and press Play again.</p>}
-      {canPlay || preview ? <p>{city.facts} {b && <b className="cv-best">Your best: {b.stars} of 3 stars.</b>}</p> : <StudentGate what="the game Clean City Mission">{null}</StudentGate>}
-      <section><h2 className="cv-head">How to play</h2><CityHow /><CityKeys /></section>
-      {!preview && canPlay && playing && <CityScreen />}
-      {!preview && canPlay && door && <Doorway door={door} mission={CITY} picture="/games/clean-city.webp" />}
+      {canPlay || preview ? <p>{game.facts} {b && <b className="cv-best">Your best: {b.stars} of 3 stars.</b>}</p> : <StudentGate what={`the game ${game.name}`}>{null}</StudentGate>}
+      <section><h2 className="cv-head">How to play</h2><How /><Keys /></section>
+      {!preview && canPlay && playing && <Screen />}
+      {!preview && canPlay && door && <Doorway door={door} mission={id} picture={picture} />}
     </div>
   );
 }
 
 export function CivicRight() {
-  const { waste } = CIVIC, { game } = useStore(civicPage), { best } = useStore(cellRescue), stars = best[CITY]?.stars ?? 0;
+  const preview = usePreview(), { waste } = CIVIC, { game, go } = useStore(civicPage), { best, playing, door } = useStore(cellRescue);
   return (
     <div className="cv-page">
       <section>
@@ -82,12 +101,18 @@ export function CivicRight() {
         <p>{CIVIC.gamesIntro}</p>
         <ul className="cv-games">
           {CIVIC.games.map((g) => {
-            const Icon = ICONS[g.icon];
+            const Icon = ICONS[g.icon], open = game === g.mission, stars = best[g.mission ?? 0]?.stars ?? 0;
             return (
               <li key={g.key} style={{ '--cv-c': g.colour } as CSSProperties}>
                 <span className="cv-plate"><Icon aria-hidden /></span>
                 <span><b>{g.name}</b><span className="cv-goal">{g.goal}</span><span className="cv-today"><u>{CIVIC.todayLabel}</u> {g.today}</span></span>
-                {g.open ? <button type="button" className="cv-state is-first cv-open" aria-pressed={game} onClick={() => civicPage.set({ game: true })}>{stars ? <span className="cv-stars" role="img" aria-label={`${stars} of 3 stars`}>{[1, 2, 3].map((i) => <Star key={i} aria-hidden className={clsx(stars >= i && 'is-on')} />)}</span> : <Play aria-hidden />} {game ? 'Open' : 'Play now'}</button> : <span className="cv-state"><Lock aria-hidden /> Coming soon</span>}
+                {g.mission ? (
+                  <span className="cv-go">
+                    <button type="button" className="cv-play" aria-label={`Play ${g.name}`} disabled={go} onPointerEnter={() => { if (!preview) fetchGame(g.mission!).catch(() => {}); }} onClick={() => { if (!preview && !playing && !door) civicPage.set({ game: g.mission!, go: true }); }}><i aria-hidden><Play /></i>{go && open ? 'Opening…' : stars ? 'Play again' : 'Play now'}</button>
+                    {stars > 0 && <span className="cv-stars" role="img" aria-label={`${stars} of 3 stars`}>{[1, 2, 3].map((n) => <Star key={n} aria-hidden className={clsx(stars >= n && 'is-on')} />)}</span>}
+                    <button type="button" className="cv-look" aria-pressed={open} aria-label={`How to play ${g.name}`} onClick={() => { if (!preview && !playing && !door && !go) civicPage.set({ game: g.mission! }); }}>How to play</button>
+                  </span>
+                ) : <span className="cv-state"><Lock aria-hidden /> Coming soon</span>}
               </li>
             );
           })}

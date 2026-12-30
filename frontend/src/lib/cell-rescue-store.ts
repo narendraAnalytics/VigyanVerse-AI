@@ -24,8 +24,8 @@ export const MISSIONS: Mission[] = [
   { id: 6, game: 'Lunar Mission', subject: 'Space', title: 'Lunar Mission', where: 'Outside a space station, then on the Moon', goal: 'Float on a rope, then walk, jump and drive on the Moon.', open: true },
 ];
 
-/** Missions that anyone can play, signed in or not: Lunar Mission (owner 2026-12-25) and Clean City Mission (owner 2026-12-30). */
-export const forAll = (mission: number) => mission === 6 || mission === 7;
+/** Missions that anyone can play, signed in or not: Lunar Mission (owner 2026-12-25) and the Civic Sense games Clean City Mission and Road Safety Hero (owner 2026-12-30). */
+export const forAll = (mission: number) => mission === 6 || mission === 7 || mission === 8;
 
 /** Seconds for mission 1 (owner 2026-12-23: a time limit). The clock runs from "Open the pore" until the reaction starts; the
  *  stored starch runs down with it, so time up = the starch is finished. */

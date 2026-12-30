@@ -47,6 +47,8 @@ export class Build {
     const mid = new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - sag * 2, (a[2] + b[2]) / 2);
     return this.add(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(...a), mid, new THREE.Vector3(...b)), 14, r, 4), colour, 0, 0, 0, { foot: 0, ...o });
   }
+  /** Takes over the painted pieces of another Build, turned round and moved: a house front made once at the middle of the world. */
+  take(from: Build, x: number, y: number, z: number, ry = 0): this { if (from.empty) return this; this.parts.push(from.geo().applyMatrix4(M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, ry, 0)), S.setScalar(1)))); return this; }
   get empty(): boolean { return !this.parts.length; }
   geo(): THREE.BufferGeometry { const g = mergeGeometries(this.parts)!; this.parts.forEach((p) => p.dispose()); this.parts.length = 0; return g; }
   mesh(mat: THREE.Material, cast = false): THREE.Mesh { const m = new THREE.Mesh(this.geo(), mat); m.castShadow = cast; m.receiveShadow = cast; return m; }

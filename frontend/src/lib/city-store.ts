@@ -106,7 +106,7 @@ export const NEW_CITY: CityHud = {
 };
 export const cityHud = createStore<CityHud>(NEW_CITY);
 
-/** Which page of the book: the five games, or this game's own page. */
-export const civicPage = createStore<{ game: boolean }>({ game: false });
+/** Which page of the book: the five games (null), or the page of one game (its mission id: 7 = Clean City, 8 = Road Safety). */
+export const civicPage = createStore<{ game: number | null; /** Play was pressed in the list: go on into the game */ go: boolean }>({ game: null, go: false });
 
 onStudentChange(() => cityHud.reset());

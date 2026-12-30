@@ -20,7 +20,7 @@ const FLUTE: [number, number, number][][] = [
 const STRINGS = [[0, 7, 12, 16], [-3, 4, 9, 12], [-5, 2, 7, 14], [0, 7, 12, 16]], WALK = [0, 1, 2, 3, 2, 1, 2, 1];
 
 export class StreetSound {
-  private ctx: AudioContext | null = null; private out!: GainNode; private song!: GainNode; private music!: GainNode; private air!: GainNode; private rainGain!: GainNode; private scrubGain!: GainNode; private hiss!: AudioBuffer; private flute!: PeriodicWave;
+  protected ctx: AudioContext | null = null; protected out!: GainNode; private song!: GainNode; protected music!: GainNode; /** seconds between two beats of the music */ protected beat = BEAT; private air!: GainNode; private rainGain!: GainNode; private scrubGain!: GainNode; protected hiss!: AudioBuffer; private flute!: PeriodicWave;
   private cuts: AudioBuffer | null = null; private readonly strings = new Map<number, AudioBuffer>(); private last = -1;
   private timer: ReturnType<typeof setInterval> | null = null; private next = 0; private at = 0; private bird = 1; private bell = 9; muted = false; /** 0 = silent, 1 = here */ near = 0.05; morning = true;
   start(): void {
@@ -45,12 +45,12 @@ export class StreetSound {
     this.song.gain.setTargetAtTime(this.near ** 1.6 * 0.8, c.currentTime, 0.5); this.music.gain.setTargetAtTime((this.morning ? 0.85 : 0.4) * Math.max(0.12, 1 - this.near * 1.15), c.currentTime, 0.8);
     while (this.next < c.currentTime + 0.5) {
       const n = TUNE[this.at % TUNE.length]; if (n > -50 && this.near > 0.02) { const f = 523.25 * 2 ** (n / 12); this.note(f, this.next, 0.24, 0.11, 'triangle', this.song); this.note(f * 2, this.next, 0.12, 0.035, 'sine', this.song); if (this.at % 4 === 0) this.note(f / 4, this.next, 0.3, 0.1, 'triangle', this.song); }
-      this.play4(this.at, this.next); this.at++; this.next += BEAT;
+      this.play4(this.at, this.next); this.at++; this.next += this.beat;
     }
     if (this.morning) { this.bird -= 0.2; if (this.bird < 0) { this.bird = 2.2 + Math.random() * 4.5; this.cut('sparrow', 0.1 + Math.random() * 0.1, Math.random() * 1.6 - 0.8, 0.94 + Math.random() * 0.14, 0.35); } this.bell -= 0.2; if (this.bell < 0) { this.bell = 16 + Math.random() * 20; this.bicycle(); } }
   }
   /** The music of the lane: strings, a low drone, a soft hand drum and the flute. */
-  private play4(at: number, t: number): void {
+  protected play4(at: number, t: number): void {
     const b = at % 32, line = Math.floor(at / 32) % 4, chord = STRINGS[Math.floor(b / 8)];
     if (b % 2 === 0) this.string(261.63 * 2 ** (chord[WALK[(b / 2) % 8]] / 12), t + Math.random() * 0.012, b % 8 ? 0.13 : 0.19, ((b / 2) % 3) * 0.25 - 0.25);
     if (b % 8 === 0) { this.string(130.81 * 2 ** ((chord[0] < -4 ? 7 : chord[0]) / 12) / (chord[0] < -4 ? 2 : 1), t, 0.2, -0.15); this.string(65.41 * 1.5, t + BEAT * 2, 0.1, 0.15); }
@@ -64,7 +64,7 @@ export class StreetSound {
     s.connect(v); br.connect(f).connect(bg).connect(v); v.connect(this.music); for (const x of [s, wob]) { x.start(t); x.stop(end + 0.12); } br.start(t, Math.random() * 1.2, len + 0.2);
   }
   /** A plucked string: a short noise that runs round and round and loses its edge, like a real one. */
-  private string(hz: number, t: number, vol: number, pan: number): void {
+  protected string(hz: number, t: number, vol: number, pan: number): void {
     const c = this.ctx!, key = Math.round(hz * 10); let b = this.strings.get(key);
     if (!b) { const R = c.sampleRate, N = Math.max(2, Math.round(R / hz - 0.5)), len = Math.round(R * 1.9); b = c.createBuffer(1, len, R); const x = b.getChannelData(0); let low = 0; for (let i = 0; i < N; i++) { low += (Math.random() * 2 - 1 - low) * 0.55; x[i] = low; } for (let i = N; i < len; i++) x[i] = (x[i - N] + (i > N ? x[i - N - 1] : 0)) * 0.4985; for (let i = 0; i < len; i++) x[i] *= Math.min(1, (len - i) / (R * 0.3)); this.strings.set(key, b); }
     this.from(b, t, 0, b.duration, vol * 1.7, pan, 1, this.music);
@@ -74,15 +74,15 @@ export class StreetSound {
     const c = this.ctx; if (!c || !this.cuts || c.state !== 'running') return; const list = CUTS[id]; let i = Math.floor(Math.random() * list.length); if (id === 'crow' && i === this.last) i = (i + 1) % list.length; if (id === 'crow') this.last = i;
     const [at, len] = list[i], t = c.currentTime + after; this.from(this.cuts, t, at, len, vol, pan, rate, this.out); if (echo) this.from(this.cuts, t, at, len, vol * echo, pan, rate, this.air);
   }
-  private puff(t: number, len: number, hz: number, vol: number, to: AudioNode = this.out): void { const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), v = c.createGain(); s.buffer = this.hiss; f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = 0.8; v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(vol, t + len * 0.25); v.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(f).connect(v).connect(to); s.start(t, Math.random() * 2, len + 0.02); }
+  protected puff(t: number, len: number, hz: number, vol: number, to: AudioNode = this.out): void { const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), v = c.createGain(); s.buffer = this.hiss; f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = 0.8; v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(vol, t + len * 0.25); v.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(f).connect(v).connect(to); s.start(t, Math.random() * 2, len + 0.02); }
   private bicycle(): void { const c = this.ctx!; for (const at of [0, 0.09, 0.18, 0.27, 0.62, 0.71, 0.8]) for (const [f, v] of [[2380, 0.012], [3710, 0.008], [5240, 0.004]]) this.note(f, c.currentTime + at, 0.42, v, 'sine', this.air); }
 
   /** One, two or three calls of a crow. */
   caw(vol: number, pan: number): void { const n = 1 + Math.floor(Math.random() * 3), rate = 0.93 + Math.random() * 0.14; for (let i = 0; i < n; i++) this.cut('crow', vol * (1 - i * 0.1), pan, rate, 0.45, i * (0.62 + Math.random() * 0.08)); }
   /** A foot comes down: on the road it is duller than on the stones of the footpath. */
   foot(vol: number, pan: number, stones: boolean): void { this.cut('step', vol * (0.8 + Math.random() * 0.4), pan, (stones ? 1.06 : 0.84) + Math.random() * 0.12, stones ? 0.25 : 0.08); }
-  private note(hz: number, at: number, len: number, vol: number, type: OscillatorType = 'sine', to: AudioNode = this.out, end = hz): void { const c = this.ctx!, s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(hz, at); if (end !== hz) s.frequency.exponentialRampToValueAtTime(end, at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0006, at + len); s.connect(g).connect(to); s.start(at); s.stop(at + len + 0.05); }
-  private play(list: [number, number, number, number, OscillatorType?, number?][]): void { if (!this.ctx) return; const t = this.ctx.currentTime; for (const [f, at, len, vol, type, end] of list) this.note(f, t + at, len, vol, type, this.out, end ?? f); }
+  protected note(hz: number, at: number, len: number, vol: number, type: OscillatorType = 'sine', to: AudioNode = this.out, end = hz): void { const c = this.ctx!, s = c.createOscillator(), g = c.createGain(); s.type = type; s.frequency.setValueAtTime(hz, at); if (end !== hz) s.frequency.exponentialRampToValueAtTime(end, at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0006, at + len); s.connect(g).connect(to); s.start(at); s.stop(at + len + 0.05); }
+  protected play(list: [number, number, number, number, OscillatorType?, number?][]): void { if (!this.ctx) return; const t = this.ctx.currentTime; for (const [f, at, len, vol, type, end] of list) this.note(f, t + at, len, vol, type, this.out, end ?? f); }
   rain(k: number): void { if (this.ctx) this.rainGain.gain.setTargetAtTime(k * 0.13, this.ctx.currentTime, 0.6); }
   scrub(on: boolean): void { if (this.ctx) this.scrubGain.gain.setTargetAtTime(on ? 0.05 + Math.random() * 0.03 : 0, this.ctx.currentTime, 0.05); }
   pick(n: number): void { const f = 440 * 2 ** ([0, 2, 4, 7, 9, 12][n % 6] / 12); this.play([[f, 0, 0.2, 0.16, 'triangle'], [f * 2, 0.05, 0.18, 0.06]]); }

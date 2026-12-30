@@ -4,7 +4,7 @@
 // since 1 April 2026; the examples are from a district government page, sepahijala.nic.in).
 // Bin colours (used in game 1): wet green, dry blue, sanitary red, special black = Coimbatore district, coimbatore.nic.in/swm.
 export type CivicIcon = 'bins' | 'road' | 'space' | 'help' | 'tree';
-export interface CivicGame { key: string; name: string; goal: string; /** a habit for real life, never a game's answer */ today: string; icon: CivicIcon; colour: string; /** can be played */ open?: boolean }
+export interface CivicGame { key: string; name: string; goal: string; /** a habit for real life, never a game's answer */ today: string; icon: CivicIcon; colour: string; /** can be played: the id of its mission (lib/cell-rescue-store.ts) */ mission?: number }
 
 export const CIVIC = {
   name: 'Civic Sense',
@@ -36,12 +36,18 @@ export const CIVIC = {
     alt: 'A student in a red cap walks through a colourful Indian lane with a shop, a chai stall, a green and yellow auto and strings of flags',
     facts: 'Free, no sign-in needed. About 8 minutes. Best on a laptop with a keyboard.',
   },
+  road: {
+    name: 'Road Safety Hero',
+    story: 'Four roads lie between your door and the school gate. The drivers are busy. Can they see you, and can you see them?',
+    alt: 'A student in a blue shirt with an orange school bag stands at the edge of a busy Indian road with a painted truck, autos, scooters and shops',
+    facts: 'Free, no sign-in needed. About 7 minutes. Best on a laptop with a keyboard.',
+  },
   gamesTitle: 'The five games',
   gamesIntro: 'You walk through an Indian street and you choose what to do. The street shows you what happens. The games are free and never change your marks.',
   todayLabel: 'Start today:',
   games: [
-    { key: 'clean-city', name: 'Clean City Mission', goal: 'Clean a lane before the garbage truck comes, and find out why one corner is always dirty.', today: 'keep your wrapper until you find a bin.', icon: 'bins', colour: '#2c7433', open: true },
-    { key: 'road-safety', name: 'Road Safety Hero', goal: 'Walk to school through busy traffic, and help a younger child to cross.', today: 'put your phone away before you cross.', icon: 'road', colour: '#b04c0c' },
+    { key: 'clean-city', name: 'Clean City Mission', goal: 'Clean a lane before the garbage truck comes, and find out why one corner is always dirty.', today: 'keep your wrapper until you find a bin.', icon: 'bins', colour: '#2c7433', mission: 7 },
+    { key: 'road-safety', name: 'Road Safety Hero', goal: 'Walk to school through busy traffic, and help a younger child to cross.', today: 'wave a thank-you when a driver stops for you.', icon: 'road', colour: '#b04c0c', mission: 8 },
     { key: 'their-space', name: 'Respect Their Space', goal: 'A famous cricketer’s family is stuck in a crowd. You are in that crowd.', today: 'ask before you take a photo of anyone.', icon: 'space', colour: '#8e1d3f' },
     { key: 'community', name: 'Community Helper', goal: 'Meet the people of one street, and find out who needs your help and how.', today: 'ask “Can I help you?” and wait for the answer.', icon: 'help', colour: '#7a3b8f' },
     { key: 'green-earth', name: 'Green Earth Guardians', goal: 'It is summer and there is one water tank. Keep the homes and the trees alive.', today: 'close the tap while you brush your teeth.', icon: 'tree', colour: '#4c6b12' },

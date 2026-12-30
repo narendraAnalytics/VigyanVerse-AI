@@ -40,7 +40,7 @@ function windowAt(b: Build, pane: Build, x: number, y: number, z: number, h: Hou
   for (const s of [-1, 1]) if (open) b.box(x + s * 0.72, y, z + 0.2, 0.46, 1.28, 0.05, '#2f7a72', { ry: s * -0.9, foot: 0 }); else for (let i = 0; i < 2; i++) b.box(x + s * (0.14 + i * 0.18), y, z + 0.14, 0.025, 1.28, 0.025, '#574a44', { foot: 0 });
   b.box(x, y + 1.5, z + 0.26, 1.42, 0.09, 0.58, h.trim, { foot: 0, rx: 0.08 });
 }
-function pot(b: Build, w: Build, x: number, y: number, z: number, s: number, flower: string): void {
+export function pot(b: Build, w: Build, x: number, y: number, z: number, s: number, flower: string): void {
   b.cyl(x, y, z, 0.13 * s, 0.26 * s, '#b4552f', { r2: 0.18 * s, seg: 10, foot: 0 }).cyl(x, y + 0.24 * s, z, 0.2 * s, 0.05 * s, '#c8683d', { seg: 10, foot: 0 });
   for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.07 + (i % 3) * 0.06; w.add(new THREE.ConeGeometry(0.06 * s, 0.42 * s, 4), i % 2 ? '#4f8f3a' : '#74ac45', x + Math.cos(a) * r * s, y + 0.44 * s, z + Math.sin(a) * r * s, { rx: Math.sin(a) * 0.7, rz: -Math.cos(a) * 0.7, sway: 0.03, foot: 0 }); }
   for (let i = 0; i < 4; i++) w.ball(x + Math.cos(i * 1.9) * 0.14 * s, y + (0.56 + (i % 2) * 0.1) * s, z + Math.sin(i * 1.9) * 0.14 * s, 0.055 * s, flower, { seg: 6, sway: 0.035, foot: 0 });
@@ -143,13 +143,13 @@ function auto(b: Build, x: number, z: number): void {
   b.box(x + 0.72, 1.12, z, 0.03, 0.5, 0.86, '#bfe0e2', { rz: 0.16, foot: 0 });
 }
 
-function bicycle(b: Build, x: number, z: number): void {
+export function bicycle(b: Build, x: number, z: number): void {
   for (const s of [-0.55, 0.55]) { b.add(new THREE.TorusGeometry(0.34, 0.028, 6, 24), '#25222b', x + s, 0.56, z, { foot: 0 }); for (let i = 0; i < 5; i++) b.box(x + s, 0.24, z, 0.012, 0.66, 0.012, '#c9ccd2', { rz: (i * Math.PI) / 5, foot: 0 }); }
   const bar = (a: number, c: number, d: number, e: number, k = '#c23b2f') => { const L = Math.hypot(d - a, e - c); b.add(new THREE.CylinderGeometry(0.024, 0.024, L, 6), k, x + (a + d) / 2, (c + e) / 2, z, { rz: -Math.atan2(d - a, e - c), foot: 0 }); };
   bar(-0.55, 0.56, -0.05, 0.52); bar(-0.05, 0.52, 0.42, 1); bar(-0.22, 1.02, 0.42, 1); bar(-0.05, 0.52, -0.24, 1.1); bar(-0.55, 0.56, -0.22, 1.02); bar(0.55, 0.56, 0.38, 1.18); b.box(x - 0.25, 1.1, z, 0.28, 0.07, 0.16, '#3a2a22', { foot: 0 }).box(x + 0.38, 1.18, z, 0.05, 0.04, 0.5, '#8e929b', { foot: 0 }).box(x + 0.62, 0.98, z, 0.26, 0.22, 0.3, '#a8713f', { foot: 0 });
 }
 
-function tree(b: Build, w: Build, x: number, z: number, low: boolean): void {
+export function tree(b: Build, w: Build, x: number, z: number, low: boolean): void {
   const r = rng(91), bark = '#6b4a36';
   const limb = (a: THREE.Vector3Tuple, m: THREE.Vector3Tuple, c: THREE.Vector3Tuple, r0: number, r1: number) => { const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(...a), new THREE.Vector3(...m), new THREE.Vector3(...c)), g = new THREE.TubeGeometry(curve, 10, 1, 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = Math.floor(i / 10) / 10, o = curve.getPointAt(t), k = r0 + (r1 - r0) * t; p.setXYZ(i, o.x + (p.getX(i) - o.x) * k, o.y + (p.getY(i) - o.y) * k, o.z + (p.getZ(i) - o.z) * k); } b.add(g, bark, x, 0, z, { vary: 0.03 }); };
   limb([0, 0, 0], [0.15, 1.8, 0], [-0.1, 3.6, 0], 0.42, 0.26); limb([-0.05, 3, 0], [-0.8, 4, 0.2], [-1.7, 4.9, 0.3], 0.2, 0.08); limb([-0.05, 3.2, 0], [0.7, 4.2, -0.2], [1.5, 5.2, -0.1], 0.2, 0.08); limb([-0.1, 3.4, 0], [0, 4.6, 0], [0.1, 5.8, 0], 0.2, 0.06);

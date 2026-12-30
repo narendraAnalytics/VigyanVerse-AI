@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Build, Paints, canvasTexture, clamp, damp, noise, smooth } from './paint';
 
-export interface Look { shirt: string; legs: string; skin?: string; hair?: string; cap?: string; /** metres */ tall?: number; sari?: string; vest?: boolean; /** a long shirt */ kurta?: boolean; shorts?: boolean; bald?: boolean }
+export interface Look { shirt: string; legs: string; skin?: string; hair?: string; cap?: string; /** metres */ tall?: number; sari?: string; vest?: boolean; /** a long shirt */ kurta?: boolean; shorts?: boolean; bald?: boolean; /** a school bag on the back */ pack?: string }
 export type Pose = 'free' | 'pick' | 'carry' | 'show' | 'scrub' | 'pull' | 'wave';
 
 const HIPS = 0, SPINE = 1, HEAD = 2, ARM = [3, 5], FORE = [4, 6], THIGH = [7, 10], CALF = [8, 11], FOOT = [9, 12];
@@ -49,6 +49,7 @@ function dress(k: Look): THREE.BufferGeometry {
     if (!k.sari && !k.vest) { b.box(0, 0.96, 0.0835, 0.021, 0.23, 0.012, shade(k.shirt, 0.9), q); for (let i = 0; i < 4; i++) b.ball(0, 0.98 + i * 0.058, 0.0915, 0.0065, '#fff3da', { ...q, seg: 7 }); b.box(0.06, 1.07, 0.081, 0.056, 0.062, 0.012, shade(k.shirt, 0.88), { ...q, ry: 0.32 }); }
     if (k.vest) { b.add(turned([[0.85, 0.137], [0.95, 0.133], [1.05, 0.139], [1.13, 0.147], [1.19, 0.138], [1.225, 0.105]], 20), '#f28a1e', 0, 0, 0, { ...q, s: [1.06, 1, flat + 0.04] }); for (const y of [0.93, 1.06]) b.add(turned([[y, 0.142], [y + 0.012, 0.146], [y + 0.034, 0.146], [y + 0.045, 0.142]], 20), '#f7f1b0', 0, 0, 0, { ...q, s: [1.06, 1, flat + 0.05] }); }
   });
+  if (k.pack) body.add(only(SPINE), (b) => { const c = k.pack!, d = shade(c, 0.75); b.ball(0, 1.04, -0.155, 0.13, c, { ...q, s: [1, 1.28, 0.62] }).ball(0, 0.985, -0.215, 0.085, d, { ...q, s: [1, 0.9, 0.5] }).box(0, 1.19, -0.15, 0.06, 0.02, 0.02, d, q); for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(0.105, 0.013, 5, 16), d, s * 0.082, 1.11, -0.008, { ...q, ry: Math.PI / 2 }); });
   if (k.kurta) body.add(skirt, (b) => { b.add(turned([[0.44, 0.158], [0.5, 0.155], [0.65, 0.146], [0.8, 0.137], [0.88, 0.128]], 22), k.shirt, 0, 0, 0, { ...o, s: [1.05, 1, 0.76] }); });
 
   // legs
