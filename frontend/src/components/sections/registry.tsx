@@ -13,6 +13,7 @@ import { ClassLeft, ClassRight } from './Class';
 import { ExamsLeft, ExamsRight } from './ExamHall';
 import { LibraryLeft, LibraryRight } from './Library';
 import { CellRescueLeft, CellRescueRight } from '@/components/cell-rescue/CellRescue';
+import { CivicLeft, CivicRight } from '@/components/civic/CivicSense';
 import { AccountArt, SignInForm, SignUpForm, ResetForm } from './Account';
 import { BookplateLeft, BookplateRight } from './Onboarding';
 import { ChaptersLeft, ChaptersRight, PapersLeft, PapersRight, StaffRoomLeft, StaffRoomRight, StudentsLeft, StudentsRight } from './TeacherRoom';
@@ -94,6 +95,11 @@ const SPREADS: Record<SectionId, Spread> = {
     left: () => <CellRescueLeft />, right: () => <CellRescueRight />,
     leftFrame: { runningHead: head('Part V⅞', 'Learn & Play') },
     rightFrame: { runningHead: head('Learn & Play', 'Missions and keys'), ruled: false },
+  },
+  civic: {
+    left: () => <CivicLeft />, right: () => <CivicRight />,
+    leftFrame: { runningHead: head('Our street', 'Civic Sense') },
+    rightFrame: { runningHead: head('Civic Sense', 'The five games') },
   },
   library: {
     left: () => <LibraryLeft />, right: () => <LibraryRight />,

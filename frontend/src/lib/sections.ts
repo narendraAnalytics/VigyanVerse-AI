@@ -3,7 +3,7 @@
 // (account, bookplate, parent permission slip) reached by links.
 
 export type SectionId =
-  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library' | 'exams' | 'game'
+  | 'home' | 'physics' | 'chemistry' | 'biology' | 'story' | 'partner' | 'tutor' | 'class' | 'learning' | 'library' | 'exams' | 'game' | 'civic'
   | 'sign-in' | 'sign-up' | 'reset-password' | 'onboarding' | 'parent' | 'wallet'
   | 'teacher' | 'teacher-students' | 'teacher-papers' | 'teacher-chapters' | 'teacher-schools'
   | 'about' | 'contact' | 'faq' | 'pricing' | 'terms' | 'privacy' | 'refunds';
@@ -52,6 +52,8 @@ export const SECTIONS: Section[] = [
   // Learn & Play (owner 2026-12-23): the games page, free; in the navbar once signed in, and for everyone on the violet tab
   // under the Library's (owner 2026-12-25); playing needs a sign-in. First game: Cell Rescue (Life Processes).
   { id: 'game', path: '/learn-and-play', label: 'Learn & Play', order: 6.7, color: 'var(--game)', main: true },
+  // Civic Sense (owner 2026-12-30): its own page, for everyone; on the green tab under Learn & Play's.
+  { id: 'civic', path: '/civic-sense', label: 'Civic Sense', order: 6.8, color: '#8e1d3f', main: false },
   // Back matter: reached from the balance pill and the account menu (signed in).
   { id: 'wallet', path: '/wallet', label: 'Credits', order: 7, color: 'var(--emerald)', main: false },
   // The fine print (policy pages), linked from the footer under the book on every page.

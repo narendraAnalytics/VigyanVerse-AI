@@ -1,0 +1,42 @@
+// Civic Sense (owner 2026-12-30): the words of its page, shared by the book page (components/civic/CivicSense.tsx) and the server
+// HTML copy (app/civic-sense/page.tsx). No 'use client' here: a server component must read the real object.
+// Sources: duties = Article 51A of the Constitution (Government of India); waste = Solid Waste Management Rules 2026 (in force
+// since 1 April 2026; the examples are from a district government page, sepahijala.nic.in). No bin colours: no official page gives them.
+export type CivicIcon = 'bins' | 'road' | 'space' | 'help' | 'tree';
+export interface CivicGame { key: string; name: string; goal: string; /** a habit for real life, never a game's answer */ today: string; icon: CivicIcon; colour: string; /** the one we build now */ first?: boolean }
+
+export const CIVIC = {
+  name: 'Civic Sense',
+  motto: 'Small actions, better India.',
+  what: 'Civic sense is the care you show for people you do not know, and for places that belong to everyone.',
+  why: 'A clean street, a safe crossing and a quiet hospital are not made by rules alone. They are made by people like you, every day.',
+  duties: {
+    title: 'Our Constitution asks for it',
+    intro: 'Article 51A lists the duties of every citizen of India. Three of them are about civic sense:',
+    list: [
+      { quote: 'to safeguard public property and to abjure violence', plain: 'Look after what belongs to everyone, and never use violence.' },
+      { quote: 'to protect and improve the natural environment including forests, lakes, rivers and wild life, and to have compassion for living creatures', plain: 'Take care of nature, and be kind to animals.' },
+      { quote: 'to promote harmony and the spirit of common brotherhood amongst all the people of India', plain: 'Live together in peace, whatever our religion, language or region.' },
+    ],
+  },
+  waste: {
+    title: 'New in India since 1 April 2026',
+    intro: 'The new rules ask every home to sort its waste into four groups:',
+    list: [
+      { name: 'Wet', text: 'food and other waste that rots' },
+      { name: 'Dry', text: 'paper, plastic, glass, metal' },
+      { name: 'Sanitary', text: 'diapers, sanitary napkins' },
+      { name: 'Special care', text: 'batteries, bulbs, medicines, paint tins' },
+    ],
+  },
+  gamesTitle: 'The five games',
+  gamesIntro: 'You walk through an Indian street and you choose what to do. The street shows you what happens. The games are free and never change your marks.',
+  todayLabel: 'Start today:',
+  games: [
+    { key: 'clean-city', name: 'Clean City Mission', goal: 'Clean a lane before the garbage truck comes, and find out why one corner is always dirty.', today: 'keep your wrapper until you find a bin.', icon: 'bins', colour: '#2c7433', first: true },
+    { key: 'road-safety', name: 'Road Safety Hero', goal: 'Walk to school through busy traffic, and help a younger child to cross.', today: 'put your phone away before you cross.', icon: 'road', colour: '#b04c0c' },
+    { key: 'their-space', name: 'Respect Their Space', goal: 'A famous cricketer’s family is stuck in a crowd. You are in that crowd.', today: 'ask before you take a photo of anyone.', icon: 'space', colour: '#8e1d3f' },
+    { key: 'community', name: 'Community Helper', goal: 'Meet the people of one street, and find out who needs your help and how.', today: 'ask “Can I help you?” and wait for the answer.', icon: 'help', colour: '#7a3b8f' },
+    { key: 'green-earth', name: 'Green Earth Guardians', goal: 'It is summer and there is one water tank. Keep the homes and the trees alive.', today: 'close the tap while you brush your teeth.', icon: 'tree', colour: '#4c6b12' },
+  ] as CivicGame[],
+};

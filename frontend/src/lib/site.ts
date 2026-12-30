@@ -12,6 +12,7 @@ export const PUBLIC_PAGES = [
   '/story',
   '/library',
   '/learn-and-play',
+  '/civic-sense',
   '/partner',
   '/faq',
   '/pricing',
