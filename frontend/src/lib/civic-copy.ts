@@ -1,9 +1,10 @@
 // Civic Sense (owner 2026-12-30): the words of its page, shared by the book page (components/civic/CivicSense.tsx) and the server
 // HTML copy (app/civic-sense/page.tsx). No 'use client' here: a server component must read the real object.
 // Sources: duties = Article 51A of the Constitution (Government of India); waste = Solid Waste Management Rules 2026 (in force
-// since 1 April 2026; the examples are from a district government page, sepahijala.nic.in). No bin colours: no official page gives them.
+// since 1 April 2026; the examples are from a district government page, sepahijala.nic.in).
+// Bin colours (used in game 1): wet green, dry blue, sanitary red, special black = Coimbatore district, coimbatore.nic.in/swm.
 export type CivicIcon = 'bins' | 'road' | 'space' | 'help' | 'tree';
-export interface CivicGame { key: string; name: string; goal: string; /** a habit for real life, never a game's answer */ today: string; icon: CivicIcon; colour: string; /** the one we build now */ first?: boolean }
+export interface CivicGame { key: string; name: string; goal: string; /** a habit for real life, never a game's answer */ today: string; icon: CivicIcon; colour: string; /** can be played */ open?: boolean }
 
 export const CIVIC = {
   name: 'Civic Sense',
@@ -29,11 +30,17 @@ export const CIVIC = {
       { name: 'Special care', text: 'batteries, bulbs, medicines, paint tins' },
     ],
   },
+  city: {
+    name: 'Clean City Mission',
+    story: 'The garbage truck is on its way, and the lane is not ready. Can you make it clean, and make it stay clean?',
+    alt: 'A student in a red cap walks through a colourful Indian lane with a shop, a chai stall, a green and yellow auto and strings of flags',
+    facts: 'Free, no sign-in needed. About 8 minutes. Best on a laptop with a keyboard.',
+  },
   gamesTitle: 'The five games',
   gamesIntro: 'You walk through an Indian street and you choose what to do. The street shows you what happens. The games are free and never change your marks.',
   todayLabel: 'Start today:',
   games: [
-    { key: 'clean-city', name: 'Clean City Mission', goal: 'Clean a lane before the garbage truck comes, and find out why one corner is always dirty.', today: 'keep your wrapper until you find a bin.', icon: 'bins', colour: '#2c7433', first: true },
+    { key: 'clean-city', name: 'Clean City Mission', goal: 'Clean a lane before the garbage truck comes, and find out why one corner is always dirty.', today: 'keep your wrapper until you find a bin.', icon: 'bins', colour: '#2c7433', open: true },
     { key: 'road-safety', name: 'Road Safety Hero', goal: 'Walk to school through busy traffic, and help a younger child to cross.', today: 'put your phone away before you cross.', icon: 'road', colour: '#b04c0c' },
     { key: 'their-space', name: 'Respect Their Space', goal: 'A famous cricketer’s family is stuck in a crowd. You are in that crowd.', today: 'ask before you take a photo of anyone.', icon: 'space', colour: '#8e1d3f' },
     { key: 'community', name: 'Community Helper', goal: 'Meet the people of one street, and find out who needs your help and how.', today: 'ask “Can I help you?” and wait for the answer.', icon: 'help', colour: '#7a3b8f' },

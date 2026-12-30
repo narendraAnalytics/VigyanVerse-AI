@@ -103,6 +103,9 @@ const FACTS: Record<string, { search: string; quote: string; subject?: 'chemistr
   fluidSame: { search: 'artificial kidney hemodialysis dialysing fluid urea', quote: 'This fluid has the same osmotic pressure as blood, except that it is devoid of nitrogenous wastes' },
   wasteSpreads: { search: 'artificial kidney hemodialysis dialysing fluid urea', quote: 'the waste products from the blood pass into dialysing fluid by diffusion' },
   noTakeBack: { search: 'artificial kidney hemodialysis dialysing fluid urea', quote: 'it is different since there is no re-absorption involved' },
+  // Civic Sense, game 1 "Clean City Mission" (components/civic/city)
+  bioRots: { search: 'biodegradable substances broken down by biological processes waste', quote: 'Substances that are broken down by biological processes are said to be biodegradable' },
+  staysLong: { search: 'non-biodegradable substances inert persist in the environment for a long time', quote: 'persist in the environment for a long time' },
 };
 
 interface Hit { chunk_id: string; chapter_number: number; page_start: number; page_end: number; content: string }

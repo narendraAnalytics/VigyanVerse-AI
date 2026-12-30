@@ -3,7 +3,7 @@ import { CIVIC } from '@/lib/civic-copy';
 
 export const metadata: Metadata = {
   title: 'Civic Sense',
-  description: 'What civic sense is, what the Constitution of India asks of every citizen, the four groups of waste, and five civic games for students that are on their way.',
+  description: 'What civic sense is, what the Constitution of India asks of every citizen, the four groups of waste, and civic games for students: clean an Indian lane in 3D in Clean City Mission.',
   alternates: { canonical: '/civic-sense' },
 };
 
@@ -20,9 +20,9 @@ export default function Page() {
       <h2>{CIVIC.waste.title}</h2>
       <p>{CIVIC.waste.intro}</p>
       <ul>{CIVIC.waste.list.map((w) => <li key={w.name}>{w.name}: {w.text}</li>)}</ul>
-      <h2>{CIVIC.gamesTitle} (coming soon)</h2>
+      <h2>{CIVIC.gamesTitle}</h2>
       <p>{CIVIC.gamesIntro}</p>
-      <ul>{CIVIC.games.map((g) => <li key={g.key}>{g.name}: {g.goal} {CIVIC.todayLabel} {g.today}</li>)}</ul>
+      <ul>{CIVIC.games.map((g) => <li key={g.key}>{g.name}: {g.goal} {CIVIC.todayLabel} {g.today} {g.open ? 'You can play it now.' : 'Coming soon.'}</li>)}</ul>
     </div>
   );
 }

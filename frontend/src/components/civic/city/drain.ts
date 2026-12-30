@@ -1,0 +1,36 @@
+// Clean City Mission, job 4: the open drain, what blocks it, the water that rises, and the rain.
+import * as THREE from 'three';
+import { DRAIN, KERB, NEAR } from './lane';
+import { Build, Paints, damp, spring, u } from './paint';
+
+export const CLUMPS = 5, GRATE = 20.3;
+export class Drain {
+  readonly group = new THREE.Group(); readonly clumps: THREE.Mesh[] = [];
+  level = -0.42; /** how wet the road is, 0 to 1 */ flood = 0; rain = 0; flow = 0.25; rainbow = 0;
+  private readonly water: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; private readonly pool: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; private readonly drops: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>; private readonly rings: THREE.InstancedMesh; private readonly bow: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial>;
+  private readonly m = new THREE.Matrix4();
+  constructor(p: Paints, low: boolean) {
+    const noise = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`, vs = 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+    this.water = new THREE.Mesh(new THREE.PlaneGeometry(DRAIN.x1 - DRAIN.x0 + 0.5, DRAIN.w).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { t: u.uTime, flow: { value: 0 }, clean: { value: 0 } }, vertexShader: vs, fragmentShader: `uniform float flow, clean; varying vec3 vW; ${noise} void main(){ float a = n(vec2(vW.x*2.2 - flow*1.6, vW.z*5.)), b = n(vec2(vW.x*5. - flow*2.6, vW.z*9.)); vec3 c = mix(mix(vec3(.16,.13,.09), vec3(.33,.27,.16), a), mix(vec3(.22,.33,.36), vec3(.45,.58,.6), a), clean); c += smoothstep(.72,.9,b)*.32; gl_FragColor = vec4(c,1.); #include <colorspace_fragment>
+      }`.replace(' #include', '\n#include') }));
+    this.water.position.set((DRAIN.x0 + DRAIN.x1) / 2, this.level, DRAIN.z); this.group.add(this.water);
+    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(26, NEAR - KERB - 0.3).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: u.uTime, k: { value: 0 } }, vertexShader: vs, fragmentShader: `uniform float t, k; varying vec3 vW; ${noise} void main(){ float d = length(vec2((vW.x-18.6)/11., (vW.z+1.6)/5.2)), e = n(vW.xz*.9)*.35; float a = smoothstep(k*1.15, k*1.15-.12, d+e) * step(.01,k); float w = n(vec2(vW.x*1.1+t*.5, vW.z*5.+sin(vW.x*2.+t)*.5)); vec3 c = mix(vec3(.36,.40,.43), vec3(.55,.61,.65), smoothstep(.35,.9,w)); c += smoothstep(.86,.95,w)*.2; gl_FragColor = vec4(c, a*.8); #include <colorspace_fragment>
+      }`.replace(' #include', '\n#include') })); this.pool.position.set(17.5, 0.018, (KERB + NEAR) / 2); this.pool.renderOrder = 1; this.group.add(this.pool);
+    // the grate that holds everything back
+    const g = new Build(); for (let i = 0; i < 6; i++) g.box(GRATE, -0.85, DRAIN.z - 0.34 + i * 0.136, 0.05, 1.02, 0.045, '#5f6770', { foot: 0 }); g.box(GRATE, 0.12, DRAIN.z, 0.09, 0.07, 0.86, '#5f6770', { foot: 0 }); this.group.add(g.mesh(p.toy));
+    const C = ['#e23b2e', '#3a7bd0', '#f7d25a', '#e9e5da', '#3f8a4a', '#d98246'];
+    for (let i = 0; i < CLUMPS; i++) { const b = new Build(i + 9); b.add(new THREE.IcosahedronGeometry(0.22, 1), '#3b3026', 0, 0, 0, { s: [1.15, 0.8, 1], foot: 0 }); for (let q = 0; q < 8; q++) b.box(Math.cos(q * 2.4) * 0.17, -0.05 + (q % 3) * 0.08, Math.sin(q * 2.4) * 0.15, 0.2, 0.03, 0.14, C[(q + i) % 6], { rx: q, ry: q * 2, rz: q * 1.3, foot: 0 }); const m = b.mesh(p.toy); m.position.copy(this.home(i)); this.clumps.push(m); this.group.add(m); }
+    // rain: one drawing, the drops fall in the shader
+    const n = low ? 350 : 900, pos = new Float32Array(n * 6), end = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(); pos.set([x, y, z, x, y, z], i * 6); end[i * 2 + 1] = 1; }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); rg.setAttribute('end', new THREE.BufferAttribute(end, 1));
+    this.drops = new THREE.LineSegments(rg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: u.uTime, k: { value: 0 }, at: { value: 0 } }, vertexShader: 'attribute float end; uniform float t, at, k; varying float a; void main(){ float s = 1. + fract(position.x*37.)*.5; float y = fract(position.y - t*1.25*s); vec3 p = vec3(at + (position.x-.5)*30., y*12., -4.5 + position.z*13.); p.y += end*.55; p.x += end*.07; a = step(fract(position.z*91.), k) * (.2+.35*end); gl_Position = projectionMatrix * viewMatrix * vec4(p,1.); }', fragmentShader: 'varying float a; void main(){ if (a < .01) discard; gl_FragColor = vec4(.86,.92,.97,a); }' })); this.drops.frustumCulled = false; this.drops.renderOrder = 8; this.group.add(this.drops);
+    this.rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.8, 1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#dfeaf0', transparent: true, opacity: 0.4, depthWrite: false }), 40); this.rings.frustumCulled = false; this.group.add(this.rings);
+    this.bow = new THREE.Mesh(new THREE.RingGeometry(34, 39, 64, 1, 0, Math.PI), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'uniform float k; varying vec3 vP; void main(){ float d = (length(vP.xy)-34.)/5.; vec3 c = clamp(abs(fract(vec3(.78-d*.78)+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); gl_FragColor = vec4(mix(vec3(1.),c,.75), k*.4*sin(d*3.1416)); }' })); this.bow.position.set(4, -12, -60); this.bow.renderOrder = -5; this.group.add(this.bow);
+  }
+  home(i: number): THREE.Vector3 { return new THREE.Vector3(GRATE - 0.3 - (i % 3) * 0.26, -0.02 + (i % 2) * 0.12, DRAIN.z + ((i * 0.31) % 0.5) - 0.25); }
+  update(dt: number, time: number, at: number): void {
+    this.water.position.y = damp(this.water.position.y, this.level, 1.6, dt); this.water.material.uniforms.flow.value += dt * this.flow * 4; this.water.material.uniforms.clean.value = damp(this.water.material.uniforms.clean.value, this.flow > 1 ? 1 : 0, 1.4, dt);
+    const k = this.pool.material.uniforms.k; k.value = damp(k.value, this.flood, 1.1, dt); this.pool.visible = k.value > 0.01; const r = this.drops.material.uniforms; r.k.value = damp(r.k.value, this.rain, 1.3, dt); r.at.value = at; this.drops.visible = r.k.value > 0.01; this.bow.material.uniforms.k.value = damp(this.bow.material.uniforms.k.value, this.rainbow, 0.8, dt); this.bow.visible = this.bow.material.uniforms.k.value > 0.01;
+    this.rings.visible = this.drops.visible; if (this.rings.visible) { for (let i = 0; i < 40; i++) { const c = time * 1.5 + i * 0.377, f = c % 1, q = Math.floor(c) * 13.7 + i * 7.1, s = spring(f) * 0.16 * (1 - f * 0.3) * (i / 40 < r.k.value ? 1 - f ** 4 : 0); this.m.makeScale(s, 1, s).setPosition(at - 11 + ((q * 3.1) % 22), 0.03, KERB + 0.2 + ((q * 1.7) % (NEAR - KERB - 0.4))); this.rings.setMatrixAt(i, this.m); } this.rings.instanceMatrix.needsUpdate = true; }
+  }
+}

@@ -12,6 +12,7 @@ import './cell-rescue.css';
 import '../the-race/race.css';
 import '../ai-detective/detective.css';
 import '../superbug/superbug.css';
+import '../civic/city/city.css';
 
 /** The words on the way in. The title has the same style (`look`) as the game's own opening title, so it stays in its place. */
 const WORDS: Record<number, { title: string; line: string; wait: string; look: string; tone?: string }> = {
@@ -20,6 +21,7 @@ const WORDS: Record<number, { title: string; line: string; wait: string; look: s
   3: { title: 'The Race', line: 'Every step needs energy. Go inside a leg muscle and keep the runner running.', wait: 'Going to the start line…', look: 'is-leaf rc-title', tone: 'is-race' },
   4: { title: 'The AI Detective', line: 'A video says that a leopard is in the school. Find out what is true.', wait: 'Flying over the town…', look: 'is-leaf ad-title', tone: 'is-detective' },
   5: { title: 'Superbug Survival', line: 'A medicine is about to meet hundreds of bacteria. Who will live?', wait: 'Setting up the microscope…', look: 'is-leaf sb-title', tone: 'is-superbug' },
+  7: { title: 'Clean City Mission', line: 'One lane, one morning, and you.', wait: 'Walking to the lane…', look: 'cy-title', tone: 'is-city' }, // Civic Sense, game 1
   6: { title: 'Lunar Mission', line: 'Leave the station, reach the Moon and walk on it.', wait: 'Going up to the space station…', look: 'lm-title' },
 };
 
@@ -30,7 +32,7 @@ const READ = 2200;
 const DIVE = 950;
 
 export const fetchGame = (mission: number): Promise<unknown> =>
-  mission === 6 ? import('../moon-walk/MoonScreen') : mission === 5 ? import('../superbug/SuperbugScreen') : mission === 4 ? import('../ai-detective/DetectiveScreen') : mission === 3 ? import('../the-race/RaceScreen') : mission === 2 ? import('../oxygen-zero/OxygenScreen') : import('./GameScreen');
+  mission === 7 ? import('../civic/city/CityScreen') : mission === 6 ? import('../moon-walk/MoonScreen') : mission === 5 ? import('../superbug/SuperbugScreen') : mission === 4 ? import('../ai-detective/DetectiveScreen') : mission === 3 ? import('../the-race/RaceScreen') : mission === 2 ? import('../oxygen-zero/OxygenScreen') : import('./GameScreen');
 
 /** Where the cover lies on the page right now. */
 export function doorFrom(img: HTMLImageElement): Door {
@@ -122,7 +124,7 @@ export function Doorway({ door, mission, picture }: { door: Door; mission: numbe
       <div className="cr-door-shade" />
       <div className="cr-door-words">
         <div className={clsx('cr-title', words.look)}>
-          {!forAll(mission) && <p className="cr-title-small">Mission {mission}</p>}
+          {!forAll(mission) && mission < 7 && <p className="cr-title-small">Mission {mission}</p>}
           <h2>{words.title}</h2>
           <p className="cr-title-line">{words.line}</p>
           {!words.look && <p className="cr-title-skip" aria-hidden>&nbsp;</p>}

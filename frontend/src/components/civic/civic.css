@@ -44,6 +44,9 @@
   .cv-state { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 0.82rem; color: #8a5a34; } .cv-state svg { width: 14px; height: 14px; }
   .cv-state.is-first { padding: 3px 11px 4px; border-radius: 3px 3px 9px 3px; background: #c9e07f; color: var(--cv-green); font-weight: 700; }
 
+  .cv-open { cursor: pointer; padding: 7px 15px 8px; background: #8e1d3f; color: #ffe08a; transition: transform 0.15s, background 0.15s; } .cv-open:hover { background: #a92a4f; transform: translateY(-2px); } .cv-open:focus-visible, .cv-back:focus-visible { outline: 3px solid #f4a620; outline-offset: 3px; } .cv-open > svg { fill: currentColor; }
+  .cv-stars { display: inline-flex; gap: 1px; } .cv-stars .is-on { fill: #ffd23e; } .cv-back { justify-self: start; margin: 0; color: var(--cv-maroon); } .cv-game { background: #efab35; } .cv-game .cr-play { background: #ffd23e; color: #7a1734; } .cv-best { color: var(--cv-green); }
+
   @media (max-width: 640px) {
     .cv-cover { aspect-ratio: 1.6 / 1; } .cv-cover p { left: 15px; width: 62%; }
     .cv-games li { grid-template-columns: 46px 1fr; gap: 4px 12px; padding-right: 0; } .cv-plate { width: 46px; height: 46px; grid-row: 1 / span 2; } .cv-state { grid-column: 2; justify-self: start; }
