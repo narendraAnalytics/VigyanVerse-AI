@@ -2,7 +2,7 @@
 // step around others (Crowd), and the paths of the night visitors. No drawing here: scripts/check-city-bodies.ts runs it all.
 import { clamp, damp, smooth } from './paint';
 import type { FixId } from '@/lib/city-store';
-import { CORNER, STANDS, WALL, floorAt, type Block } from './lane';
+import { CORNER, SHOP, STANDS, WALL, floorAt, type Block } from './lane';
 
 /** A round thing with a body: a person, a dog, a pot. */
 export interface Round { x: number; z: number; r: number }
@@ -20,16 +20,27 @@ export function push(p: { x: number; z: number }, r: number, blocks: readonly Bl
 }
 const free = (x: number, z: number, r: number, blocks: readonly Block[], rounds: readonly Round[]): boolean => blocks.every((b) => Math.abs(x - b.x) >= b.w / 2 + r || Math.abs(z - b.z) >= b.d / 2 + r) && rounds.every((o) => Math.hypot(x - o.x, z - o.z) >= o.r + r);
 
-export interface Walker { x: number; z: number; y: number; dir: 1 | -1; lane: number; pace: number; v: number; vz: number; here: boolean }
+export interface Walker { x: number; z: number; y: number; dir: 1 | -1; lane: number; pace: number; v: number; vz: number; here: boolean;
+  /** the place at the counter of the general store he goes to, stands at or comes from; -1 = he only walks through the lane */ shop: number; way: 'go' | 'counter' | 'back'; /** seconds he has waited for a free way, or stood at the counter */ t: number;
+  /** his cloth bag: 0 = not with him, 1 = empty, 2 = full */ bag: 0 | 1 | 2 }
 const FAR = 34, Z0 = -0.1, Z1 = 4.95;
 export class Crowd {
   readonly all: Walker[] = [];
-  constructor(n: number) { const L = [3.3, 1.2, 4.8, 2.3, 0.7]; for (let i = 0; i < n; i++) this.all.push({ x: [9, -17, -3, 21, -29][i], z: L[i], y: floorAt(L[i]), dir: i % 2 ? 1 : -1, lane: L[i], pace: [1.25, 1.05, 1.4, 1.15, 1.3][i], v: 0, vz: 0, here: true }); }
+  /** `n` neighbours in the lane, and one more who is already at the counter of the shop. */
+  constructor(n: number) {
+    const L = [3.3, 1.2, 4.8, 2.3, 0.7]; for (let i = 0; i < n; i++) this.all.push({ x: [9, -17, -3, 21, -29][i], z: L[i], y: floorAt(L[i]), dir: i % 2 ? 1 : -1, lane: L[i], pace: [1.25, 1.05, 1.4, 1.15, 1.3][i], v: 0, vz: 0, here: true, shop: -1, way: 'go', t: 0, bag: 1 });
+    this.all.push({ x: SHOP.slots[0], z: SHOP.z, y: 0.2, dir: 1, lane: 1.8, pace: 1.1, v: 0, vz: 0, here: true, shop: 0, way: 'counter', t: 0, bag: 1 });
+  }
+  /** Who is at this place at the counter, or on the way there. */
+  at(slot: number): Walker | undefined { return this.all.find((w) => w.here && w.shop === slot); }
+  leave(w: Walker): void { w.way = 'back'; w.t = 0; }
   /** `hurry`: rain is coming, everybody goes home. */
   update(dt: number, me: Round, blocks: readonly Block[], rounds: readonly Round[], hurry = false): void {
     for (const w of this.all) {
-      if (!w.here) { if (hurry) continue; w.x = -w.dir * FAR; w.z = w.lane; w.y = floorAt(w.z); if (this.all.some((o) => o !== w && o.here && Math.hypot(o.x - w.x, o.z - w.z) < 1.2)) continue; w.here = true; }
+      if (!w.here) { if (hurry) continue; w.x = -w.dir * FAR; w.z = w.lane; w.y = floorAt(w.z); if (this.all.some((o) => o !== w && o.here && Math.hypot(o.x - w.x, o.z - w.z) < 1.2)) continue; w.here = true; w.shop = -1; w.bag = w.bag === 2 ? 0 : 1; }
       const others = this.all.filter((o) => o !== w && o.here), bodies: Round[] = [...rounds, me, ...others.map((o) => ({ x: o.x, z: o.z, r: BODY }))];
+      if (w.shop >= 0) { this.errand(w, dt, hurry, blocks, bodies); continue; }
+      if (!hurry && w.bag === 1) for (let i = 0; i < SHOP.slots.length; i++) { const d = (SHOP.slots[i] - w.x) * w.dir; if (d > 1.5 && d < 3.4 && !this.at(i)) { w.shop = i; w.way = 'go'; w.t = 0; break; } }
       // which way past: the nearest free line, a little early for those who come towards us
       let best = w.z, low = Infinity; for (let z = Z0; z <= Z1; z += 0.2) {
         let cost = Math.abs(z - w.lane) * 0.35 + Math.abs(z - w.z);
@@ -44,9 +55,20 @@ export class Crowd {
       w.y = damp(w.y, floorAt(w.z), 14, dt); if (w.x * w.dir > FAR) w.here = false;
     }
   }
+  /** To the counter and back to the lane: straight there, and around whoever is in the way. A place that is not free after a while is given up. */
+  private errand(w: Walker, dt: number, hurry: boolean, blocks: readonly Block[], bodies: readonly Round[]): void {
+    w.y = damp(w.y, floorAt(w.z), 14, dt); if (w.way === 'counter') { w.v = w.vz = 0; w.t += dt; if (hurry || w.t > 40) this.leave(w); return; }
+    if (w.way === 'go' && (hurry || w.t > 3)) this.leave(w); if (w.way === 'back' && w.z > 0.1) { w.shop = -1; return; }
+    const gx = SHOP.slots[w.shop] + (w.way === 'go' ? 0 : w.dir * 2.4), gz = w.way === 'go' ? SHOP.z : w.lane + 0.4, dx = gx - w.x, dz = gz - w.z, far = Math.hypot(dx, dz); if (w.way === 'go' && far < 0.05) { w.way = 'counter'; w.t = 0; return; }
+    const a = Math.atan2(dx, dz), ahead = [0.12, 0.35, 0.65].map((d) => Math.min(d, far)); let turn: number | null = null;
+    for (let k = 0; k < 8 && turn === null; k++) for (const s of [w.dir, -w.dir]) if (ahead.every((d) => free(w.x + Math.sin(a + s * k * 0.35) * d, w.z + Math.cos(a + s * k * 0.35) * d, BODY, blocks, bodies))) { turn = a + s * k * 0.35; break; }
+    const pace = turn === null ? 0 : Math.min(w.pace, 0.2 + far * 1.8) * (hurry ? 1.6 : 1), k = turn === null ? 14 : 7; let vx = damp(w.v * w.dir, pace ? Math.sin(turn!) * pace : 0, far < 0.4 ? 20 : k, dt), vz = damp(w.vz, pace ? Math.cos(turn!) * pace : 0, far < 0.4 ? 20 : k, dt);
+    if (free(w.x + vx * dt, w.z, BODY, blocks, bodies)) w.x += vx * dt; else vx = 0; if (free(w.x, w.z + vz * dt, BODY, blocks, bodies)) w.z += vz * dt; else vz = 0;
+    w.v = vx * w.dir; w.vz = vz; w.t = Math.hypot(vx, vz) < 0.08 ? w.t + dt : 0;
+  }
   private block(w: Walker, z: number, x: number, oz: number, r: number, ahead: number): number { const d = (x - w.x) * w.dir; return d < -r - BODY || d > ahead + r || Math.abs(z - oz) > r + BODY + 0.08 ? 0 : 6 + (ahead + r - d); }
   /** Everybody out of sight at once (a little film begins). */
-  clear(): void { for (const w of this.all) { w.here = false; w.v = 0; } }
+  clear(): void { for (const w of this.all) { w.here = false; w.v = 0; w.shop = -1; } }
 }
 
 /** Night: visitor `i` comes with a bag, stops at the corner, and goes on (left) or turns back (right, `home`). `t` = seconds since the start. */

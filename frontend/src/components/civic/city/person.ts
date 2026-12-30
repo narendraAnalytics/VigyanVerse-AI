@@ -121,8 +121,8 @@ export class Person {
   readonly root = new THREE.Group(); /** the right hand: tools and bags hang here */ readonly hand = new THREE.Group(); /** over the raised hand */ readonly over = new THREE.Group();
   pose: Pose = 'free'; /** true for one frame when a foot comes down */ step = false;
   /** how deep he bends his knees, 0 to 1 */ bend = 0;
-  /** the places in the world where the left and the right hand hold on; `grip` = how much, 0 to 1 */ readonly reach = [new THREE.Vector3(), new THREE.Vector3()]; grip = 0;
-  private readonly bones: THREE.Bone[] = []; private readonly now = new Float32Array(16); private phase = Math.random() * 6; private time = Math.random() * 9; private sack: Sack | null = null; private readonly size: number;
+  /** the places in the world where the left and the right hand hold on; `grip` = how much, 0 to 1 */ readonly reach = [new THREE.Vector3(), new THREE.Vector3()]; grip = 0; /** how much of `grip` each hand gets */ readonly use = [1, 1]; /** the right arm hangs a little away from the body: a bag is in the hand */ bag = 0;
+  private readonly bones: THREE.Bone[] = []; private readonly now = new Float32Array(16); private phase = Math.random() * 6; private time = Math.random() * 9; private sack: Sack | null = null; /** 1 = 1.55 m tall */ readonly size: number;
   constructor(p: Paints, k: Look, shadow: THREE.Texture) {
     this.size = (k.tall ?? TALL) / TALL; const at: [number, number, number, number][] = [[-1, 0, HIP, 0], [HIPS, 0, 0.12, 0], [SPINE, 0, 0.34, 0]];
     for (const s of [-1, 1]) at.push([SPINE, s * ARM_X, SHOULDER - 0.92, 0], [ARM[(s + 1) / 2], 0, -0.25, 0]); for (const s of [-1, 1]) { const t = THIGH[(s + 1) / 2]; at.push([HIPS, s * LEG_X, -0.02, 0], [t, 0, -THIGH_L, 0], [t + 1, 0, -CALF_L, 0]); }
@@ -146,6 +146,7 @@ export class Person {
     const still = [0, 1].map((i) => [ease(6 + i * 2, -low * 1.3 - pull * (i ? 0.12 : 0.62), 14), ease(7 + i * 2, 0.05 + low * 1.95 + pull * (i ? 0.5 : 0.62), 14)]), set = foot.map((x, i) => { const down = n[13] - x.y, far = Math.min(LEG, Math.hypot(x.z, down)), k = 2 * Math.acos(far / (THIGH_L + CALF_L)), h = -Math.atan2(x.z, down) - k / 2; return { h: still[i][0] + (h - still[i][0]) * go, k: still[i][1] + (k - still[i][1]) * go, tip: x.tip * go }; });
     // arms: [upper x, upper z, elbow]
     const swing = Math.cos(this.phase) * A * go, rest = -0.16 - go * 0.22 - run * 0.95, arms: [number, number, number][] = [[swing, -0.09, rest], [-swing * (held ? 0.55 : 1), 0.09, rest]];
+    if (this.bag) { const a = arms[1], k = this.bag; a[0] += (a[0] * 0.35 - a[0]) * k; a[1] += (0.3 - a[1]) * k; a[2] += (-0.1 - a[2]) * k; }
     if (q === 'pick') { arms[1] = [-1.0, 0.02, -0.12]; arms[0] = [-0.7, -0.1, -0.7]; } if (q === 'carry') { arms[0] = [-0.95, 0.06, -0.62]; arms[1] = [-0.95, -0.06, -0.62]; } if (q === 'pull') { const j = Math.sin(t * 9) * 0.06; arms[0] = [-0.95 + j, 0.24, -0.3]; arms[1] = [-0.72 + j, -0.02, -0.12]; }
     if (q === 'show') arms[1] = [-2.92, 0.02, -0.16]; if (q === 'scrub') { arms[1] = [-1.95 + Math.sin(t * 8.6) * 0.5, 0.06, -0.42]; arms[0] = [-0.45, -0.12, -0.7]; } if (q === 'wave') arms[1] = [-2.75, 0.28 + Math.sin(t * 7) * 0.12, -0.35 + Math.sin(t * 7) * 0.3];
     if (held && q !== 'pick') arms[0] = [-0.12, -0.04, -2.72]; // the left hand holds the rope of the sack
@@ -163,8 +164,8 @@ export class Person {
   private hold(): void {
     const B = this.bones, a = 0.25, b = 0.28; this.root.updateWorldMatrix(true, true);
     for (const i of [0, 1]) {
-      const arm = B[ARM[i]], fore = B[FORE[i]], to = B[SPINE].worldToLocal(V0.copy(this.reach[i])).sub(arm.position), d = clamp(to.length(), 0.14, a + b - 0.004), e = Math.PI - Math.acos((a * a + b * b - d * d) / (2 * a * b));
-      Q0.setFromUnitVectors(V1.set(0, -a - b * Math.cos(e), b * Math.sin(e)).normalize(), to.normalize()); arm.quaternion.slerp(Q0, this.grip); fore.rotation.x += (-e - fore.rotation.x) * this.grip;
+      const k = this.grip * this.use[i]; if (k < 0.001) continue; const arm = B[ARM[i]], fore = B[FORE[i]], to = B[SPINE].worldToLocal(V0.copy(this.reach[i])).sub(arm.position), d = clamp(to.length(), 0.14, a + b - 0.004), e = Math.PI - Math.acos((a * a + b * b - d * d) / (2 * a * b));
+      Q0.setFromUnitVectors(V1.set(0, -a - b * Math.cos(e), b * Math.sin(e)).normalize(), to.normalize()); arm.quaternion.slerp(Q0, k); fore.rotation.x += (-e - fore.rotation.x) * k;
     }
   }
   face(x: number, z: number, dt: number, k = 11): void { const want = Math.atan2(x, z), d = want - this.root.rotation.y; this.root.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-k * dt)); }

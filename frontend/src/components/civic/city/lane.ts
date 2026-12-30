@@ -10,6 +10,8 @@ export const BIN_AT = [9.4, 11, 12.6, 14.2], BIN_Z = -3.75;
 export const DRAIN = { x0: 16.6, x1: 21, z: -2.45, w: 0.84 };
 export const CORNER = { x: -23.6, z: -4.1 };
 export const CART = { x: 15.2, z: 0.3 };
+/** The general store: the middle and the width of the opening, how deep the room behind it is; where a customer stands, where the bag lies on the counter, where the shopkeeper stands at the counter and at the shelves. */
+export const SHOP = { x: 0.6, w: 4.6, deep: 0.85, slots: [1.35, -0.15], z: -3.89, bag: { dx: -0.29, y: 1.08, z: -4.32 }, desk: -4.94, shelf: -5.2, goods: -5.56 };
 /** The footpath is a step higher than the road. */
 export const floorAt = (z: number) => (z < KERB || z > NEAR ? 0.2 : 0);
 
@@ -51,7 +53,11 @@ function washing(w: Build, x0: number, x1: number, y: number, z: number, r: () =
 
 function house(b: Build, pane: Build, w: Build, h: House): void {
   const r = rng(h.seed), W = h.x1 - h.x0, x = (h.x0 + h.x1) / 2, FH = 3, H = h.floors * FH + 0.2, z = FRONT;
-  b.box(x, 0, z - 3, W, H, 6, h.c).box(x, 0.1, z + 0.03, W, 0.62, 0.12, h.trim);
+  if (!h.shop) b.box(x, 0, z - 3, W, H, 6, h.c).box(x, 0.1, z + 0.03, W, 0.62, 0.12, h.trim);
+  else { // a real room behind the counter, so that the shopkeeper can walk to the shelves
+    const deep = SHOP.deep, side = (W - SHOP.w) / 2; b.box(x, 0, z - 3 - deep / 2, W, H, 6 - deep, h.c).box(x, 2.52, z - deep / 2, W, H - 2.52, deep, h.c, { foot: 0 });
+    for (const s of [-1, 1]) b.box(x + s * (W - side) / 2, 0, z - deep / 2, side, 2.52, deep, h.c).box(x + s * (W - side) / 2, 0.1, z + 0.03, side, 0.62, 0.12, h.trim);
+  }
   for (let f = 1; f <= h.floors; f++) b.box(x, 0.2 + f * FH - 0.1, z - 2.94, W + 0.16, 0.16, 6.12, h.trim, { foot: 0 });
   b.box(x, H, z - 0.05, W, 0.62, 0.14, h.c, { foot: 0 }).box(x, H + 0.62, z - 0.05, W + 0.1, 0.08, 0.24, h.trim, { foot: 0 });
   for (let i = 0; i < Math.floor(W / 0.55); i++) b.box(h.x0 + 0.35 + i * 0.55, H + 0.14, z + 0.02, 0.2, 0.34, 0.08, h.trim, { foot: 0 });
@@ -96,14 +102,16 @@ function house(b: Build, pane: Build, w: Build, h: House): void {
 
 /** The general store: an open front full of small coloured things. */
 function shop(b: Build, w: Build, h: House): void {
-  const x = (h.x0 + h.x1) / 2, W = h.x1 - h.x0 - 0.9, z = FRONT, r = rng(44);
-  b.box(x, 0.2, z + 0.04, W, 2.25, 0.1, '#5a3024', { foot: 0.6 });
+  const x = SHOP.x, W = SHOP.w, z = FRONT, back = z - SHOP.deep, r = rng(44), lit = (c: string) => new THREE.Color(c).multiplyScalar(1.9); // the room lies in the shade: its paint is brighter
+  b.box(x, 0.2, back + 0.04, W, 2.32, 0.08, lit('#c98a5a'), { foot: 0.4 });
   for (let row = 0; row < 3; row++) {
-    b.box(x, 1.15 + row * 0.42, z + 0.16, W - 0.1, 0.04, 0.24, '#a8713f', { foot: 0 });
-    for (let q = x - W / 2 + 0.18; q < x + W / 2 - 0.12;) { const wide = 0.09 + r() * 0.12; b.box(q, 1.19 + row * 0.42, z + 0.18, wide, 0.16 + r() * 0.17, 0.12, CLOTH[Math.floor(r() * 7)], { foot: 0 }); q += wide + 0.035; }
+    b.box(x, 1.04 + row * 0.42, back + 0.17, W - 0.04, 0.04, 0.24, lit('#c48a52'), { foot: 0 });
+    for (let q = x - W / 2 + 0.12; q < x + W / 2 - 0.1;) { const wide = 0.09 + r() * 0.12; b.box(q, 1.08 + row * 0.42, back + 0.19, wide, 0.16 + r() * 0.17, 0.12, lit(CLOTH[Math.floor(r() * 7)]), { foot: 0 }); q += wide + 0.035; }
   }
-  b.box(x, 0.2, z + 0.42, W, 0.82, 0.5, '#c2543a').box(x, 1.02, z + 0.44, W + 0.1, 0.06, 0.62, '#e6c794', { foot: 0 });
-  for (let i = 0; i < 6; i++) b.cyl(x - W / 2 + 0.3 + i * 0.3, 1.08, z + 0.5, 0.1, 0.24, ['#f0c987', '#e58a4a', '#f7e2a8'][i % 3], { seg: 10, foot: 0 }).cyl(x - W / 2 + 0.3 + i * 0.3, 1.32, z + 0.5, 0.105, 0.05, '#c23b2f', { seg: 10, foot: 0 });
+  b.box(x, 0.2, z + 0.5, W, 0.82, 0.38, '#c2543a').box(x, 1.02, z + 0.5, W + 0.1, 0.06, 0.5, '#e6c794', { foot: 0 });
+  // jars at both ends and a small scale: the places in between are for the bags of the customers
+  [-1.5, -1.25, -1, -0.75, 2.3, 2.55].forEach((q, i) => b.cyl(q, 1.08, z + 0.5, 0.1, 0.24, ['#f0c987', '#e58a4a', '#f7e2a8'][i % 3], { seg: 10, foot: 0 }).cyl(q, 1.32, z + 0.5, 0.105, 0.05, '#c23b2f', { seg: 10, foot: 0 }));
+  b.box(0.32, 1.08, z + 0.5, 0.26, 0.1, 0.24, '#2f7a72', { foot: 0 }).cyl(0.32, 1.18, z + 0.5, 0.02, 0.05, '#8e929b', { foot: 0 }).cyl(0.32, 1.23, z + 0.5, 0.1, 0.025, '#d9d9de', { r2: 0.14, foot: 0 });
   for (let i = 0; i < 9; i++) { const q = x + W / 2 - 0.25 - (i % 3) * 0.3; w.add(new THREE.BoxGeometry(0.2, 0.24, 0.05), CLOTH[(i * 3) % 7], q, 2.12 - Math.floor(i / 3) * 0.27, z + 0.62, { sway: 0.02, foot: 0 }); }
   for (const s of [-1, 1]) b.box(x + s * (W / 2 + 0.06), 0.2, z + 0.06, 0.16, 2.3, 0.16, h.trim);
   const n = 12; for (let i = 0; i < n; i++) { const q = x - W / 2 + (i + 0.5) * (W / n); b.box(q, 2.44, z + 0.62, W / n, 0.05, 1.2, i % 2 ? '#fff0d0' : '#2f7a72', { rx: 0.3, foot: 0 }); w.add(new THREE.CircleGeometry(W / n / 2, 8, Math.PI, Math.PI), i % 2 ? '#fff0d0' : '#2f7a72', q, 2.27, z + 1.2, { sway: 0.02, foot: 0 }); }
@@ -210,7 +218,7 @@ export class Lane {
   readonly sun = new THREE.DirectionalLight('#fff', 3);
   readonly blocks: Block[] = [
     { x: 5.7, z: -3.55, w: 3, d: 1.5 }, { x: 22.9, z: -4, w: 2.7, d: 2.7 }, { x: -5.4, z: -1, w: 2.9, d: 1.3 }, { x: CART.x, z: CART.z, w: 1.9, d: 1.1 },
-    { x: 11.8, z: BIN_Z - 0.2, w: 6.6, d: 1.3 }, { x: (DRAIN.x0 + DRAIN.x1) / 2, z: DRAIN.z, w: DRAIN.x1 - DRAIN.x0, d: 0.9 }, { x: -7.6, z: -4.5, w: 0.6, d: 0.6 }, { x: 0.6, z: -4.6, w: 5, d: 1 }, { x: 7.2, z: -4.75, w: 1.9, d: 0.5 }, { x: 7.5, z: -3.2, w: 0.7, d: 0.4 },
+    { x: 11.8, z: BIN_Z - 0.2, w: 6.6, d: 1.3 }, { x: (DRAIN.x0 + DRAIN.x1) / 2, z: DRAIN.z, w: DRAIN.x1 - DRAIN.x0, d: 0.9 }, { x: -7.6, z: -4.5, w: 0.6, d: 0.6 }, { x: 0.6, z: -4.65, w: 5, d: 0.9 }, { x: 7.2, z: -4.75, w: 1.9, d: 0.5 }, { x: 7.5, z: -3.2, w: 0.7, d: 0.4 },
   ];
   private readonly hemi = new THREE.HemisphereLight('#fff', '#a86', 1.3);
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;

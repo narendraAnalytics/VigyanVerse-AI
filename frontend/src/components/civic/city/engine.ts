@@ -12,6 +12,7 @@ import { HOLDS, TOOLS, bendAt, hold, wield } from './grip';
 import { Crow, dog } from './people';
 import { Person, type Look, type Pose } from './person';
 import { BODY, Crowd, NIGHT_END, NIGHT_GAP, NIGHT_GO, NIGHT_STOP, PLACE, nightPath, nightSpot, nightStop, push, thingsAt, type Round } from './crowd';
+import { Shop } from './shop';
 import { SchoolWall } from './wall';
 import { StreetSound } from './sound';
 import { Build, canvasTexture, clamp, damp, font, loadFont, lerp, smooth, spot, spring, u } from './paint';
@@ -30,7 +31,7 @@ const FULL = LITTER.length;
 export class CityEngine {
   readonly sound = new StreetSound();
   private readonly renderer: THREE.WebGLRenderer; private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.5, 400);
-  private lane!: Lane; private wall!: SchoolWall; private drain!: Drain; private me!: Person; private sackOn = true; private crowd!: Crowd; private hint = false; private cawIn = 3; private truck!: Truck; private pup!: ReturnType<typeof dog>;
+  private lane!: Lane; private wall!: SchoolWall; private drain!: Drain; private me!: Person; private sackOn = true; private crowd!: Crowd; private shop!: Shop; private hint = false; private cawIn = 3; private truck!: Truck; private pup!: ReturnType<typeof dog>;
   private readonly people: Person[] = []; private readonly walkers: Person[] = []; private readonly crews: Person[] = []; private readonly night: Person[] = []; private readonly crows: Crow[] = []; private readonly bins: Bin[] = [];
   private readonly bits = new Map<LitterId, THREE.Mesh>(); private readonly gone = new Set<LitterId>(); private readonly tools = new Map<ToolId, THREE.Mesh>(); private held: ToolId | null = null;
   private queue: Litter[] = []; private flying = false; private readonly fixes = new Map<FixId, THREE.Group>(); private carry: FixId | null = null; private clump = -1; private pulled = 0; private pull = 0; /** what lies on the cart, in the order it came */ private readonly load: number[] = []; private readonly loose: { i: number; t: number }[] = [];
@@ -64,8 +65,8 @@ export class CityEngine {
     this.wall = new SchoolWall(); this.drain = new Drain(p, low); scene.add(this.wall.group, this.drain.group, this.halo, this.arrow, this.flecks); this.arrow.visible = false;
     const person = (k: Look, x: number, z: number, turn = 0) => { const t = new Person(p, k, this.shadowMap); t.root.position.set(x, floorAt(z), z); t.root.rotation.y = turn; scene.add(t.root); return t; };
     this.me = person({ shirt: '#f4a620', legs: '#2f5f9a', cap: '#d8433a', shorts: true, tall: 1.58 }, this.pos.x, this.pos.z); this.me.load(0);
-    this.people.push(person(LOOKS[3], 5.9, -4.5, 0), person(LOOKS[1], -1.1, -3.3, 2.6), person(LOOKS[2], 1.7, -4.72, 0));
-    this.crowd = new Crowd(low ? 3 : 5); this.crowd.all.forEach((_, i) => this.walkers.push(person(PASSERS[i], 0, 0)));
+    this.people.push(person(LOOKS[3], 5.9, -4.5, 0));
+    this.crowd = new Crowd(low ? 3 : 5); this.crowd.all.forEach((_, i) => this.walkers.push(person(i === this.crowd.all.length - 1 ? LOOKS[1] : PASSERS[i], 0, 0, Math.PI))); this.shop = new Shop(p, scene, person(LOOKS[2], 0.5, -4.9, 0), this.crowd, this.walkers);
     for (let i = 0; i < 2; i++) { const t = person({ shirt: '#33506e', legs: '#33506e', cap: '#f28a1e', vest: true, tall: 1.72 }, 0, 0); t.root.visible = false; this.crews.push(t); }
     for (let i = 0; i < NIGHT.length; i++) { const t = person(LOOKS[(i + 1) % 7], -14, 0); t.root.visible = false; this.night.push(t); }
     for (const [x, z] of [[-22.2, -2.6], [-24.6, -2.2], [-15.6, 1.8], [3.2, 2.6], [17, 2.4]]) { const c = new Crow(p, V(x, floorAt(z), z)); this.crows.push(c); scene.add(c.root); }
@@ -337,14 +338,14 @@ export class CityEngine {
   }
   /** What nobody can walk through right now. The boy also stops at the neighbours; they look out for him themselves. */
   private solid(forMe: boolean): { blocks: Block[]; rounds: Round[] } {
-    const blocks = [...this.lane.blocks], rounds: Round[] = [...STANDS, { x: -1.1, z: -3.3, r: BODY }], { step, placed } = cityHud.get(); if (this.heap.length) blocks.push({ x: CORNER.x, z: CORNER.z + 0.05, w: 3.9, d: 1.6 });
+    const blocks = [...this.lane.blocks], rounds: Round[] = [...STANDS], { step, placed } = cityHud.get(); if (this.heap.length) blocks.push({ x: CORNER.x, z: CORNER.z + 0.05, w: 3.9, d: 1.6 });
     if (step === 'corner') for (const id of FIX_IDS) { const g = this.fixes.get(id)!; if (!g.visible || this.carry === id) continue; const { x, z } = g.position; if (id === 'bigbin' || id === 'garden') blocks.push({ x, z, w: id === 'garden' ? 1.8 : 1.45, d: id === 'garden' ? 0.6 : 0.95 }); else rounds.push({ x, z, r: placed.includes(id) || id === 'lamp' ? 0.2 : 0.3 }); }
     if (!forMe && this.carry) { const { r, side } = HOLDS[this.carry].room, g = this.fixes.get(this.carry)!, a = g.rotation.y; for (const w of side) rounds.push({ x: g.position.x + Math.cos(a) * w, z: g.position.z - Math.sin(a) * w, r }); } if (forMe) { for (const w of this.crowd.all) if (w.here) rounds.push({ x: w.x, z: w.z, r: BODY }); } else if (step === 'collect') for (const l of LITTER) if (!this.gone.has(l.id)) rounds.push({ x: l.at[0], z: l.at[1], r: 0.24 });
     return { blocks, rounds };
   }
   private neighbours(dt: number): void {
     const { film, step, phase } = cityHud.get(), P = this.pos; if (!film && phase !== 'won') { const { blocks, rounds } = this.solid(false); this.crowd.update(dt, { x: P.x, z: P.z, r: 0.32 }, blocks, rounds, step === 'drain'); }
-    this.crowd.all.forEach((w, i) => { const p = this.walkers[i]; p.root.visible = w.here; if (!w.here) return; p.root.position.set(w.x, w.y, w.z); if (w.v > 0.12) p.face(w.dir * w.v, w.vz, dt, 7); const v = Math.hypot(w.v, w.vz); p.update(dt, v); const d = Math.hypot(w.x - P.x, (w.z - P.z) * 0.7); if (p.step && d < 13) this.sound.foot(0.3 * (1 - d / 13) ** 1.4, (w.x - this.look.x) / 11, floorAt(w.z) > 0); });
+    this.shop.act(dt); this.crowd.all.forEach((w, i) => { const p = this.walkers[i]; p.root.visible = w.here; if (!w.here) return; p.root.position.set(w.x, w.y, w.z); const v = Math.hypot(w.v, w.vz); if (w.shop < 0 ? w.v > 0.12 : v > 0.12) p.face(w.dir * w.v, w.vz, dt, w.shop < 0 ? 7 : 4); p.update(dt, v); const d = Math.hypot(w.x - P.x, (w.z - P.z) * 0.7); if (p.step && d < 13) this.sound.foot(0.3 * (1 - d / 13) ** 1.4, (w.x - this.look.x) / 11, floorAt(w.z) > 0); }); this.shop.place();
   }
   private caw(c: Crow, k: number): void { const d = Math.abs(c.root.position.x - this.look.x); c.caw(); this.sound.caw(0.5 * k * Math.max(0.25, 1 - d / 22), (c.root.position.x - this.look.x) / 13); }
   /** Long tools are carried upright and come down for the work; the tongs shine once the boy knows that he needs them. */

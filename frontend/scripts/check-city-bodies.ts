@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BAG, BODY, Crowd, NIGHT_END, NIGHT_GAP, nightPath, nightSpot, push, thingsAt, type Round } from '../src/components/civic/city/crowd';
-import { BIN_Z, CART, DRAIN, FRONT, NEAR, STANDS, type Block } from '../src/components/civic/city/lane';
+import { Shop } from '../src/components/civic/city/shop';
+import { BIN_Z, CART, DRAIN, FRONT, NEAR, SHOP, STANDS, type Block } from '../src/components/civic/city/lane';
 import { HOLDS, TOOLS, bendAt, hold, wield } from '../src/components/civic/city/grip';
 import { Person, type Pose } from '../src/components/civic/city/person';
 import { LITTER, WHY, type FixId, type Why } from '../src/lib/city-store';
@@ -13,21 +14,21 @@ import { readFileSync } from 'node:fs';
 // the blocks are read from lane.ts itself: a Lane needs a browser
 const src = readFileSync('src/components/civic/city/lane.ts', 'utf8'), list = src.slice(src.indexOf('readonly blocks: Block[] = [') + 27, src.indexOf('];', src.indexOf('readonly blocks')) + 1);
 const blocks = new Function('CART', 'BIN_Z', 'DRAIN', `return ${list}`)(CART, BIN_Z, DRAIN) as Block[]; assert.ok(blocks.length >= 10);
-const still: Round[] = [...STANDS, { x: -1.1, z: -3.3, r: BODY }], ME = 0.32;
+const still: Round[] = [...STANDS], ME = 0.32;
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const inBlock = (x: number, z: number, r: number) => blocks.some((b) => Math.abs(x - b.x) < b.w / 2 + r - 1e-3 && Math.abs(z - b.z) < b.d / 2 + r - 1e-3);
 
 // 1. six minutes in the lane, the boy runs about, stands still, and gets in the way on purpose
 {
-  const c = new Crowd(5), me = { x: -7.4, z: 1.6 }; let gap = 9, goal = { x: 0, z: 1 }, hold = 0, laps = 0; const last = c.all.map((w) => w.x), stuck = c.all.map(() => 0); let worst = 0;
+  const c = new Crowd(5), me = { x: -7.4, z: 1.6 }; let gap = 9, goal = { x: 0, z: 1 }, hold = 0, laps = 0; const last = c.all.map((w) => w.x), stuck = c.all.map(() => 0); let worst = 0, visits = 0; const way = c.all.map((w) => w.way);
   const litter = LITTER.map((l) => ({ x: l.at[0], z: l.at[1], r: 0.24 }));
   for (let t = 0; t < 360; t += 1 / 30) {
     hold -= 1 / 30; const d = Math.hypot(goal.x - me.x, goal.z - me.z); if (hold < 0 && (d < 0.4 || rnd() < 0.005)) { const w = c.all[Math.floor(rnd() * 5)]; goal = rnd() < 0.4 ? { x: w.x + w.dir * 2, z: w.z } : { x: rnd() * 46 - 23, z: rnd() * 9 - 4.2 }; hold = rnd() < 0.3 ? 3 : 0; }
     c.update(1 / 30, { ...me, r: ME }, blocks, [...still, ...litter]);
     if (hold <= 0 && d > 0.3) { me.x += ((goal.x - me.x) / d) * 0.2; me.z += ((goal.z - me.z) / d) * 0.2; push(me, ME, blocks, [...still, ...c.all.filter((w) => w.here).map((w) => ({ x: w.x, z: w.z, r: BODY }))]); me.z = Math.min(NEAR + 0.7, Math.max(FRONT + 0.55, me.z)); }
-    c.all.forEach((w, i) => { if (!w.here) { laps++; last[i] = w.x; return; } gap = Math.min(gap, Math.hypot(w.x - me.x, w.z - me.z) - ME - BODY); for (const o of c.all) if (o !== w && o.here) gap = Math.min(gap, Math.hypot(w.x - o.x, w.z - o.z) - 2 * BODY); for (const s of [...still, ...litter]) gap = Math.min(gap, Math.hypot(w.x - s.x, w.z - s.z) - s.r - BODY); assert.ok(!inBlock(w.x, w.z, BODY), `a neighbour stands in a thing at ${w.x}, ${w.z}`); if (Math.abs(w.x - last[i]) > 0.5) { last[i] = w.x; stuck[i] = 0; } else worst = Math.max(worst, (stuck[i] += 1 / 30)); });
+    c.all.forEach((w, i) => { if (!w.here) { laps++; last[i] = w.x; return; } if (w.way === 'counter' && way[i] !== 'counter') visits++; way[i] = w.way; if (w.shop >= 0 && w.way === 'counter') { stuck[i] = 0; if (w.t > 14) c.leave(w); } gap = Math.min(gap, Math.hypot(w.x - me.x, w.z - me.z) - ME - BODY); for (const o of c.all) if (o !== w && o.here) gap = Math.min(gap, Math.hypot(w.x - o.x, w.z - o.z) - 2 * BODY); for (const s of [...still, ...litter]) gap = Math.min(gap, Math.hypot(w.x - s.x, w.z - s.z) - s.r - BODY); assert.ok(!inBlock(w.x, w.z, BODY), `a neighbour stands in a thing at ${w.x}, ${w.z}`); if (Math.abs(w.x - last[i]) > 0.5 || (w.shop >= 0 && Math.abs(w.vz) > 0.1)) { last[i] = w.x; stuck[i] = 0; } else worst = Math.max(worst, (stuck[i] += 1 / 30)); });
   }
-  console.log('lane: smallest gap', gap.toFixed(3), 'm; longest wait', worst.toFixed(1), 's; walks through the lane', laps); assert.ok(gap > -0.06, 'two bodies overlap'); assert.ok(worst < 12, 'a neighbour is stuck'); assert.ok(laps > 8);
+  console.log('lane: smallest gap', gap.toFixed(3), 'm; longest wait', worst.toFixed(1), 's; walks through the lane', laps, '; at the counter', visits); assert.ok(visits > 6, 'nobody shops'); assert.ok(gap > -0.06, 'two bodies overlap'); assert.ok(worst < 12, 'a neighbour is stuck'); assert.ok(laps > 8);
 }
 // 2. the night film, for every mix of visitors who go on and visitors who turn back
 {
@@ -64,5 +65,17 @@ for (const [tall, shorts] of [[1.58, true], [1.75, false]] as const) for (const 
     night.forEach((w, i) => { if (placed.includes(WHY[w].by)) return; if (!full) { full = true; return; } const s = nightSpot(i, things, bags), name = `${placed.join(' + ')}, bag ${i}`; for (const t of things) assert.ok(Math.abs(s.x - t.x) >= t.w / 2 + BAG - 1e-6 || Math.abs(s.z - t.z) >= t.d / 2 + BAG - 1e-6, `${name} lies in a thing`); for (const o of bags) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) > BAG * 2 - 0.03, `${name} lies on a bag`); assert.ok(s.z + BAG <= -2.7 - BODY + 0.05, `${name} lies in the way`); bags.push(s); n++; });
   }
   console.log('bags of the night:', n, 'checked');
+}
+// 7. the general store: people come, are served and go; hands hold what they carry; the shopkeeper stays in the room behind the counter
+{
+  const paints = { toy: new THREE.MeshStandardMaterial() } as unknown as Paints, scene = new THREE.Scene(), who = (tall: number, more = {}) => { const p = new Person(paints, { shirt: '#fff', legs: '#fff', tall, ...more }, null as unknown as THREE.Texture); scene.add(p.root); return p; };
+  const c = new Crowd(5), people = [1.76, 1.61, 1.75, 1.4, 1.68, 1.62].map((t) => who(t)), keeper = who(1.74), shop = new Shop(paints, scene, keeper, c, people), v = new THREE.Vector3(), q = new THREE.Vector3(); let full = 0, far = 0, jump = 0, longest = 0; const bags = scene.children.filter((g) => g instanceof THREE.Group && !people.some((p) => p.root === g) && g !== keeper.root), was = bags.map((b) => b.position.clone()), seen = bags.map(() => false), stay = bags.map(() => 0), dt = 1 / 30;
+  for (let t = 0; t < 240; t += dt) {
+    c.update(dt, { x: -12, z: 3, r: ME }, blocks, still); shop.act(dt); c.all.forEach((w, i) => { const p = people[i]; p.root.position.set(w.x, w.y, w.z); const s = Math.hypot(w.v, w.vz); if (s > 0.12) p.face(w.dir * w.v, w.vz, dt, w.shop < 0 ? 7 : 4); p.update(dt, s); }); shop.place(); scene.updateMatrixWorld(true);
+    const k = keeper.root.position; assert.ok(k.x > SHOP.x - SHOP.w / 2 + 0.25 && k.x < SHOP.x + SHOP.w / 2 - 0.25 && k.z <= SHOP.desk + 1e-6 && k.z >= SHOP.shelf - 1e-6, `the shopkeeper leaves his room: ${k.x}, ${k.z}`);
+    bags.forEach((b, i) => { const w = c.all[i]; if (b.visible && seen[i] && t > 0.5 && w.shop >= 0) jump = Math.max(jump, b.position.distanceTo(was[i])); was[i].copy(b.position); seen[i] = b.visible; stay[i] = w.way === 'counter' && w.shop >= 0 ? stay[i] + dt : 0; longest = Math.max(longest, stay[i]); if (b.visible) { people[i].hand.getWorldPosition(v); const held = v.distanceTo(b.position), lies = w.shop >= 0 ? q.set(SHOP.slots[w.shop] + SHOP.bag.dx, SHOP.bag.y + 0.35, SHOP.bag.z).distanceTo(b.position) : 9; far = Math.max(far, Math.min(held, lies)); } });
+    full = c.all.filter((w) => w.here && w.bag === 2).length;
+  }
+  console.log('shop: served', shop.sold, '; full bags now in the lane', full, '; a bag moves at most', (jump * 100).toFixed(0), 'cm in a picture; hovers at most', (far * 100).toFixed(0), 'cm; longest stay', longest.toFixed(0), 's'); assert.ok(shop.sold >= 8, 'too few customers'); assert.ok(far < 0.06, 'a bag hovers'); assert.ok(jump < 0.16, 'a bag jumps'); assert.ok(longest < 38, 'a customer waits too long');
 }
 console.log('ok');
