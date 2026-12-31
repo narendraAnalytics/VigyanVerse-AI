@@ -13,7 +13,7 @@ import { faced } from '../space/folk';
 import { Bazaar, type LaneMood } from './bazaar';
 import { COUNTER, GOODS, LOOKS, LOOKS_MIN, MEDICINE, Shopping, good, rupees, type Good, type LookId, type Need } from './goods';
 import { Home, type HomeMood } from './home';
-import { BED, CHEMIST, GATE_X, HOME_DOOR, HOME_SOLID, LANE, LANE_DOOR, ROOM, STALLS, STOOL, STOVE, TABLE, outOf } from './places';
+import { BED, CHEMIST, GATE_X, HOME_DOOR, HOME_SOLID, LANE, LANE_DOOR, POSTS, ROOM, STALLS, STOOL, STOVE, TABLE, outOf } from './places';
 import { NeedsSound } from './sound';
 import { closedUmbrella, openUmbrella, satchel, shoes, ware } from './wares';
 
@@ -119,7 +119,7 @@ export class NeedsEngine {
     const P = this.pos, bx = P.x, bz = P.z, rain = this.scene === this.lane.scene && this.lane.mood === 'rain'; let x = 0, z = 0; if (on && !this.deal) { if (this.down('KeyA', 'ArrowLeft')) x--; if (this.down('KeyD', 'ArrowRight')) x++; if (this.down('KeyW', 'ArrowUp')) z--; if (this.down('KeyS', 'ArrowDown')) z++; } if ((x || z) && this.gaze && this.gaze.t > 0.5) this.gaze = null; if (this.gaze) x = z = 0;
     const slow = rain && !this.shop.has('herShoes'), shift = this.down('ShiftLeft', 'ShiftRight') && !slow, l = Math.hypot(x, z) || 1, want = slow ? 1.35 : rain ? (shift ? 3 : 2.2) : shift ? 4.2 : 2.5, k = 1 - Math.exp(-13 * dt); this.vel.x += ((x / l) * want - this.vel.x) * k; this.vel.z += ((z / l) * want - this.vel.z) * k; P.x += this.vel.x * dt; P.z += this.vel.z * dt;
     const close = !!this.deal || this.fetching; if (this.deal) { P.x = damp(P.x, this.deal.g.x - 0.14, 7, dt); P.z = damp(P.z, LANE.z0 - 0.16, 7, dt); } if (this.fetching) { P.x = damp(P.x, CHEMIST.x - 0.06, 6, dt); P.z = damp(P.z, LANE.z0 - 0.16, 7, dt); } if (this.paid && this.movie && this.scene === this.home.scene && this.home.mood === 'night') { P.x = damp(P.x, STOOL.x - 0.06, 6, dt); P.z = damp(P.z, STOOL.z - 0.74, 6, dt); }
-    for (let n = 0; n < 2; n++) { for (const c of this.circles()) { const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), need = c.r + ME; if (d < need && d > 1e-5) { P.x += (dx / d) * (need - d); P.z += (dz / d) * (need - d); } } if (this.scene === this.home.scene) { outOf(HOME_SOLID, P, ME); P.x = clamp(P.x, ROOM.x0 + ME, ROOM.x1 - ME); P.z = clamp(P.z, ROOM.z0 + ME, ROOM.z1 - ME); } else { P.x = clamp(P.x, LANE.x0, rain ? GATE_X + (this.movie ? 1.6 : -1.2) : LANE.x1 - 0.6); P.z = clamp(P.z, rain ? -1.5 : close ? LANE.z0 - 0.16 : Math.min(LANE.z0, damp(P.z, LANE.z0, 9, dt)), rain ? 0.3 : LANE.z1); } }
+    for (let n = 0; n < 2; n++) { for (const c of this.circles()) { const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), need = c.r + ME; if (d < need && d > 1e-5) { P.x += (dx / d) * (need - d); P.z += (dz / d) * (need - d); } } if (this.scene === this.home.scene) { outOf(HOME_SOLID, P, ME); P.x = clamp(P.x, ROOM.x0 + ME, ROOM.x1 - ME); P.z = clamp(P.z, ROOM.z0 + ME, ROOM.z1 - ME); } else { if (!close) outOf(POSTS, P, 0.23); P.x = clamp(P.x, LANE.x0, rain ? GATE_X + (this.movie ? 1.6 : -1.2) : LANE.x1 - 0.6); P.z = clamp(P.z, rain ? -1.5 : close ? LANE.z0 - 0.16 : Math.min(LANE.z0, damp(bz, LANE.z0, 9, dt)), rain ? 0.3 : LANE.z1); } }
     const v = dt > 0 ? Math.min(5, Math.hypot(P.x - bx, P.z - bz) / dt) : 0, m = this.me; this.walked = damp(this.walked, this.movie && this.movie.t < 0.05 ? 0 : v, 14, dt); m.root.position.copy(P); if (this.walked > 0.3 && (x || z)) { m.face(this.vel.x, this.vel.z, dt, 11); if (Math.abs(this.vel.x) > 0.6) this.side = -Math.sign(this.vel.x); }
   }
   /** His arms, and the bag that hangs from his hand. */
@@ -130,7 +130,7 @@ export class NeedsEngine {
   /** The sister goes with him, a little behind, and walks round everybody. */
   private follow(dt: number): void {
     const S = this.sisAt, P = this.pos, s = this.sis, rain = this.lane.mood === 'rain', bx = S.x, bz = S.z, tx = rain ? P.x + 0.24 : P.x + this.side * 0.72, tz = rain ? P.z + 0.5 : Math.min(LANE.z1, P.z + 0.5), dx = tx - S.x, dz = tz - S.z, d = Math.hypot(dx, dz), v = d < (rain ? 0.02 : 0.12) ? 0 : Math.min(4.4, d * (rain ? 9 : 3.4)); if (d > 1e-4) { S.x += (dx / d) * Math.min(d, v * dt); S.z += (dz / d) * Math.min(d, v * dt); }
-    for (const c of [...this.circles(), { x: P.x, z: P.z, r: rain ? 0.2 : 0.3 }]) { const ex = S.x - c.x, ez = S.z - c.z, e = Math.hypot(ex, ez), need = c.r + 0.24; if (e < need && e > 1e-5) { S.x += (ex / e) * (need - e); S.z += (ez / e) * (need - e); } } S.z = clamp(S.z, LANE.z0, LANE.z1); S.x = clamp(S.x, LANE.x0, GATE_X + 4);
+    for (const c of [...this.circles(), { x: P.x, z: P.z, r: rain ? 0.2 : 0.3 }]) { const ex = S.x - c.x, ez = S.z - c.z, e = Math.hypot(ex, ez), need = c.r + 0.24; if (e < need && e > 1e-5) { S.x += (ex / e) * (need - e); S.z += (ez / e) * (need - e); } } outOf(POSTS, S, 0.2); S.z = clamp(S.z, LANE.z0, LANE.z1); S.x = clamp(S.x, LANE.x0, GATE_X + 4);
     const go = dt > 0 ? Math.min(5, Math.hypot(S.x - bx, S.z - bz) / dt) : 0; this.sisV = damp(this.sisV, go, 10, dt); s.root.position.copy(S); if (this.sisV > 0.35) s.face(S.x - bx, S.z - bz, dt, 8); else if (!rain) s.face(P.x - S.x + 0.001, P.z - S.z - 1.4, dt, 4); s.update(dt, this.sisV);
   }
 

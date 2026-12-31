@@ -2,7 +2,10 @@
 export interface Solid { x: number; z: number; w: number; d: number }
 /** The room: back wall at z -2.5, the camera looks in from the front. */
 export const ROOM = { x0: -3.7, x1: 3.95, z0: -2.5, z1: 3.3 }, BED = { x: -2.72, z: 2.5, w: 1.95, d: 0.95 }, TABLE = { x: -3.36, z: 0.75, w: 0.62, d: 1.7 }, STOVE = { x: -3.05, z: -2.16, w: 1.25, d: 0.62 }, RACK = { x: 2.35, z: -2.25, w: 1.5, d: 0.42 }, STOOL = { x: -1.38, z: 2.45 };
-export const HOME_SOLID: Solid[] = [BED, TABLE, STOVE, RACK, { x: 3.75, z: -1.1, w: 0.2, d: 0.5 }];
+/** The trunk below the uniforms. */
+export const TRUNK = { x: -1.25, z: -2.26, w: 0.84, d: 0.46 };
+/** Last: the umbrella, the stool, and what hangs on the wall (the two uniforms, the school bag). */
+export const HOME_SOLID: Solid[] = [BED, TABLE, STOVE, RACK, TRUNK, { x: 3.77, z: -1.1, w: 0.4, d: 0.5 }, { x: STOOL.x, z: STOOL.z, w: 0.3, d: 0.3 }, { x: -1.25, z: -2.41, w: 1.7, d: 0.14 }, { x: 0.65, z: -2.34, w: 0.32, d: 0.3 }];
 export const HOME_DOOR = { x: 3.35, z: 1.1 };
 /** The lane: the shops stand at the back, neighbours walk on two ways, the camera stands in front. */
 export const LANE = { x0: -13.9, x1: 18, z0: -2.12, z1: 1.35, front: -5, ways: [0.35, 1.2] }, LANE_DOOR = { x: -13.6, z: -1.7 }, GATE_X = 18.4;
@@ -15,6 +18,8 @@ export const STALLS: Stall[] = [
 ];
 /** The medical shop: in the evening he can talk to the chemist, on Sunday night he gets the medicine here, with the doctor's paper only. */
 export const CHEMIST = { x: 15.8, r: 0.95, stall: STALLS.length - 1 };
+/** The two wooden posts in front of every shop with an awning. */
+export const POSTS: Solid[] = STALLS.filter((s) => !s.low).flatMap((s) => [s.x0 + 0.05, s.x1 - 0.05].map((x) => ({ x, z: -2.28, w: 0.07, d: 0.07 })));
 /** Out of every solid thing: `p` is a body with the radius `r`. */
 export function outOf(list: readonly Solid[], p: { x: number; z: number }, r: number): void {
   for (const b of list) { const dx = p.x - b.x, dz = p.z - b.z, ox = b.w / 2 - Math.abs(dx), oz = b.d / 2 - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) p.x += (dx < 0 ? -1 : 1) * (ox + r); else p.z += (dz < 0 ? -1 : 1) * (oz + r); continue; } const ex = Math.max(0, -ox) * (dx < 0 ? -1 : 1), ez = Math.max(0, -oz) * (dz < 0 ? -1 : 1), d = Math.hypot(ex, ez); if (d < r && d > 1e-6) { p.x += (ex / d) * (r - d); p.z += (ez / d) * (r - d); } }
