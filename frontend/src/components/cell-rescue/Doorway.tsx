@@ -25,6 +25,7 @@ const WORDS: Record<number, { title: string; line: string; wait: string; look: s
   8: { title: 'Road Safety Hero', line: 'Four roads, one school morning, and you.', wait: 'Walking out of the door…', look: 'cy-title', tone: 'is-city' }, // Civic Sense, game 2
   9: { title: 'Respect Their Space', line: 'A famous family, a big crowd, and you.', wait: 'Walking to the crowd…', look: 'cy-title', tone: 'is-city' }, // Civic Sense, game 3
   10: { title: 'Needs vs Wants', line: 'School opens on Monday, and the purse is in your hand.', wait: 'Walking to the bazaar…', look: 'cy-title', tone: 'is-city' }, // Civic Sense, game 4
+  11: { title: 'Community Helper', line: 'One street. Who needs you, and how?', wait: 'Walking to your street…', look: 'cy-title', tone: 'is-city' }, // Civic Sense, game 5
   6: { title: 'Lunar Mission', line: 'Leave the station, reach the Moon and walk on it.', wait: 'Going up to the space station…', look: 'lm-title' },
 };
 
@@ -35,7 +36,7 @@ const READ = 2200;
 const DIVE = 950;
 
 export const fetchGame = (mission: number): Promise<unknown> =>
-  mission === 10 ? import('../civic/needs/NeedsScreen') : mission === 9 ? import('../civic/space/SpaceScreen') : mission === 8 ? import('../civic/road/RoadScreen') : mission === 7 ? import('../civic/city/CityScreen') : mission === 6 ? import('../moon-walk/MoonScreen') : mission === 5 ? import('../superbug/SuperbugScreen') : mission === 4 ? import('../ai-detective/DetectiveScreen') : mission === 3 ? import('../the-race/RaceScreen') : mission === 2 ? import('../oxygen-zero/OxygenScreen') : import('./GameScreen');
+  mission === 11 ? import('../civic/help/HelpScreen') : mission === 10 ? import('../civic/needs/NeedsScreen') : mission === 9 ? import('../civic/space/SpaceScreen') : mission === 8 ? import('../civic/road/RoadScreen') : mission === 7 ? import('../civic/city/CityScreen') : mission === 6 ? import('../moon-walk/MoonScreen') : mission === 5 ? import('../superbug/SuperbugScreen') : mission === 4 ? import('../ai-detective/DetectiveScreen') : mission === 3 ? import('../the-race/RaceScreen') : mission === 2 ? import('../oxygen-zero/OxygenScreen') : import('./GameScreen');
 
 /** Where the cover lies on the page right now. */
 export function doorFrom(img: HTMLImageElement): Door {

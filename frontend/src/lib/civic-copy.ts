@@ -40,7 +40,7 @@ export const CIVIC = {
     name: 'Road Safety Hero',
     story: 'Four roads lie between your door and the school gate. The drivers are busy. Can they see you, and can you see them?',
     alt: 'A student in a blue shirt with an orange school bag stands at the edge of a busy Indian road with a painted truck, autos, scooters and shops',
-    facts: 'Free, no sign-in needed. About 7 minutes. Best on a laptop with a keyboard.',
+    facts: 'Free, no sign-in needed. About 6 minutes. Best on a laptop with a keyboard.',
   },
   space: {
     name: 'Respect Their Space',
@@ -52,7 +52,13 @@ export const CIVIC = {
     name: 'Needs vs Wants',
     story: 'School opens on Monday. Your parents give you ₹3,000 for you and your little sister, and the evening bazaar is full of lights. What comes home in your bag?',
     alt: 'A boy and his little sister stand in an evening bazaar with lamps, in front of shops with shoes, school bags and uniforms',
-    facts: 'Free, with your student sign-in. About 7 minutes. Best on a laptop with a keyboard.',
+    facts: 'Free, with your student sign-in. About 6 minutes. Best on a laptop with a keyboard.',
+  },
+  help: {
+    name: 'Community Helper',
+    story: 'A heavy bag, a blocked ramp, a white cane, a boy who is alone. Four people on your street could use some help. But which help? Only they can tell you.',
+    alt: 'A student with a red school bag stands on a sunny Indian street with a bank, a tea stall and trees, and talks to a woman in a wheelchair',
+    facts: 'Free, with your student sign-in. About 6 minutes. Best on a laptop with a keyboard.',
   },
   gamesTitle: 'The five games',
   gamesIntro: 'You walk through an Indian street and you choose what to do. The street shows you what happens. The games are free and never change your marks.',
@@ -62,6 +68,6 @@ export const CIVIC = {
     { key: 'road-safety', name: 'Road Safety Hero', goal: 'Walk to school through busy traffic, and help a younger child to cross.', today: 'wave a thank-you when a driver stops for you.', icon: 'road', colour: '#b04c0c', mission: 8 },
     { key: 'their-space', name: 'Respect Their Space', goal: 'A famous cricketer’s family is stuck in a crowd. You are in that crowd.', today: 'before you post a photo of a friend, show it to them first.', icon: 'space', colour: '#8e1d3f', mission: 9 },
     { key: 'needs-wants', name: 'Needs vs Wants', goal: 'You have limited money and plenty of choices. Can you separate what you need from what you simply want? Make smart choices, spend wisely and protect your savings.', today: 'before you buy something, sleep on it for one night.', icon: 'basket', colour: '#4c6b12', mission: 10 },
-    { key: 'community', name: 'Community Helper', goal: 'Meet the people of one street, and find out who needs your help and how.', today: 'ask “Can I help you?” and wait for the answer.', icon: 'help', colour: '#7a3b8f' },
+    { key: 'community', name: 'Community Helper', goal: 'Meet the people of one street, and find out who needs your help and how.', today: 'ask “Can I help you?” and wait for the answer.', icon: 'help', colour: '#7a3b8f', mission: 11 },
   ] as CivicGame[],
 };
