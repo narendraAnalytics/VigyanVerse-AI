@@ -1,0 +1,14 @@
+/* Respect Their Space: only what city.css and road.css do not have. NOT in a Tailwind layer (see frontend/CLAUDE.md Rules). Every class is sp-*.
+   Owner: letters are never white, black or blue. */
+@media all {
+  .sp-dark { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(40, 12, 20, 0) 26%, rgba(40, 12, 20, 0.9) 100%); transition: opacity 0.5s; }
+  .sp-meter { margin-top: 9px; padding-top: 7px; border-top: 1px dashed #d9b070; font-size: 0.86rem; font-weight: 600; } .sp-meter i { display: block; height: 9px; margin-top: 4px; border-radius: 99px; background: #eed6a0; overflow: hidden; } .sp-meter em { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f4a620, #2b7a34); transform-origin: left; transition: transform 0.35s ease-out; }
+  .sp-came b { color: #8e1d3f; font-size: 1.1rem; }
+  .sp-says { position: absolute; right: 20px; top: 74px; max-width: min(330px, calc(100vw - 40px)); margin: 0; padding: 12px 20px 14px; border-radius: 20px 20px 20px 4px; background: #fdf0cf; color: #8e1d3f; font-size: 1.12rem; line-height: 1.35; font-weight: 600; box-shadow: 0 16px 30px -12px rgba(60, 16, 20, 0.8); animation: sp-pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both; } .sp-says small { display: block; font-size: 0.8rem; font-weight: 700; color: #2b5a1c; } @keyframes sp-pop { from { opacity: 0; transform: scale(0.7); } }
+  .sp-seat { display: flex; align-items: center; gap: 22px; } .sp-seat button { white-space: nowrap; }
+  .sp-map { display: grid; place-items: center; height: 70px; margin-top: 8px; border-radius: 10px; background: linear-gradient(160deg, #cfe3b4 0 48%, #9fc7c4 50% 100%); } .sp-map svg { width: 30px; height: 30px; color: #b8391f; }
+  .cy-root .sp-phone p { margin-top: 6px; } .sp-phone { cursor: pointer; }
+  .sp-won .cr-why { padding-right: 140px; }
+  @media (max-width: 760px) { .sp-won .cr-why { padding-right: 0; } .sp-says { top: 34%; right: 12px; font-size: 1rem; } .sp-seat { gap: 12px; font-size: 0.86rem; } .cy-film:has(.sp-seat) b { font-size: 1.05rem; } }
+  @media (prefers-reduced-motion: reduce) { .sp-says { animation: none; } .sp-dark { transition: none; } }
+}

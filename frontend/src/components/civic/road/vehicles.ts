@@ -17,7 +17,7 @@ const LAMPS: Record<Kind, { back: [number, number, number]; front: [number, numb
 };
 const shade = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
 /** A block whose top is drawn in: bonnets, cabins, roofs. */
-function hull(b: Build, x: number, y: number, z: number, w: number, h: number, d: number, c: THREE.ColorRepresentation, top: [number, number, number] = [1, 1, 0], foot = 0): void {
+export function hull(b: Build, x: number, y: number, z: number, w: number, h: number, d: number, c: THREE.ColorRepresentation, top: [number, number, number] = [1, 1, 0], foot = 0): void {
   const g = new THREE.BoxGeometry(w, h, d, 3, 2, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = p.getY(i) / h + 0.5, round = 1 - 0.05 * Math.pow(Math.abs((p.getX(i) / w) * 2), 4) * Math.pow(Math.abs((p.getZ(i) / d) * 2), 2); p.setX(i, p.getX(i) * (1 + (top[0] - 1) * k) + top[2] * k); p.setZ(i, p.getZ(i) * (1 + (top[1] - 1) * k) * round); } g.computeVertexNormals(); b.add(g, c, x, y + h / 2, z, { foot });
 }
 const limb = (b: Build, a: THREE.Vector3Tuple, c: THREE.Vector3Tuple, r: number, col: THREE.ColorRepresentation) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...c), d = q.clone().sub(p), l = d.length(), g = new THREE.CapsuleGeometry(r, l, 3, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); b.add(g, col, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2, F0); };

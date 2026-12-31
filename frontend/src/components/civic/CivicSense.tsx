@@ -17,19 +17,22 @@ import { CITY, civicPage } from '@/lib/city-store';
 import { useStore } from '@/lib/store';
 import { Doorway, doorFrom, fetchGame } from '../cell-rescue/Doorway';
 import { ROAD } from '@/lib/road-store';
+import { SPACE } from '@/lib/space-store';
 import { CityHow, CityKeys } from './city/CityHow';
 import { RoadHow, RoadKeys } from './road/RoadHow';
+import { SpaceHow, SpaceKeys } from './space/SpaceHow';
 import { LaneScene } from './LaneScene';
 import { sign } from './sign-font';
 import '../cell-rescue/cell-rescue.css';
 import './civic.css';
 
 // three.js is loaded only after Play: the book page stays light
-const CityScreen = dynamic(() => import('./city/CityScreen'), { ssr: false }), RoadScreen = dynamic(() => import('./road/RoadScreen'), { ssr: false });
+const CityScreen = dynamic(() => import('./city/CityScreen'), { ssr: false }), RoadScreen = dynamic(() => import('./road/RoadScreen'), { ssr: false }), SpaceScreen = dynamic(() => import('./space/SpaceScreen'), { ssr: false });
 /** The games that can be played: the words of their page, the cover, how to play, the game. */
 const GAMES = {
   [CITY]: { words: CIVIC.city, cover: '/games/clean-city.webp', How: CityHow, Keys: CityKeys, Screen: CityScreen },
   [ROAD]: { words: CIVIC.road, cover: '/games/road-safety.webp', How: RoadHow, Keys: RoadKeys, Screen: RoadScreen },
+  [SPACE]: { words: CIVIC.space, cover: '/games/their-space.webp', How: SpaceHow, Keys: SpaceKeys, Screen: SpaceScreen }, // needs a sign-in: not in forAll
 } as const;
 
 const ICONS: Record<CivicIcon, LucideIcon> = { bins: Recycle, road: TrafficCone, space: Car, help: HandHeart, tree: Sprout };

@@ -3,7 +3,7 @@ import { CIVIC } from '@/lib/civic-copy';
 
 export const metadata: Metadata = {
   title: 'Civic Sense',
-  description: 'What civic sense is, what the Constitution of India asks of every citizen, the four groups of waste, and civic games for students: clean an Indian lane in 3D in Clean City Mission, and walk to school through busy traffic in Road Safety Hero.',
+  description: 'What civic sense is, what the Constitution of India asks of every citizen, the four groups of waste, and civic games for students: clean an Indian lane in 3D in Clean City Mission, walk to school through busy traffic in Road Safety Hero, and learn what a crowd does to a famous family in Respect Their Space.',
   alternates: { canonical: '/civic-sense' },
 };
 
