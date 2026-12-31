@@ -1,7 +1,7 @@
 // Needs vs Wants: where the solid things stand, in the room and in the lane (metres). No three.js. A new solid thing needs an entry here, or people walk through it.
 export interface Solid { x: number; z: number; w: number; d: number }
 /** The room: back wall at z -2.5, the camera looks in from the front. */
-export const ROOM = { x0: -3.7, x1: 3.95, z0: -2.5, z1: 3.3 }, BED = { x: -2.72, z: 2.5, w: 1.95, d: 0.95 }, TABLE = { x: -3.36, z: 0.75, w: 0.62, d: 1.7 }, STOVE = { x: -3.05, z: -2.16, w: 1.25, d: 0.62 }, RACK = { x: 2.35, z: -2.25, w: 1.5, d: 0.42 }, STOOL = { x: -1.38, z: 2.45 };
+export const ROOM = { x0: -3.7, x1: 3.95, z0: -2.5, z1: 3.3 }, BED = { x: -2.72, z: 2.5, w: 1.95, d: 0.95 }, TABLE = { x: -3.36, z: 0.75, w: 0.62, d: 1.7 }, STOVE = { x: -3.05, z: -2.16, w: 1.25, d: 0.62 }, RACK = { x: 2.35, z: -2.25, w: 1.5, d: 0.42 }, STOOL = { x: -1.26, z: 2.45 };
 /** The trunk below the uniforms. */
 export const TRUNK = { x: -1.25, z: -2.26, w: 0.84, d: 0.46 };
 /** Last: the umbrella, the stool, and what hangs on the wall (the two uniforms, the school bag). */
