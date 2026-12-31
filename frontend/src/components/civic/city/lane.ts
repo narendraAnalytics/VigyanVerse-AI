@@ -22,10 +22,10 @@ export const STANDS = [
   { x: 8.05, z: FRONT + 0.55, r: 0.13 }, { x: 21.6, z: FRONT + 0.55, r: 0.13 }, { x: -21, z: FRONT + 0.55, r: 0.13 }, { x: -7.1, z: -3.7, r: 0.26 }, { x: 3.4, z: -3.4, r: 0.32 }, { x: 3.85, z: -3.35, r: 0.24 },
 ];
 
-const HOUSE = ['#f2b63c', '#e58a72', '#4fb0a5', '#d9764a', '#7f9fd6', '#e9c46b'];
+export const HOUSE = ['#f2b63c', '#e58a72', '#4fb0a5', '#d9764a', '#7f9fd6', '#e9c46b'];
 const CLOTH = ['#e4572e', '#2f7fd0', '#f4d35e', '#7a3b8f', '#3fa34a', '#f28fb1', '#fff1d2'];
 
-interface House { x0: number; x1: number; floors: number; c: string; trim: string; shop?: boolean; balcony?: boolean; plain?: boolean; seed: number }
+export interface House { x0: number; x1: number; floors: number; c: string; trim: string; shop?: boolean; balcony?: boolean; plain?: boolean; seed: number }
 const HOUSES: House[] = [
   { x0: -7.4, x1: -2.2, floors: 2, c: HOUSE[0], trim: '#2f6f6a', balcony: true, seed: 3 },
   { x0: -2.1, x1: 3.3, floors: 3, c: HOUSE[1], trim: '#fff0d0', shop: true, seed: 8 },
@@ -51,7 +51,7 @@ function washing(w: Build, x0: number, x1: number, y: number, z: number, r: () =
   for (let x = x0 + 0.35; x < x1 - 0.3;) { const long = r() > 0.6, wide = long ? 0.62 : 0.4 + r() * 0.15, tall = long ? 1.15 : 0.55 + r() * 0.2; w.add(new THREE.PlaneGeometry(wide, tall, 2, 3), CLOTH[Math.floor(r() * CLOTH.length)], x, y - 0.08 - tall / 2, z, { sway: 0.07, foot: 0 }); x += wide + 0.12; }
 }
 
-function house(b: Build, pane: Build, w: Build, h: House): void {
+export function house(b: Build, pane: Build, w: Build, h: House): void {
   const r = rng(h.seed), W = h.x1 - h.x0, x = (h.x0 + h.x1) / 2, FH = 3, H = h.floors * FH + 0.2, z = FRONT;
   if (!h.shop) b.box(x, 0, z - 3, W, H, 6, h.c).box(x, 0.1, z + 0.03, W, 0.62, 0.12, h.trim);
   else { // a real room behind the counter, so that the shopkeeper can walk to the shelves
@@ -164,7 +164,7 @@ export function tree(b: Build, w: Build, x: number, z: number, low: boolean): vo
 }
 
 /** Houses farther away: paler with distance, so the lane feels part of a big town. */
-function skyline(b: Build, pane: Build, w: Build, low: boolean): void {
+export function skyline(b: Build, pane: Build, w: Build, low: boolean): void {
   const r = rng(17), haze = new THREE.Color('#f3d9b6');
   for (const [z, n, k, base] of [[-15, 15, 0.22, 4], [-23, 14, 0.42, 6], [-33, 13, 0.6, 7]] as const) for (let i = 0; i < n; i++) {
     const wide = 3.6 + r() * 2.6, x = -40 + (i + r() * 0.6) * (80 / n), h = base + r() * 5, c = new THREE.Color(HOUSE[Math.floor(r() * 6)]).lerp(haze, k);

@@ -1,4 +1,4 @@
-// Civic Sense, games 1 "Clean City Mission", 2 "Road Safety Hero" and 3 "Respect Their Space": the sources of the reason lines that are not in our Class 10 textbook (rule: a badge is
+// Civic Sense, games 1 "Clean City Mission", 2 "Road Safety Hero", 3 "Respect Their Space" and 4 "Needs vs Wants": the sources of the reason lines that are not in our Class 10 textbook (rule: a badge is
 // set by CODE, never typed by hand). Each fact names words that MUST stand on the government page; words not found = the script
 // fails and writes nothing. No AI call, no database. The NCERT lines of this game are in make-cell-facts.ts.
 //
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { extractText, getDocumentProxy } from 'unpdf';
 
 const file = (path: string) => fileURLToPath(new URL(`../../frontend/src/components/civic/${path}`, import.meta.url));
-const CITY = file('city/civic-sources.json'), ROAD = file('road/road-sources.json'), SPACE = file('space/space-sources.json');
+const CITY = file('city/civic-sources.json'), ROAD = file('road/road-sources.json'), SPACE = file('space/space-sources.json'), WANTS = file('needs/needs-sources.json');
 const PAGE = {
   coimbatore: { name: 'Solid Waste Management Rules, 2026', url: 'https://coimbatore.nic.in/swm/' },
   sepahijala: { name: 'Solid Waste Management Rules, 2026', url: 'https://sepahijala.nic.in/swm-rules-2026/' },
@@ -18,6 +18,8 @@ const PAGE = {
   driving: { name: 'Motor Vehicles (Driving) Regulations, 2017', url: 'https://socialwelfare.vikaspedia.in/viewcontent/social-welfare/social-awareness/consumer-education/safe-driving/motor-vehicles-driving-regulations-2017?lgn=en' },
   // National Disaster Management Authority, 2014: a PDF, the quotes stand on its pages 14 and 78
   crowds: { name: 'NDMA guide · Managing Crowd, 2014', url: 'https://sdma.goa.gov.in/sites/default/files/2022-05/managingcrowdsguide.pdf' },
+  // Reserve Bank of India, booklet for school children: a PDF, "Message 1: Needs versus Wants" stands on its page 3
+  rbi: { name: 'RBI booklet · Financial Literacy for School Children, p. 3', url: 'https://rbi.org.in/FinancialEducation/content/01SCHOOL20042018.pdf' },
   duties: { name: 'Constitution of India · Article 51A', url: 'https://www.constitutionofindia.net/articles/article-51a-fundamental-duties/' },
 };
 type Facts = Record<string, { page: keyof typeof PAGE; quote: string }>;
@@ -44,7 +46,12 @@ const SPACE_FACTS: Facts = {
   normal: { page: 'crowds', quote: 'request the crowd behind not to rush and move normally' },
   glimpse: { page: 'crowds', quote: 'Tussle to catching a glimpse/autograph of a celebrity' },
 };
-const FACTS: Facts = { ...CITY_FACTS, ...ROAD_FACTS, ...SPACE_FACTS };
+const WANTS_FACTS: Facts = {
+  postpone: { page: 'rbi', quote: 'WANTS can be postponed and acquired later' },
+  mustHave: { page: 'rbi', quote: 'NEEDS are a must-have, whereas WANTS are good to have' },
+  budget: { page: 'rbi', quote: 'The surplus generated, if any, can be invested for future needs' },
+};
+const FACTS: Facts = { ...CITY_FACTS, ...ROAD_FACTS, ...SPACE_FACTS, ...WANTS_FACTS };
 
 const flat = (s: string) => s.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').toLowerCase();
 const text = Object.fromEntries(await Promise.all(Object.entries(PAGE).map(async ([id, p]) => {
@@ -60,7 +67,7 @@ if (missing.length) {
   console.error('Nothing written.'); process.exit(1);
 }
 const write = process.argv.includes('--check') ? null : writeFileSync; let ok = true;
-for (const [out, facts] of [[CITY, CITY_FACTS], [ROAD, ROAD_FACTS], [SPACE, SPACE_FACTS]] as const) {
+for (const [out, facts] of [[CITY, CITY_FACTS], [ROAD, ROAD_FACTS], [SPACE, SPACE_FACTS], [WANTS, WANTS_FACTS]] as const) {
   const json = `${JSON.stringify(Object.fromEntries(Object.entries(facts).map(([id, f]) => [id, PAGE[f.page]])), null, 2)}\n`;
   if (write) { write(out, json); console.log(`written: ${Object.keys(facts).length} facts`); }
   else if (readFileSync(out, 'utf8').replace(/\r\n/g, '\n') !== json) { ok = false; console.log(`FAIL: ${out} differs from the pages.`); }

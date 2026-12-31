@@ -1,0 +1,13 @@
+/* Needs vs Wants: only what city.css, road.css and space.css do not have. NOT in a Tailwind layer (see frontend/CLAUDE.md Rules). Every class is
+   nw-*. Owner: letters are never white, black or blue. */
+@media all {
+  .nw-purse { display: flex; align-items: baseline; justify-content: space-between; margin-top: 9px; padding-top: 7px; border-top: 1px dashed #d9b070; font-size: 0.86rem; font-weight: 600; } .nw-purse b { font-family: var(--cv-font), var(--font-display); font-weight: 400; font-size: 1.55rem; line-height: 1; color: #2b5a1c; font-variant-numeric: tabular-nums; animation: nw-pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); } @keyframes nw-pop { from { transform: scale(1.35); } }
+  .nw-list { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #d9b070; font-size: 0.82rem; line-height: 1.34; } .nw-list h3 { font-size: 0.8rem; font-weight: 700; color: #8e1d3f; } .nw-list li { padding-left: 11px; text-indent: -11px; } .nw-list li::before { content: '•'; display: inline-block; width: 11px; text-indent: 0; color: #c2543a; } .nw-list li.is-got { color: #2b6a1c; } .nw-list li.is-got::before { content: '✓'; font-weight: 800; color: #2f8a2a; } .nw-list.is-later { font-family: var(--font-hand); font-size: 1rem; font-weight: 700; color: #2b5a1c; } .nw-list.is-later h3 { font-family: var(--font-body); }
+  .nw-prompt { display: flex; align-items: center; gap: 9px; white-space: nowrap; } .nw-prompt span + kbd { margin-left: 8px; }
+  .nw-says { top: 158px; }
+  .nw-keys .cr-key { white-space: nowrap; }
+  .nw-monday { display: grid; gap: 5px; margin-top: 8px; font-size: 0.93rem; line-height: 1.38; } .nw-monday li { padding: 5px 12px 6px; border-left: 4px solid #e0a64a; border-radius: 0 8px 8px 0; background: #fbe6b4; } .nw-monday li.is-yes { border-color: #2b7a34; background: #ecefc4; color: #2b5a1c; }
+  .nw-won .cr-why { padding-right: 140px; }
+  @media (max-width: 760px) { .nw-won .cr-why { padding-right: 0; } .nw-list { display: none; } .nw-prompt { white-space: normal; } }
+  @media (prefers-reduced-motion: reduce) { .nw-purse b { animation: none; } }
+}

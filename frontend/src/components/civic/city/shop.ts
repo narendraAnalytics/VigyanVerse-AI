@@ -15,7 +15,7 @@ const bagSpot = (slot: number) => V(SHOP.slots[slot] + SHOP.bag.dx, SHOP.bag.y +
 const GOODS: [number, number][] = [[0.9, 1.6], [-0.3, 1.22], [1.75, 1.22], [0.35, 1.62], [-0.8, 1.6], [1.4, 1.62]];
 
 /** A cloth bag, wide along x; its origin is where a hand holds it. */
-function clothBag(p: Paints, colour: string, stripe: string): { root: THREE.Group; full: THREE.Mesh } {
+export function clothBag(p: Paints, colour: string, stripe: string): { root: THREE.Group; full: THREE.Mesh } {
   const root = new THREE.Group(), b = new Build().box(0, -HIGH, 0, 0.27, 0.25, 0.11, colour, o).box(0, -HIGH + 0.05, 0, 0.274, 0.03, 0.114, stripe, o).box(0, -HIGH + 0.17, 0, 0.274, 0.03, 0.114, stripe, o);
   for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(0.07, 0.009, 5, 14, Math.PI), stripe, 0, -HIGH + 0.245, s * 0.025, { ...o, s: [1, 1.5, 1] });
   const full = new Build().ball(-0.06, -0.09, 0, 0.055, '#4f8f3a', o).ball(-0.09, -0.07, 0.01, 0.04, '#74ac45', o).ball(-0.03, -0.06, -0.01, 0.04, '#5f9a3c', o).box(0.06, -0.13, 0, 0.1, 0.09, 0.07, '#f4d35e', o).mesh(p.toy);

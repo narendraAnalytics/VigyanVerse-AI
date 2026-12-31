@@ -5,7 +5,7 @@ import { clamp, noise, smooth } from './paint';
 
 export interface Face { mood?: 'smile' | 'calm' | 'worry'; woman?: boolean; old?: boolean; hair?: 'stubble' | 'beard' | 'moustache'; bindi?: boolean; /** 0 to 1: this person's own proportions */ own?: number }
 /** The bones of face and hands, after the 13 of the body. */
-export const LID = 13, JAW = 14, MOUTH = 15, HAND = [16, 17], KNUCKLE = [18, 19], JOINT = [20, 21];
+export const LID = 13, JAW = 14, MOUTH = 15, HAND = [16, 17], KNUCKLE = [18, 19], JOINT = [20, 21], /** the first finger has its own joints: it can point */ INDEX = [22, 23], INDEX2 = [24, 25];
 type Weights = (x: number, y: number, z?: number) => [number, number][];
 export type Tint = (x: number, y: number, z: number, c: THREE.Color) => void;
 export interface Part { geo: THREE.BufferGeometry; colour: THREE.ColorRepresentation; w: Weights; tint?: Tint }
@@ -77,8 +77,8 @@ export function handParts(i: number, x: number, y: number, skin: string, fine: n
   out.push({ geo: new THREE.SphereGeometry(0.0155, near ? 14 : 8, near ? 10 : 6).scale(0.85, 1.7, 0.95).rotateX(-0.3).translate(x - s * 0.006, y - 0.034, 0.0225), colour: skin, w: only(HAND[i]), tint: palm }); out.push({ geo: new THREE.SphereGeometry(0.0205, near ? 14 : 8, near ? 10 : 6).scale(0.82, 1.6, 1.0).translate(x, y + 0.004, 0), colour: skin, w: only(HAND[i]) });
   const L = [0.068, 0.076, 0.071, 0.056], r = [0.0084, 0.0087, 0.0083, 0.0073], from = [0.086, 0.09, 0.087, 0.08]; for (let f = 0; f < 4; f++) {
     const z = 0.0268 - f * 0.0176, one = L[f] * 0.54, spread = (1.4 - f) * 0.045, y0 = y - from[f] + 0.004, fin = (geo: THREE.BufferGeometry, down: number, dx = 0) => geo.translate(dx, -down, 0).rotateX(-spread).translate(x, y0, z); const len = L[f], q = r[f], rows: [number, number][] = [[-len, 0.0005], [-len + 0.0018, q * 0.5], [-len + 0.006, q * 0.8], [-len + 0.013, q * 0.88], [-len * 0.72, q * 0.86], [-one - 0.004, q * 0.93], [-one, q * 0.97], [-one + 0.005, q * 0.93], [-len * 0.25, q * 0.96], [0, q * 1.04], [0.007, q * 0.8], [0.0095, 0.0005]].filter((_, n) => near || ![0, 3, 5, 7, 8].includes(n)) as [number, number][], geo = new THREE.LatheGeometry(rows.map(([h, w]) => new THREE.Vector2(w, h)), near ? 12 : 6), mid = y0 - one;
-    out.push({ geo: fin(geo, 0), colour: skin, w: (_x, h) => { const k = smooth((h - mid + 0.006) / 0.012); return [[KNUCKLE[i], k], [JOINT[i], 1 - k]]; }, tint: palm });
-    if (near) { out.push({ geo: fin(new THREE.SphereGeometry(r[f] * 0.68, 8, 6).scale(0.3, 1.25, 0.95), L[f] * 0.9, s * r[f] * 0.7), colour: nail, w: only(JOINT[i]) }); out.push({ geo: fin(new THREE.SphereGeometry(r[f] * 1.04, 8, 6).scale(0.95, 0.8, 1), 0.001, s * 0.0015), colour: skin, w: only(HAND[i]) }); }
+    out.push({ geo: fin(geo, 0), colour: skin, w: (_x, h) => { const k = smooth((h - mid + 0.006) / 0.012); return f ? [[KNUCKLE[i], k], [JOINT[i], 1 - k]] : [[INDEX[i], k], [INDEX2[i], 1 - k]]; }, tint: palm });
+    if (near) { out.push({ geo: fin(new THREE.SphereGeometry(r[f] * 0.68, 8, 6).scale(0.3, 1.25, 0.95), L[f] * 0.9, s * r[f] * 0.7), colour: nail, w: only(f ? JOINT[i] : INDEX2[i]) }); out.push({ geo: fin(new THREE.SphereGeometry(r[f] * 1.04, 8, 6).scale(0.95, 0.8, 1), 0.001, s * 0.0015), colour: skin, w: only(HAND[i]) }); }
   }
   const th = (geo: THREE.BufferGeometry, down: number, bend: number) => geo.translate(0, -down, 0).rotateX(-0.62 + bend).translate(x - s * 0.007, y - 0.032, 0.0275); out.push({ geo: th(caps(0.0102, 0.032), 0.018, 0), colour: skin, w: only(HAND[i]), tint: palm }); const e = new THREE.Vector3(0, -0.04, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.62), tip = caps(0.0092, 0.022).translate(0, -0.013, 0).rotateX(-0.3).translate(x - s * 0.007, y - 0.032 + e.y, 0.0275 + e.z); out.push({ geo: tip, colour: skin, w: only(HAND[i]), tint: palm }); return out;
 }

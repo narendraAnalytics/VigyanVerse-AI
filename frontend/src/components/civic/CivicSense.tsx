@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
-import { ArrowLeft, Car, HandHeart, Lock, Play, Recycle, Sprout, Star, TrafficCone, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Car, HandHeart, Lock, Play, Recycle, ShoppingBasket, Star, TrafficCone, type LucideIcon } from 'lucide-react';
 import { usePreview } from '@/components/book/page-context';
 import { CIVIC, type CivicIcon } from '@/lib/civic-copy';
 import { StudentGate } from '@/components/sections/Gate';
@@ -18,24 +18,27 @@ import { useStore } from '@/lib/store';
 import { Doorway, doorFrom, fetchGame } from '../cell-rescue/Doorway';
 import { ROAD } from '@/lib/road-store';
 import { SPACE } from '@/lib/space-store';
+import { NEEDS_GAME } from '@/lib/needs-store';
 import { CityHow, CityKeys } from './city/CityHow';
 import { RoadHow, RoadKeys } from './road/RoadHow';
 import { SpaceHow, SpaceKeys } from './space/SpaceHow';
+import { NeedsHow, NeedsKeys } from './needs/NeedsHow';
 import { LaneScene } from './LaneScene';
 import { sign } from './sign-font';
 import '../cell-rescue/cell-rescue.css';
 import './civic.css';
 
 // three.js is loaded only after Play: the book page stays light
-const CityScreen = dynamic(() => import('./city/CityScreen'), { ssr: false }), RoadScreen = dynamic(() => import('./road/RoadScreen'), { ssr: false }), SpaceScreen = dynamic(() => import('./space/SpaceScreen'), { ssr: false });
+const CityScreen = dynamic(() => import('./city/CityScreen'), { ssr: false }), RoadScreen = dynamic(() => import('./road/RoadScreen'), { ssr: false }), SpaceScreen = dynamic(() => import('./space/SpaceScreen'), { ssr: false }), NeedsScreen = dynamic(() => import('./needs/NeedsScreen'), { ssr: false });
 /** The games that can be played: the words of their page, the cover, how to play, the game. */
 const GAMES = {
   [CITY]: { words: CIVIC.city, cover: '/games/clean-city.webp', How: CityHow, Keys: CityKeys, Screen: CityScreen },
   [ROAD]: { words: CIVIC.road, cover: '/games/road-safety.webp', How: RoadHow, Keys: RoadKeys, Screen: RoadScreen },
   [SPACE]: { words: CIVIC.space, cover: '/games/their-space.webp', How: SpaceHow, Keys: SpaceKeys, Screen: SpaceScreen }, // needs a sign-in: not in forAll
+  [NEEDS_GAME]: { words: CIVIC.needs, cover: '/games/needs-wants.webp', How: NeedsHow, Keys: NeedsKeys, Screen: NeedsScreen }, // needs a sign-in too
 } as const;
 
-const ICONS: Record<CivicIcon, LucideIcon> = { bins: Recycle, road: TrafficCone, space: Car, help: HandHeart, tree: Sprout };
+const ICONS: Record<CivicIcon, LucideIcon> = { bins: Recycle, road: TrafficCone, space: Car, basket: ShoppingBasket, help: HandHeart };
 
 /** The page goes back to the five games a moment after he left it; coming back in time stops that, or it would undo a new click on Play. */
 let later: ReturnType<typeof setTimeout> | undefined;

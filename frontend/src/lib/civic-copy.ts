@@ -3,7 +3,7 @@
 // Sources: duties = Article 51A of the Constitution (Government of India); waste = Solid Waste Management Rules 2026 (in force
 // since 1 April 2026; the examples are from a district government page, sepahijala.nic.in).
 // Bin colours (used in game 1): wet green, dry blue, sanitary red, special black = Coimbatore district, coimbatore.nic.in/swm.
-export type CivicIcon = 'bins' | 'road' | 'space' | 'help' | 'tree';
+export type CivicIcon = 'bins' | 'road' | 'space' | 'basket' | 'help';
 export interface CivicGame { key: string; name: string; goal: string; /** a habit for real life, never a game's answer */ today: string; icon: CivicIcon; colour: string; /** can be played: the id of its mission (lib/cell-rescue-store.ts) */ mission?: number }
 
 export const CIVIC = {
@@ -48,6 +48,12 @@ export const CIVIC = {
     alt: 'A crowd with raised phones stands around a white family car on an Indian street, and a student in a green shirt stands behind them',
     facts: 'Free, with your student sign-in. About 6 minutes. Best on a laptop with a keyboard.',
   },
+  needs: {
+    name: 'Needs vs Wants',
+    story: 'School opens on Monday. Your parents give you ₹3,000 for you and your little sister, and the evening bazaar is full of lights. What comes home in your bag?',
+    alt: 'A boy and his little sister stand in an evening bazaar with lamps, in front of shops with shoes, school bags and uniforms',
+    facts: 'Free, with your student sign-in. About 7 minutes. Best on a laptop with a keyboard.',
+  },
   gamesTitle: 'The five games',
   gamesIntro: 'You walk through an Indian street and you choose what to do. The street shows you what happens. The games are free and never change your marks.',
   todayLabel: 'Start today:',
@@ -55,7 +61,7 @@ export const CIVIC = {
     { key: 'clean-city', name: 'Clean City Mission', goal: 'Clean a lane before the garbage truck comes, and find out why one corner is always dirty.', today: 'keep your wrapper until you find a bin.', icon: 'bins', colour: '#2c7433', mission: 7 },
     { key: 'road-safety', name: 'Road Safety Hero', goal: 'Walk to school through busy traffic, and help a younger child to cross.', today: 'wave a thank-you when a driver stops for you.', icon: 'road', colour: '#b04c0c', mission: 8 },
     { key: 'their-space', name: 'Respect Their Space', goal: 'A famous cricketer’s family is stuck in a crowd. You are in that crowd.', today: 'before you post a photo of a friend, show it to them first.', icon: 'space', colour: '#8e1d3f', mission: 9 },
+    { key: 'needs-wants', name: 'Needs vs Wants', goal: 'You have limited money and plenty of choices. Can you separate what you need from what you simply want? Make smart choices, spend wisely and protect your savings.', today: 'before you buy something, sleep on it for one night.', icon: 'basket', colour: '#4c6b12', mission: 10 },
     { key: 'community', name: 'Community Helper', goal: 'Meet the people of one street, and find out who needs your help and how.', today: 'ask “Can I help you?” and wait for the answer.', icon: 'help', colour: '#7a3b8f' },
-    { key: 'green-earth', name: 'Green Earth Guardians', goal: 'It is summer and there is one water tank. Keep the homes and the trees alive.', today: 'close the tap while you brush your teeth.', icon: 'tree', colour: '#4c6b12' },
   ] as CivicGame[],
 };
