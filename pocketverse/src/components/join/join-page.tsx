@@ -2,12 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Field, form, MainButton, OrGoogle, PaperPage, PrivacyLink, useForm } from '@/components/form/paper';
+import { Field, form, MainButton, OrGoogle, PaperPage, PasswordChecklist, PrivacyLink, useForm } from '@/components/form/paper';
 import { Row } from '@/components/home/ruled';
 import { Bindu } from '@/components/mascot/bindu';
 import { nudge, tap } from '@/lib/feel';
 import { googleStudent } from '@/lib/google-sign-in';
-import { PASSWORD_HINT, PASSWORD_RULES, passwordStrongEnough } from '@/lib/password-rules';
+import { PASSWORD_HINT, passwordStrongEnough } from '@/lib/password-rules';
 import { supabase } from '@/lib/supabase';
 
 /** The plain words for what Supabase refused. Never says whether the email has an account. */
@@ -175,16 +175,7 @@ export function JoinPage() {
       <Field label="Your first name" value={name} onChangeText={(t) => { setName(t); setNote(null); }} autoCapitalize="words" autoComplete="given-name" maxLength={60} />
       <Field label="Email" value={email} onChangeText={(t) => { setEmail(t); setNote(null); }} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" />
       <Field label="Password" secret value={password} onChangeText={(t) => { setPassword(t); setNote(null); }} autoComplete="new-password" />
-      {PASSWORD_RULES.map((rule) => {
-        const ok = rule.test(password);
-        return (
-          <Row key={rule.label} line={line}>
-            <Text allowFontScaling={false} accessibilityLabel={`${rule.label}: ${ok ? 'done' : 'not yet'}`} style={[light(15), { color: ok ? '#3d7a45' : '#8a6a4a' }]}>
-              {ok ? '✓' : '○'}  {rule.label}
-            </Text>
-          </Row>
-        );
-      })}
+      <PasswordChecklist password={password} />
 
       {noteBox}
       <MainButton label="Create account" busy={busy === 'email'} disabled={!ready} onPress={() => void create()} />

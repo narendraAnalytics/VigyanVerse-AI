@@ -101,7 +101,7 @@ export function SignInPage() {
         onSubmitEditing={() => void signIn()}
       />
       <Row line={line}>
-        <Pressable accessibilityRole="button" onPress={() => { tap(); setNote('The forgot password page comes next. For now, reset it on the website.'); }} style={form.right}>
+        <Pressable accessibilityRole="button" onPress={() => { tap(); router.replace({ pathname: '/forgot', params: { email: email.trim() } }); }} style={form.right}>
           <Text allowFontScaling={false} style={[hand(15), form.link]}>Forgot password?</Text>
         </Pressable>
       </Row>

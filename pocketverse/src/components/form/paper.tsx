@@ -10,6 +10,7 @@ import { Rings } from '@/components/cover/rings';
 import { Row } from '@/components/home/ruled';
 import { BookColors, BookFonts } from '@/constants/book';
 import { key, tap } from '@/lib/feel';
+import { PASSWORD_RULES } from '@/lib/password-rules';
 
 // The ruled page with a form on it: used by Sign in and Join us.
 
@@ -79,6 +80,21 @@ export function Field({ label, secret, onChangeText, ...props }: TextInputProps 
       </Row>
     </>
   );
+}
+
+/** The five password rules, ticked as the student types. */
+export function PasswordChecklist({ password }: { password: string }) {
+  const { line, light } = useForm();
+  return PASSWORD_RULES.map((rule) => {
+    const ok = rule.test(password);
+    return (
+      <Row key={rule.label} line={line}>
+        <Text allowFontScaling={false} accessibilityLabel={`${rule.label}: ${ok ? 'done' : 'not yet'}`} style={[light(15), { color: ok ? '#3d7a45' : '#8a6a4a' }]}>
+          {ok ? '✓' : '○'}  {rule.label}
+        </Text>
+      </Row>
+    );
+  });
 }
 
 export function MainButton({ label, busy, disabled, onPress }: { label: string; busy: boolean; disabled: boolean; onPress: () => void }) {
