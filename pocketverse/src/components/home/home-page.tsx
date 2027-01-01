@@ -1,18 +1,19 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Atom, FlaskConical, HeartHandshake, Leaf } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { Row } from '@/components/home/ruled';
 import { BookColors, BookFonts } from '@/constants/book';
 
 const SUBJECTS = [
-  { name: 'Physics', color: '#b85c12' },
-  { name: 'Chemistry', color: '#b0453a' },
-  { name: 'Biology', color: '#3d7a45' },
-  { name: 'Civic Sense', color: '#8a6200' },
+  { name: 'Physics', color: '#b85c12', Icon: Atom },
+  { name: 'Chemistry', color: '#b0453a', Icon: FlaskConical },
+  { name: 'Biology', color: '#3d7a45', Icon: Leaf },
+  { name: 'Civic Sense', color: '#8a6200', Icon: HeartHandshake },
 ];
 
 /** The first page under the cover: a welcome for a student who has not signed in yet. */
-export function HomePage() {
+export function HomePage({ onBack }: { onBack: () => void }) {
   const { height, s, bottom, ringHeight } = usePageMetrics();
   const line = Math.round(38 * s);
   const top = ringHeight + 92;
@@ -25,6 +26,11 @@ export function HomePage() {
 
   return (
     <View style={[styles.page, { paddingTop: top }]}>
+      <Pressable accessibilityRole="button" onPress={onBack} hitSlop={10} style={[styles.back, { top: ringHeight + 22 }]}>
+        <Text allowFontScaling={false} style={[styles.hand, styles.backText, { fontSize: 15 * s }]}>
+          ﹀  Swipe down for the cover
+        </Text>
+      </Pressable>
       <Row line={line}>
         <Text {...text} style={[hand(27), styles.title]}>Welcome,</Text>
       </Row>
@@ -34,7 +40,12 @@ export function HomePage() {
       <Row line={line} />
       {SUBJECTS.map((subject) => (
         <Row key={subject.name} line={line}>
-          <Text {...text} style={[hand(22), { color: subject.color }]}>✦  {subject.name}</Text>
+          <View style={styles.subject}>
+            <View style={{ height: line, justifyContent: 'center' }}>
+              <subject.Icon size={24 * s} color={subject.color} strokeWidth={2.2} />
+            </View>
+            <Text {...text} style={[hand(22), { color: subject.color }]}>{subject.name}</Text>
+          </View>
         </Row>
       ))}
       <Row line={line} />
@@ -66,6 +77,9 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: BookColors.paper, overflow: 'hidden' },
   margin: { position: 'absolute', top: 0, bottom: 0, left: 44, width: 1.5, backgroundColor: 'rgba(176,69,58,0.55)' },
   hand: { fontFamily: BookFonts.hand, includeFontPadding: false },
+  back: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 4, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(138,47,59,0.4)', borderStyle: 'dashed', backgroundColor: BookColors.paper, zIndex: 1 },
+  backText: { color: '#8a2f3b' },
+  subject: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   title: { color: '#8a2f3b' },
   body: { fontFamily: BookFonts.handLight, color: '#5a3412' },
   button: { alignSelf: 'center', paddingHorizontal: 44, justifyContent: 'center', backgroundColor: BookColors.emerald },

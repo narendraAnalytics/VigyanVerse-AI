@@ -1,8 +1,9 @@
+import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { usePageMetrics } from '@/components/book/use-page-metrics';
@@ -14,6 +15,11 @@ const FLICK = 800;
 // A whole turn takes this long; a cover let go part-way takes its share of it.
 const TURN_MS = 1300;
 const EDGE_SHADOW = 70;
+
+// The light tap felt when the board lands.
+const thud = () => {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+};
 
 /** The top-hinged book: the cover lifts up from the rings to show the home page, and swipes back down. */
 export function Book() {
@@ -30,7 +36,20 @@ export function Book() {
   const settle = (to: 0 | 1) => {
     'worklet';
     const duration = Math.max(TURN_MS * Math.abs(to - turn.get()), 450);
-    turn.set(withTiming(to, { duration, easing: Easing.inOut(Easing.sin) }));
+    if (to === 0 && turn.get() > 0.3) {
+      // Coming down, the board speeds up, lands, and bounces once, very slightly.
+      turn.set(
+        withSequence(
+          withTiming(0, { duration, easing: Easing.in(Easing.sin) }, (finished) => {
+            if (finished) scheduleOnRN(thud);
+          }),
+          withTiming(0.045, { duration: 140, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: 160, easing: Easing.in(Easing.quad) }),
+        ),
+      );
+    } else {
+      turn.set(withTiming(to, { duration, easing: Easing.inOut(Easing.sin) }));
+    }
     scheduleOnRN(setOpen, to === 1);
   };
 
@@ -47,8 +66,9 @@ export function Book() {
     },
   });
 
+  // A swipe down anywhere on the page brings the cover back.
   const lower = usePanGesture({
-    activeOffsetY: [-10, 10],
+    activeOffsetY: 12,
     onUpdate: (e) => {
       'worklet';
       turn.set(Math.min(Math.max(1 - e.translationY / reach, 0), 1));
@@ -87,10 +107,12 @@ export function Book() {
 
   return (
     <View style={styles.fill}>
-      <View style={styles.fill} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
-        <HomePage />
-        <Animated.View style={[styles.shade, pageShade]} pointerEvents="none" />
-      </View>
+      <GestureDetector gesture={lower}>
+        <View style={styles.fill} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
+          <HomePage onBack={() => settle(0)} />
+          <Animated.View style={[styles.shade, pageShade]} pointerEvents="none" />
+        </View>
+      </GestureDetector>
 
       <Animated.View style={[styles.edgeShadow, edgeShadow]} pointerEvents="none">
         <LinearGradient colors={['rgba(0,0,0,0.4)', 'rgba(0,0,0,0)']} style={styles.fill} />
@@ -107,12 +129,6 @@ export function Book() {
         </Animated.View>
       </GestureDetector>
 
-      {open && (
-        <GestureDetector gesture={lower}>
-          <View style={[styles.grip, { height: ringHeight + 70 }]} />
-        </GestureDetector>
-      )}
-
       <Rings height={ringHeight} />
     </View>
   );
@@ -125,6 +141,4 @@ const styles = StyleSheet.create({
   edgeShadow: { position: 'absolute', top: 0, left: 0, right: 0, height: EDGE_SHADOW },
   // The lower edge of the board, which catches the light as it rises.
   thickness: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 5, backgroundColor: '#d9c58f' },
-  // The strip under the rings that pulls the cover back down.
-  grip: { position: 'absolute', top: 0, left: 0, right: 0 },
 });
