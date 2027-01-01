@@ -33,6 +33,7 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="join" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="forgot" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="bookplate" options={{ animation: 'slide_from_right' }} />
           </Stack>
         </View>
       </KeyboardProvider>

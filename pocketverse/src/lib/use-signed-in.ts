@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 
+import { loadBookplate } from '@/lib/bookplate';
 import { supabase } from '@/lib/supabase';
 
 /** Is a student signed in on this phone? */
@@ -26,8 +28,9 @@ export function useFirstName() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
-  // Asked outside the auth callback: a query inside it can hang the client.
-  useEffect(() => {
+  // Asked outside the auth callback: a query inside it can hang the client. Asked again when the page is back in
+  // front, as the bookplate may have changed the name.
+  useFocusEffect(useCallback(() => {
     setName('');
     if (!userId) return;
     let current = true;
@@ -35,6 +38,22 @@ export function useFirstName() {
       if (current) setName(data?.display_name || fallback);
     });
     return () => { current = false; };
-  }, [userId, fallback]);
+  }, [userId, fallback]));
   return userId ? name.trim().split(/\s+/)[0] : '';
+}
+
+/** True when a signed-in student has not filled in the bookplate. Asked again whenever the page is back in front. */
+export function useBookplateMissing(signedIn: boolean) {
+  const [missing, setMissing] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let current = true;
+    setMissing(false);
+    if (signedIn) {
+      loadBookplate()
+        .then((plate) => { if (current) setMissing(!!plate && !plate.done); })
+        .catch(() => {});
+    }
+    return () => { current = false; };
+  }, [signedIn]));
+  return missing;
 }

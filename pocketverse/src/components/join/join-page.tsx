@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Field, form, MainButton, OrGoogle, PaperPage, PasswordChecklist, PrivacyLink, useForm } from '@/components/form/paper';
 import { Row } from '@/components/home/ruled';
 import { Bindu } from '@/components/mascot/bindu';
+import { afterSignIn } from '@/lib/bookplate';
 import { nudge, tap } from '@/lib/feel';
 import { googleStudent } from '@/lib/google-sign-in';
 import { PASSWORD_HINT, passwordStrongEnough } from '@/lib/password-rules';
@@ -41,7 +42,7 @@ export function JoinPage() {
 
   const done = () => {
     setPassword('');
-    router.back();
+    void afterSignIn();
   };
 
   const google = async () => {

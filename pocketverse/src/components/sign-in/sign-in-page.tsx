@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Field, form, MainButton, OrGoogle, PaperPage, PrivacyLink, useForm } from '@/components/form/paper';
 import { Row } from '@/components/home/ruled';
 import { Bindu } from '@/components/mascot/bindu';
+import { afterSignIn } from '@/lib/bookplate';
 import { nudge, tap } from '@/lib/feel';
 import { googleStudent, TEACHER_NOTE, turnAwayTeacher } from '@/lib/google-sign-in';
 import { supabase } from '@/lib/supabase';
@@ -27,7 +28,7 @@ export function SignInPage() {
 
   const done = () => {
     setPassword('');
-    router.back();
+    void afterSignIn();
   };
 
   const google = async () => {

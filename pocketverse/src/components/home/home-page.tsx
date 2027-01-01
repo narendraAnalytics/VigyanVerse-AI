@@ -7,7 +7,7 @@ import { Row } from '@/components/home/ruled';
 import { BookColors, BookFonts } from '@/constants/book';
 import { tap } from '@/lib/feel';
 import { supabase } from '@/lib/supabase';
-import { useFirstName, useSignedIn } from '@/lib/use-signed-in';
+import { useBookplateMissing, useFirstName, useSignedIn } from '@/lib/use-signed-in';
 
 const SUBJECTS = [
   { name: 'Physics', color: '#b85c12', Icon: Atom },
@@ -22,6 +22,7 @@ export function HomePage({ onBack }: { onBack: () => void }) {
   const line = Math.round(38 * s);
   const signedIn = useSignedIn();
   const name = useFirstName();
+  const noBookplate = useBookplateMissing(signedIn);
   const top = ringHeight + 92;
   const text = { allowFontScaling: false, numberOfLines: 1, adjustsFontSizeToFit: true } as const;
   const hand = (size: number) => [styles.hand, { fontSize: size * s, lineHeight: line }];
@@ -81,7 +82,11 @@ export function HomePage({ onBack }: { onBack: () => void }) {
         </Pressable>
       </Row>
       <Row line={line}>
-        {signedIn ? (
+        {noBookplate ? (
+          <Pressable accessibilityRole="button" onPress={() => { tap(); router.push('/bookplate'); }}>
+            <Text {...text} style={[hand(19), styles.join]}>Fill your bookplate</Text>
+          </Pressable>
+        ) : signedIn ? (
           <Text {...text} style={[hand(19), styles.join]}>You are signed in</Text>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => { tap(); router.push('/join'); }}>

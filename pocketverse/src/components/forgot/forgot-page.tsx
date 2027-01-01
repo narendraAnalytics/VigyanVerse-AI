@@ -1,14 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Field, form, MainButton, PaperPage, PasswordChecklist, PrivacyLink, useForm } from '@/components/form/paper';
 import { Row } from '@/components/home/ruled';
 import { Bindu } from '@/components/mascot/bindu';
+import { afterSignIn } from '@/lib/bookplate';
 import { nudge, tap } from '@/lib/feel';
-import { TEACHER_NOTE, turnAwayTeacher } from '@/lib/google-sign-in';
+import { TEACHER_NOTE } from '@/lib/google-sign-in';
 import { PASSWORD_HINT, passwordStrongEnough } from '@/lib/password-rules';
-import { supabase } from '@/lib/supabase';
+import { supabase, temporaryClient } from '@/lib/supabase';
 
 function noteFor(error: { code?: string; status?: number; name?: string }) {
   if (error.code === 'weak_password') return PASSWORD_HINT;
@@ -30,17 +31,10 @@ export function ForgotPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  // The code signs in this memory-only client. The phone is signed in only after the password is changed.
+  const [recovery] = useState(temporaryClient);
   // A code works once. After it is accepted, another try only sets the password.
   const verified = useRef(false);
-  const changed = useRef(false);
-
-  // Leaving after the code but before a new password: do not stay signed in.
-  useEffect(
-    () => () => {
-      if (verified.current && !changed.current) void supabase.auth.signOut({ scope: 'local' });
-    },
-    [],
-  );
 
   const fail = (text: string) => {
     nudge();
@@ -54,10 +48,12 @@ export function ForgotPage() {
     setNote(null);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
-      if (error) fail(noteFor(error));
+      // "Too many" comes only for a real account, so it looks the same as a sent code.
+      if (error && error.status !== 429) fail(noteFor(error));
       else {
         setStage('code');
-        setResent(again);
+        setResent(again && !error);
+        if (error) setNote('Please wait a minute before asking for another code.');
       }
     } catch {
       fail('Something went wrong. Please try again.');
@@ -75,25 +71,28 @@ export function ForgotPage() {
     setNote(null);
     try {
       if (!verified.current) {
-        const { data, error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'recovery' });
+        const { data, error } = await recovery.auth.verifyOtp({ email: email.trim(), token: code, type: 'recovery' });
         if (error || !data.user) {
           fail(error?.name === 'AuthRetryableFetchError' ? noteFor(error) : 'That code is not right or has expired.');
           return;
         }
-        if (await turnAwayTeacher(data.user.id)) {
-          fail(TEACHER_NOTE);
-          return;
-        }
         verified.current = true;
       }
-      const { error } = await supabase.auth.updateUser({ password });
+      const { data: who } = await recovery.auth.getUser();
+      const profile = await recovery.from('profiles').select('role').eq('id', who.user?.id ?? '').maybeSingle();
+      if (profile.data?.role === 'teacher') {
+        fail(TEACHER_NOTE);
+        return;
+      }
+      const { error } = await recovery.auth.updateUser({ password });
       if (error) {
         fail(noteFor(error));
         return;
       }
-      changed.current = true;
+      const { data } = await recovery.auth.getSession();
+      if (data.session) await supabase.auth.setSession(data.session);
       setPassword('');
-      router.back();
+      await afterSignIn();
     } catch {
       fail('Something went wrong. Please try again.');
     } finally {
