@@ -36,7 +36,7 @@ export function ChoicePopup({ ready }: { ready: boolean }) {
       <div className="cp-in">
         <header className="cp-head">
           <h2 id="cp-title"><span className="cp-saffron">Our Choices Today,</span> <span className="cp-green">India’s Tomorrow</span></h2>
-          <p className="cp-sub">Civic Sense is part of your studies too</p>
+          <p className="cp-sub">Your Education Is Incomplete Without Civic Sense.</p>
           <ul className="cp-subjects" aria-label="What you learn here">
             <li>Physics</li>
             <li>Chemistry</li>
