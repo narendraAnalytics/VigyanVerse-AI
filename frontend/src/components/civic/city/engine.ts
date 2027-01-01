@@ -34,7 +34,7 @@ export class CityEngine {
   private lane!: Lane; private wall!: SchoolWall; private drain!: Drain; private me!: Person; private sackOn = true; private crowd!: Crowd; private shop!: Shop; private hint = false; private cawIn = 3; private truck!: Truck; private pup!: ReturnType<typeof dog>;
   private readonly people: Person[] = []; private readonly walkers: Person[] = []; private readonly crews: Person[] = []; private readonly night: Person[] = []; private readonly crows: Crow[] = []; private readonly bins: Bin[] = [];
   private readonly bits = new Map<LitterId, THREE.Mesh>(); private readonly gone = new Set<LitterId>(); private readonly tools = new Map<ToolId, THREE.Mesh>(); private held: ToolId | null = null;
-  private queue: Litter[] = []; private flying = false; private readonly fixes = new Map<FixId, THREE.Group>(); private carry: FixId | null = null; /** “It did not help” over a thing in the corner */ private readonly tags: THREE.Sprite[] = []; private clump = -1; private pulled = 0; private pull = 0; /** what lies on the cart, in the order it came */ private readonly load: number[] = []; private readonly loose: { i: number; t: number }[] = [];
+  private queue: Litter[] = []; private flying = false; private readonly fixes = new Map<FixId, THREE.Group>(); private carry: FixId | null = null; /** “It did not help” over a thing in the corner */ private readonly tags: THREE.Sprite[] = []; /** “Garbage bags!” over the heap in the corner, until the night there */ private heapTag: THREE.Sprite | null = null; private heapSeen = false; private clump = -1; private pulled = 0; private pull = 0; /** what lies on the cart, in the order it came */ private readonly load: number[] = []; private readonly loose: { i: number; t: number }[] = [];
   private readonly bubbles = new Map<string, THREE.SpriteMaterial>(); private heap: THREE.Mesh[] = []; private art!: THREE.Mesh; private readonly halo: THREE.Mesh; private readonly arrow: THREE.Mesh; private shadowMap!: THREE.Texture;
   private readonly pos = V(-7.4, 0, 1.6); private speed = 0; private readonly keys = new Set<string>(); private pointer: { x: number; y: number } | null = null; private readonly ray = new THREE.Raycaster();
   private readonly eye = V(-34, 32, 48); private readonly look = V(6, 7, -14); private shot: { eye: THREE.Vector3; look: THREE.Vector3; k?: number } | null = null; private intro = 0; private sway = V();
@@ -269,8 +269,10 @@ export class CityEngine {
     for (const id of bad) { const s = new THREE.Sprite(this.bubble('It did not help', false)); s.renderOrder = 20; s.position.set(CORNER.x + PLACE[id][0], id === 'bigbin' ? 2.05 : 2.4, CORNER.z + PLACE[id][1]); this.lane.scene.add(s); this.tags.push(s); this.tween(0.5, (k) => { const q = Math.max(0.01, spring(k)); s.scale.set(1.9 * q, 0.654 * q, 1); }); } this.tags.forEach((s) => { s.visible = true; }); this.shot = null; this.renderer.shadowMap.needsUpdate = true;
   }
   private *wonFilm(): Script {
-    cityHud.set({ film: 'Not one bag', line: CITY_LINE.won }); this.sound.win(); this.sound.near = 0.5; this.shot = { eye: V(-22, 3.4, 9), look: V(-22.6, 1.9, -4), k: 1.4 }; FIX_IDS.forEach((id) => { if (!cityHud.get().placed.includes(id)) this.fixes.get(id)!.visible = false; }); this.pos.set(-23.2, 0, -0.7); this.me.root.rotation.y = 0; this.pose = 'wave';
-    this.night.forEach((t, i) => { t.root.visible = true; t.root.userData.v = 0; t.pose = 'wave'; t.root.position.set(-26.8 + i * 1.12 + (i > 2 ? 1.6 : 0), 0, -0.9 - (i % 2) * 0.5); t.root.rotation.y = 0; }); for (let i = 0; i < 9; i++) { this.burst(V(-26 + ((i * 2.3) % 7), 4.6, -1.5), ['#f59a1c', '#ffd23e', '#e8476a', '#fff6d8', '#74ac45'], 20, 2, 1.7, 1.3); yield 0.6; }
+    cityHud.set({ film: 'Not one bag', line: CITY_LINE.won }); this.sound.win(); this.sound.near = 0.5; this.shot = { eye: V(-22, 3.4, 9), look: V(-22.6, 1.9, -4), k: 1.4 }; FIX_IDS.forEach((id) => { if (!cityHud.get().placed.includes(id)) this.fixes.get(id)!.visible = false; }); this.pos.set(-23.9, 0, -0.9); this.me.root.rotation.y = 0; this.pose = 'wave';
+    // and now the corner gets its four bins
+    BINS.forEach((_, i) => { const b = new Bin(i, this.lane.paints, true); b.root.position.set(CORNER.x + 0.65 + i * 0.82, 0.2, CORNER.z + 1.9); this.lane.scene.add(b.root); this.tween(0.5 + i * 0.18, (k) => b.root.scale.setScalar(Math.max(0.01, spring(k)) * 0.72)); });
+    this.night.forEach((t, i) => { t.root.visible = true; t.root.userData.v = 0; t.pose = 'wave'; t.root.position.set(-26.8 + i * 1.12 + (i > 2 ? 3.8 : 0), 0, -0.9 - (i % 2) * 0.5); t.root.rotation.y = 0; }); for (let i = 0; i < 9; i++) { this.burst(V(-26 + ((i * 2.3) % 7), 4.6, -1.5), ['#f59a1c', '#ffd23e', '#e8476a', '#fff6d8', '#74ac45'], 20, 2, 1.7, 1.3); yield 0.6; }
     const { wrong } = cityHud.get(), seconds = Math.floor(this.clock), stars = 1 + (wrong <= CITY_STAR_WRONG ? 1 : 0) + (CITY_TIME - seconds >= CITY_STAR_LEFT ? 1 : 0); saveResult(CITY, { stars, seconds }); cityHud.set({ phase: 'won', film: null, stars, seconds, note: null, prompt: null });
   }
   /** Space beside a thing: he walks round to its front, bends and lifts it. */
@@ -312,7 +314,12 @@ export class CityEngine {
     const play = cityHud.get().phase === 'play' && !film; this.move(dt, play); if (play) this.find(); else this.aim = null; this.scrubbing(dt); if (play) this.pulling(dt);
     if (play && this.clockOn) { const before = CITY_TIME - this.clock; this.clock += dt; const left = CITY_TIME - this.clock; this.sound.near = 0.06 + 0.5 * (this.clock / CITY_TIME) ** 1.5; if (before > 60 && left <= 60) this.say('info', 'The truck is in the next lane! One minute left.'); if (left < 10 && Math.ceil(before) !== Math.ceil(left)) this.sound.tick(); if (left <= 0) { this.clockOn = false; this.keys.clear(); this.sound.timeUp(); cityHud.set({ phase: 'lost', seconds: CITY_TIME, note: null, prompt: null }); } else if (Math.floor(this.clock) !== cityHud.get().seconds) cityHud.set({ seconds: Math.floor(this.clock) }); }
     if (this.noteOff && this.time > this.noteOff) { this.noteOff = 0; cityHud.set({ note: null }); }
-    this.guide(play, step); this.view(dt); this.nameTag();
+    this.guide(play, step); this.view(dt); this.nameTag(); this.heapName(play && step !== 'corner' && this.heap.length > 0 && this.pos.x < -14);
+  }
+  /** A student who comes to the corner is told what the dark heap is. */
+  private heapName(on: boolean): void {
+    if (!on) { if (this.heapTag) this.heapTag.visible = false; return; } if (!this.heapTag) { const s = (this.heapTag = new THREE.Sprite(this.bubble('Garbage bags!', false))); s.renderOrder = 20; s.scale.set(3.4, 1.17, 1); s.material.toneMapped = false; s.material.fog = false; this.lane.scene.add(s); }
+    this.heapTag.visible = true; this.heapTag.position.set(CORNER.x, 2.05 + Math.sin(this.time * 2.5) * 0.06, CORNER.z); if (!this.heapSeen) { this.heapSeen = true; this.say('info', 'These are garbage bags. People dump them in this corner. We will come back to it later.'); }
   }
   /** The name stays just above the thing, in his hand and on its way to the bin. */
   private nameTag(): void {
