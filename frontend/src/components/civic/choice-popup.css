@@ -1,15 +1,45 @@
-/* The Home banner pop-up. NOT in a Tailwind layer (see frontend/CLAUDE.md Rules). Every class is cp-*. */
+/* The Home banner pop-up. NOT in a Tailwind layer (see frontend/CLAUDE.md Rules). Every class is cp-*.
+   Letters as on the Civic Sense page (owner): never white, black or blue. */
 @media all {
-  .cp-box { position: fixed; inset: 0; margin: auto; width: min(1060px, 96vw, calc((100dvh - 120px) * 2)); height: fit-content; max-width: none; max-height: calc(100dvh - 16px); padding: 0; border: 0; border-radius: 18px; overflow: hidden auto; background: #fff3d6; box-shadow: 0 0 0 4px #ffb020, 0 34px 60px -18px rgba(20, 10, 5, 0.8); animation: cp-in 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .cp-box { position: fixed; inset: 0; margin: auto; width: min(1040px, 96vw); height: fit-content; max-width: none; max-height: calc(100dvh - 16px); padding: 0; border: 0; border-radius: 20px; overflow: hidden auto; background: #fff3d6; color: #70401f; box-shadow: 0 0 0 4px #ffb020, 0 34px 60px -18px rgba(20, 10, 5, 0.8); animation: cp-in 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
   .cp-box::backdrop { background: rgba(30, 16, 10, 0.66); backdrop-filter: blur(3px); }
-  .cp-pic { display: block; width: 100%; height: auto; }
-  .cp-row { display: flex; justify-content: center; padding: 12px; }
-  .cp-go { display: inline-flex; align-items: center; gap: 10px; padding: 10px 26px; border-radius: 99px; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: #fff3c4; background: #2b6a1c; box-shadow: 0 5px 0 #173d0d; animation: cp-pulse 1.8s ease-in-out infinite; }
-  .cp-go svg { width: 20px; height: 20px; animation: cp-arrow 0.9s ease-in-out infinite alternate; } .cp-go:hover { background: #358022; }
-  .cp-x { position: absolute; bottom: 16px; right: 14px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 99px; cursor: pointer; background: #ffe9a8; color: #7a1734; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
-  .cp-go:focus-visible, .cp-x:focus-visible { outline: 3px solid #f4a620; outline-offset: 3px; }
+
+  /* the top is the flag: a saffron stripe, white with the words in saffron and green, a green stripe */
+  .cp-head { position: relative; display: grid; justify-items: center; gap: 7px; padding: 18px 56px 17px; background: linear-gradient(#ff9933 0 9px, #fffdf6 9px calc(100% - 9px), #138808 calc(100% - 9px)); text-align: center; }
+  .cp-head h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.5rem, 3.6vw, 2.45rem); line-height: 1.1; text-wrap: balance; }
+  .cp-saffron { color: #d95f00; } .cp-green { color: #117307; }
+  .cp-sub { font-family: var(--font-hand); font-size: clamp(1.05rem, 2vw, 1.35rem); line-height: 1.25; color: #7a1734; }
+  .cp-subjects { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 38px; font-family: var(--font-display); font-weight: 600; font-size: 0.98rem; }
+  .cp-subjects li { position: relative; padding: 3px 14px; border-radius: 99px; color: #70401f; box-shadow: inset 0 0 0 1.5px rgba(112, 64, 31, 0.4); }
+  .cp-subjects li + li::before { content: '+'; position: absolute; right: calc(100% + 19px); top: 50%; translate: 50% -50%; font-size: 1.25rem; font-weight: 700; color: #7a1734; }
+  .cp-subjects li.cp-new { color: #ffd968; background: #7a1734; font-weight: 700; font-size: 1.1rem; box-shadow: 0 0 0 3px rgba(122, 23, 52, 0.22); animation: cp-pulse 1.8s 0.7s ease-in-out 3; }
+
+  .cp-shots { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: clamp(100px, 20dvh, 165px); gap: 8px; padding: 10px 10px 0; }
+  .cp-shots li { position: relative; overflow: hidden; border-radius: 12px; background: var(--cp-c); box-shadow: inset 0 0 0 3px var(--cp-c); }
+  .cp-shots li:first-child { grid-column: span 2; grid-row: span 2; }
+  .cp-shots a { position: absolute; inset: 0; }
+  .cp-shots img { object-fit: cover; transition: transform 0.4s ease; }
+  .cp-shots a:hover img { transform: scale(1.06); }
+  .cp-label { position: absolute; left: 0; right: 0; bottom: 0; display: grid; padding: 5px 10px 6px; background: var(--cp-c); line-height: 1.2; color: #ffe9a8; }
+  .cp-label b { font-family: var(--font-display); font-weight: 700; font-size: 0.98rem; } .cp-label small { font-size: 0.76rem; }
+  .cp-shots li:first-child .cp-label b { font-size: 1.35rem; } .cp-shots li:first-child .cp-label small { font-size: 0.9rem; }
+
+  .cp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 16px 17px; }
+  .cp-foot p { flex: 1 1 280px; font-family: var(--font-hand); font-size: 1.12rem; line-height: 1.35; color: #2b5a1c; text-wrap: balance; }
+  .cp-go { display: inline-flex; align-items: center; gap: 10px; margin-inline: auto; padding: 10px 26px; border-radius: 99px; font-family: var(--font-display); font-weight: 700; font-size: 1.12rem; color: #ffe9a8; background: #2b6a1c; box-shadow: 0 5px 0 #173d0d; }
+  .cp-go svg { width: 20px; height: 20px; transition: transform 0.2s; } .cp-go:hover { background: #358022; } .cp-go:hover svg { transform: translateX(5px); }
+
+  .cp-x { position: absolute; top: 18px; right: 12px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 99px; cursor: pointer; background: #ffe9a8; color: #7a1734; }
+  .cp-go:focus-visible, .cp-x:focus-visible, .cp-shots a:focus-visible { outline: 3px solid #f4a620; outline-offset: 3px; }
+  .cp-shots a:focus-visible { outline-offset: -5px; }
+
+  /* phones: two columns, the first picture across both */
+  @media (max-width: 699px) {
+    .cp-shots { grid-template-columns: 1fr 1fr; grid-auto-rows: 112px; }
+    .cp-shots li:first-child { grid-row: span 1; }
+    .cp-subjects { column-gap: 24px; font-size: 0.85rem; } .cp-subjects li { padding: 2px 9px; } .cp-subjects li + li::before { right: calc(100% + 12px); } .cp-subjects li.cp-new { font-size: 0.95rem; }
+  }
   @keyframes cp-in { from { opacity: 0; transform: translateY(30px) scale(0.92); } }
-  @keyframes cp-pulse { 50% { transform: scale(1.06); } }
-  @keyframes cp-arrow { to { transform: translateX(5px); } }
-  @media (prefers-reduced-motion: reduce) { .cp-box, .cp-go, .cp-go svg { animation: none; } }
+  @keyframes cp-pulse { 50% { transform: scale(1.08); } }
+  @media (prefers-reduced-motion: reduce) { .cp-box, .cp-subjects li.cp-new { animation: none; } .cp-shots img, .cp-go svg { transition: none; } }
 }
