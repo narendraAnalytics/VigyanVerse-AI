@@ -81,7 +81,13 @@ export function HomePage({ onBack }: { onBack: () => void }) {
         </Pressable>
       </Row>
       <Row line={line}>
-        <Text {...text} style={[hand(19), styles.join]}>{signedIn ? 'You are signed in' : 'New here? Join us'}</Text>
+        {signedIn ? (
+          <Text {...text} style={[hand(19), styles.join]}>You are signed in</Text>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => { tap(); router.push('/join'); }}>
+            <Text {...text} style={[hand(19), styles.join]}>New here? Join us</Text>
+          </Pressable>
+        )}
       </Row>
       <Row line={line} rows={spare || 1} />
       <View style={styles.margin} />

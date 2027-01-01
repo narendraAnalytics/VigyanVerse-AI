@@ -19,3 +19,30 @@ export async function signInWithGoogle() {
 
   return supabase.auth.signInWithIdToken({ provider: 'google', token: response.data.idToken, nonce });
 }
+
+/** The app is for students: a teacher is signed out again, on this phone only. */
+export async function turnAwayTeacher(userId: string) {
+  const who = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+  if (who.data?.role !== 'teacher') return false;
+  await supabase.auth.signOut({ scope: 'local' });
+  return true;
+}
+
+export const TEACHER_NOTE = 'Teachers, please use the website.';
+
+/** The Google button: 'ok', 'cancelled', or the note to show. */
+export async function googleStudent(): Promise<'ok' | 'cancelled' | { note: string }> {
+  const failed = { note: 'Google sign-in did not work. Please try again.' };
+  try {
+    const result = await signInWithGoogle();
+    if (!result) return 'cancelled';
+    if (result.error) {
+      console.warn('Google sign-in:', result.error.code, result.error.message);
+      return failed;
+    }
+    return (await turnAwayTeacher(result.data.user.id)) ? { note: TEACHER_NOTE } : 'ok';
+  } catch (error) {
+    console.warn('Google sign-in:', error);
+    return failed;
+  }
+}

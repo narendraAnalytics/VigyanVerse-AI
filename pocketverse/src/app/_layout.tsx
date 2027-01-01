@@ -31,6 +31,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: BookColors.cloth } }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="sign-in" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="join" options={{ animation: 'slide_from_right' }} />
           </Stack>
         </View>
       </KeyboardProvider>
