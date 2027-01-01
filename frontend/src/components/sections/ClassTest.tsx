@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { ClipboardCheck, Eye, Lock, PenLine, Play, RotateCcw, Trophy } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useStore } from '@/lib/store';
+import { beforeLesson } from '@/lib/civic-nudge';
 import { classroom, examStore, openExams, peekExams, startChapter } from '@/lib/class-store';
 import { teacherForSubject } from '@/lib/class-teachers';
 import {
@@ -412,7 +413,7 @@ function ResultCard({ r }: { r: TestResult }) {
   const name = c?.title_en ?? 'this chapter';
   const begin = () => {
     closeTestScreen();
-    void startChapter(r.chapterId);
+    beforeLesson(() => void startChapter(r.chapterId));
   };
   const scoreLine = <p className="font-display text-4xl">{fmt(r.score)} <span className="text-2xl opacity-70">of</span> {fmt(r.maxScore)}</p>;
 
@@ -567,7 +568,7 @@ function Review() {
           <button type="button" className="ghost-button" disabled={i >= qs.length - 1} onClick={() => setI(i + 1)}>Next</button>
         </div>
         {r.fromResult && !r.post ? (
-          <button type="button" className="ink-button" onClick={() => { closeTestScreen(); void startChapter(r.chapterId); }}>Start the lesson</button>
+          <button type="button" className="ink-button" onClick={() => { closeTestScreen(); beforeLesson(() => void startChapter(r.chapterId)); }}>Start the lesson</button>
         ) : (
           <button type="button" className="ink-button" onClick={closeTestScreen}>Back to class</button>
         )}

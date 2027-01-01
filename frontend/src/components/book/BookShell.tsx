@@ -24,6 +24,7 @@ import { useStore } from '@/lib/store';
 import { decideIntroVideo, introVideo } from '@/lib/intro-video';
 import { IntroPlayer } from '@/components/intro/IntroPlayer';
 import { ChoicePopup } from '@/components/civic/ChoicePopup';
+import { CivicNudge } from '@/components/civic/CivicNudge';
 import { LibraryWalk } from '@/components/library/LibraryWalk';
 import { EdgeTabs } from '@/components/library/LibraryTab';
 import { StaffDoor } from '@/components/teacher/StaffDoor';
@@ -341,6 +342,8 @@ export function BookShell() {
       <IntroPlayer />
       {/* the Civic Sense banner on Home, once per visit, after the video and the cover */}
       <ChoicePopup ready={current === 'home' && intro === 'done' && introVid.decided && !introVid.open} />
+      {/* Online Class: an invitation to a Civic Sense game before a lesson (never a lock) */}
+      <CivicNudge onClass={current === 'class'} />
       <LibraryWalk />
     </LayoutProvider>
   );

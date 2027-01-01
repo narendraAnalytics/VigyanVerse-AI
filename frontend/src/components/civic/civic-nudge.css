@@ -1,0 +1,16 @@
+/* The invitation before a lesson. NOT in a Tailwind layer (see frontend/CLAUDE.md Rules). Every class is cn-*.
+   Letters as on the Civic Sense page (owner): never white, black or blue. */
+@media all {
+  .cn-box { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100vw - 28px)); height: fit-content; max-height: calc(100dvh - 28px); padding: 0; border: 0; border-radius: 20px; overflow: hidden auto; background: #fffdf6; color: #70401f; box-shadow: 0 30px 55px -18px rgba(40, 18, 8, 0.8); animation: cn-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .cn-box::backdrop { background: rgba(40, 22, 14, 0.55); backdrop-filter: blur(2px); }
+  .cn-in { display: grid; justify-items: center; gap: 12px; padding: 30px 24px 30px; text-align: center; background: linear-gradient(#ff9933 0 9px, transparent 9px calc(100% - 9px), #138808 calc(100% - 9px)); }
+  .cn-in h2 { font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; line-height: 1.2; color: #7a1734; text-wrap: balance; }
+  .cn-in p { font-family: var(--font-hand); font-size: 1.12rem; line-height: 1.4; color: #2b5a1c; text-wrap: balance; }
+  .cn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
+  .cn-play, .cn-lesson { padding: 10px 20px; border-radius: 99px; font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; cursor: pointer; }
+  .cn-play { color: #ffe9a8; background: #2b6a1c; box-shadow: 0 5px 0 #173d0d; } .cn-play:hover { background: #358022; }
+  .cn-lesson { color: #7a1734; background: #ffe9a8; box-shadow: 0 5px 0 #d9a441; } .cn-lesson:hover { background: #ffdf85; }
+  .cn-play:focus-visible, .cn-lesson:focus-visible { outline: 3px solid #f4a620; outline-offset: 3px; }
+  @keyframes cn-in { from { opacity: 0; transform: translateY(22px) scale(0.93); } }
+  @media (prefers-reduced-motion: reduce) { .cn-box { animation: none; } }
+}

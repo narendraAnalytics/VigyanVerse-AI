@@ -14,6 +14,7 @@ import {
   goNextTopic, isDone, isOpen, nextChapter, nextTopic, openChapterMap, openChapters, openNotebook, passed, plainTitle,
   classLocked, lessonPrice, openExams, resumeAfterPause, resumePart, setMuted, startChapter, stepPrice, stopHere, tapPart, type ClassTopic,
 } from '@/lib/class-store';
+import { beforeLesson } from '@/lib/civic-nudge';
 import { teacherForSubject } from '@/lib/class-teachers';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { ChapterChecks, PreTestOffer, useBoardStep, useTestOffer } from './ClassTest';
@@ -153,7 +154,7 @@ export function LessonPath() {
               <span className="path-marker" aria-hidden>
                 {state === 'done' ? <Star className="h-4 w-4 fill-current" /> : state === 'locked' ? <Lock className="h-3.5 w-3.5" /> : null}
               </span>
-              <button type="button" onClick={() => void tapPart(t.id)} aria-disabled={!open}
+              <button type="button" onClick={() => (open ? beforeLesson(() => void tapPart(t.id)) : void tapPart(t.id))} aria-disabled={!open}
                 title={open ? undefined : 'Finish the section before it first'}
                 className="path-label">
                 <span className="path-no">{t.section_no}</span>
@@ -278,7 +279,7 @@ export function MapBoard() {
       ) : (<>
       <ChapterChecks chapterId={c.id} done={done} total={total} />
       <div className="flex flex-wrap gap-2 pt-1">
-        <ClassButton topic={done === total ? chapterParts(c.id, s)[0] : part} onClick={() => void startChapter(c.id, done === total ? chapterParts(c.id, s)[0]?.id : undefined)}>{label}</ClassButton>
+        <ClassButton topic={done === total ? chapterParts(c.id, s)[0] : part} onClick={() => beforeLesson(() => void startChapter(c.id, done === total ? chapterParts(c.id, s)[0]?.id : undefined))}>{label}</ClassButton>
         {!boardStep && <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>}
         <button type="button" className={BOARD_GHOST} onClick={() => openChapters()}>Choose another chapter</button>
       </div>
@@ -403,7 +404,7 @@ export function ChapterEndBoard({ firstName }: { firstName: string }) {
       </p>
       <ChapterChecks chapterId={c.id} done={done} total={total} />
       <div className="flex flex-wrap gap-2 pt-1">
-        {nextC && <ClassButton topic={resumePart(nextC.id, s)} onClick={() => void goNextChapter()}>Next chapter, please ({nextC.title_en})</ClassButton>}
+        {nextC && <ClassButton topic={resumePart(nextC.id, s)} onClick={() => beforeLesson(() => void goNextChapter())}>Next chapter, please ({nextC.title_en})</ClassButton>}
         {!boardStep && <button type="button" className={BOARD_GHOST} onClick={() => void openExams(c.id)}>Exam corner (3 & 5 marks)</button>}
         <button type="button" className={BOARD_GHOST} onClick={() => openChapterMap(c.id)}>See all sections</button>
         <button type="button" className={BOARD_GHOST} onClick={finishClass}>I’m done for today</button>

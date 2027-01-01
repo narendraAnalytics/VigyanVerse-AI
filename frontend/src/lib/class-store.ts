@@ -135,6 +135,8 @@ export interface VivaQuestion { id: string; position: number; question: string }
 // Device memory (per student): drafts, last chapter, mute, first visit
 // ---------------------------------------------------------------------------
 let uid = '';
+/** The signed-in student of this class ('' = none), for lib/civic-nudge.ts. */
+export const classUid = () => uid;
 const key = (k: string) => `vv-class:${uid}:${k}`;
 function readLocal(k: string): string | null {
   try { return localStorage.getItem(key(k)); } catch { return null; }

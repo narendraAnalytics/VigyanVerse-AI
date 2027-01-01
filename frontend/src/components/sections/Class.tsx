@@ -37,6 +37,7 @@ import { SubjectChoice } from './ClassLessons';
 import { TeacherAvatar } from '@/components/mascot/Teachers';
 import { currentTeacher } from '@/lib/class-store';
 import { HeOrShe, himOrHer, teacherById, TEACHERS } from '@/lib/class-teachers';
+import { beforeLesson } from '@/lib/civic-nudge';
 import { AlreadyBoard, ChapterEndBoard, ChapterShelf, ClassButton, LessonPath, LessonStrip, MapBoard, NextPartButton, ProgressRing } from './ClassLessons';
 
 const FACES = [
@@ -129,7 +130,7 @@ export function ClassLeft() {
               <>
                 <p className="chalk text-lg">Welcome back! Last time we were on <span className="chalk-yellow">{topicName(s.resume)}</span> {dotString(s.entries[s.resume.id]?.best_dots ?? 0)}. Shall we continue, or start a new class?</p>
                 <div className="board-actions pt-2">
-                  <ClassButton topic={s.resume} onClick={continueClass}>Yes, let’s continue!</ClassButton>
+                  <ClassButton topic={s.resume} onClick={() => beforeLesson(continueClass)}>Yes, let’s continue!</ClassButton>
                   <button type="button" className="ghost-button !border-[#f3ead0]/50 !text-[#f3ead0]" onClick={newClass}>Let’s start a new class</button>
                 </div>
               </>
@@ -153,7 +154,7 @@ export function ClassLeft() {
               </div>
               <p className="chalk text-lg">{suggestLine(s)}</p>
               <div className="board-actions pt-1">
-                <ClassButton topic={resumePart(suggestion, s)} onClick={() => void startChapter(suggestion)}>Yes, let’s start!</ClassButton>
+                <ClassButton topic={resumePart(suggestion, s)} onClick={() => beforeLesson(() => void startChapter(suggestion))}>Yes, let’s start!</ClassButton>
                 <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapterMap(suggestion)}>All sections</button>
                 <button type="button" className="ghost-button !text-[#f3ead0] !border-[#f3ead0]/50" onClick={() => openChapters()}>Another chapter</button>
               </div>

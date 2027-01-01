@@ -15,6 +15,7 @@ import {
   answerRecall, answerViva, askDoubt, check, classroom, continueNow, endRecall, doneListening, finishClass, MIN_EXPLANATION, noDoubts, openNotebook, plainTitle, replayLesson,
   resumeLesson, setDraft, setMuted, setVivaDraft, stepPrice, touch, understoodSpoken, type ClassTopic,
 } from '@/lib/class-store';
+import { beforeLesson } from '@/lib/civic-nudge';
 import { ClassButton, NextPartButton, TeacherBadge } from './ClassLessons';
 import { currentTeacher } from '@/lib/class-store';
 
@@ -220,7 +221,7 @@ export function TeachBoard({ topic, firstName }: { topic: ClassTopic; firstName:
           <p className="chalk text-xl">Ready when you are, {firstName}!</p>
           <p className="chalk text-lg">{currentTeacher(s).title} will teach <span className="chalk-yellow">{plainTitle(topic)}</span>, then you ask your doubts and tell {currentTeacher(s).pronoun === 'he' ? 'him' : 'her'} what you understood.</p>
           <div className="flex flex-wrap gap-2 pt-1">
-            <ClassButton icon={<Play className="h-4 w-4" />} onClick={() => void continueNow()}>Start this section</ClassButton>
+            <ClassButton icon={<Play className="h-4 w-4" />} onClick={() => beforeLesson(() => void continueNow())}>Start this section</ClassButton>
             <button type="button" className={clsx(BOARD_GHOST, 'inline-flex items-center gap-1.5')} onClick={() => openNotebook(true)}>
               <BookOpen className="h-4 w-4" /> Open my notebook
             </button>
