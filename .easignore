@@ -1,0 +1,17 @@
+# Cloud builds upload ONLY the app. This file replaces every .gitignore for that upload.
+/*
+!/pocketverse
+!/pocketverse/**
+**/node_modules
+node_modules
+**/.expo
+**/.env
+**/.env.*
+/pocketverse/android/
+/pocketverse/ios/
+/pocketverse/dist/
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
