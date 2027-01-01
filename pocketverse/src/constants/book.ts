@@ -15,4 +15,5 @@ export const BookFonts = {
   title: 'BodoniModa_600SemiBold',
   titleItalic: 'BodoniModa_500Medium_Italic',
   hand: 'Kalam_700Bold',
+  handLight: 'Kalam_400Regular',
 } as const;

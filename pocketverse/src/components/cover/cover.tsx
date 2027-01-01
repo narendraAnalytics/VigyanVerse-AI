@@ -1,25 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { initialWindowMetrics } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { CornerFan } from '@/components/cover/corner-fan';
 import { FloatingLogo } from '@/components/cover/floating-logo';
-import { Rings } from '@/components/cover/rings';
 import { BookColors, BookFonts } from '@/constants/book';
 
 // Each handwritten line stays on one line, shrinking a little on a narrow phone.
 const line = { allowFontScaling: false, numberOfLines: 1, adjustsFontSizeToFit: true } as const;
 
 /** The front cover: emerald cloth, a gold Art Deco frame and the rings, filling the phone top to bottom. */
-export function Cover() {
-  const { width, height } = useWindowDimensions();
-  // One scale for everything, so a short phone and a tall phone both fit.
-  const s = Math.min(width / 390, height / 820, 1.4);
-
-  // Read once, not live: the layout must not jump when a touch brings the phone's bars back.
-  const top = Math.max(initialWindowMetrics?.insets.top ?? 0, 24);
-  const bottom = Math.max(initialWindowMetrics?.insets.bottom ?? 0, 24);
-  const ringHeight = Math.max(top - 4, 24);
+export function Cover({ onOpen }: { onOpen: () => void }) {
+  const { s, bottom, ringHeight } = usePageMetrics();
   const fan = 72 * s;
   const logo = 210 * s;
 
@@ -66,17 +58,15 @@ export function Cover() {
           </View>
         </View>
 
-        <View style={[styles.open, { bottom: fan * 0.55 }]}>
+        <Pressable accessibilityRole="button" onPress={onOpen} style={[styles.open, { bottom: fan * 0.55 }]}>
           <Text allowFontScaling={false} style={[styles.chevron, { fontSize: 22 * s }]}>
             ︿
           </Text>
           <Text allowFontScaling={false} style={[styles.openText, { fontSize: 17 * s }]}>
             Swipe up to open
           </Text>
-        </View>
+        </Pressable>
       </View>
-
-      <Rings height={ringHeight} />
     </LinearGradient>
   );
 }

@@ -1,13 +1,13 @@
 import { View } from 'react-native';
 
-import { Cover } from '@/components/cover/cover';
+import { Book } from '@/components/book/book';
 import { useImmersive } from '@/hooks/use-immersive';
 
-export default function CoverScreen() {
+export default function BookScreen() {
   const showBars = useImmersive();
   return (
     <View style={{ flex: 1 }} onTouchStart={showBars}>
-      <Cover />
+      <Book />
     </View>
   );
 }
