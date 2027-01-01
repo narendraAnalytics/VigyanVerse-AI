@@ -1,0 +1,15 @@
+/* The Home banner pop-up. NOT in a Tailwind layer (see frontend/CLAUDE.md Rules). Every class is cp-*. */
+@media all {
+  .cp-box { position: fixed; inset: 0; margin: auto; width: min(1060px, 96vw, calc((100dvh - 120px) * 2)); height: fit-content; max-width: none; max-height: calc(100dvh - 16px); padding: 0; border: 0; border-radius: 18px; overflow: hidden auto; background: #fff3d6; box-shadow: 0 0 0 4px #ffb020, 0 34px 60px -18px rgba(20, 10, 5, 0.8); animation: cp-in 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .cp-box::backdrop { background: rgba(30, 16, 10, 0.66); backdrop-filter: blur(3px); }
+  .cp-pic { display: block; width: 100%; height: auto; }
+  .cp-row { display: flex; justify-content: center; padding: 12px; }
+  .cp-go { display: inline-flex; align-items: center; gap: 10px; padding: 10px 26px; border-radius: 99px; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: #fff3c4; background: #2b6a1c; box-shadow: 0 5px 0 #173d0d; animation: cp-pulse 1.8s ease-in-out infinite; }
+  .cp-go svg { width: 20px; height: 20px; animation: cp-arrow 0.9s ease-in-out infinite alternate; } .cp-go:hover { background: #358022; }
+  .cp-x { position: absolute; bottom: 16px; right: 14px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 99px; cursor: pointer; background: #ffe9a8; color: #7a1734; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+  .cp-go:focus-visible, .cp-x:focus-visible { outline: 3px solid #f4a620; outline-offset: 3px; }
+  @keyframes cp-in { from { opacity: 0; transform: translateY(30px) scale(0.92); } }
+  @keyframes cp-pulse { 50% { transform: scale(1.06); } }
+  @keyframes cp-arrow { to { transform: translateX(5px); } }
+  @media (prefers-reduced-motion: reduce) { .cp-box, .cp-go, .cp-go svg { animation: none; } }
+}

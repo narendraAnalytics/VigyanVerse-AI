@@ -23,6 +23,7 @@ import { linkCursor } from '@/lib/cursors';
 import { useStore } from '@/lib/store';
 import { decideIntroVideo, introVideo } from '@/lib/intro-video';
 import { IntroPlayer } from '@/components/intro/IntroPlayer';
+import { ChoicePopup } from '@/components/civic/ChoicePopup';
 import { LibraryWalk } from '@/components/library/LibraryWalk';
 import { EdgeTabs } from '@/components/library/LibraryTab';
 import { StaffDoor } from '@/components/teacher/StaffDoor';
@@ -338,6 +339,8 @@ export function BookShell() {
       <StaffDoor />
       {/* the home-page intro video: once per device, and again from the Home page button */}
       <IntroPlayer />
+      {/* the Civic Sense banner on Home, once per visit, after the video and the cover */}
+      <ChoicePopup ready={current === 'home' && intro === 'done' && introVid.decided && !introVid.open} />
       <LibraryWalk />
     </LayoutProvider>
   );
