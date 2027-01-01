@@ -54,7 +54,7 @@ function Round({ again }: { again: () => void }) {
           {hud.step === 'sort' && <Meter name="Sorted" n={hud.sorted} of={LITTER.length} />}
           {hud.step === 'wall' && <Meter name="Clean" n={Math.round(hud.wall * 100)} of={100} unit="%" />}
           {hud.step === 'drain' && <Meter name="Pulled out" n={hud.clumps} of={5} />}
-          {hud.step === 'corner' && <Meter name="In the corner" n={hud.placed.length} of={3} />}
+          {hud.step === 'corner' && <Meter name="Chosen for tonight" n={hud.placed.length - hud.spent.length} of={3} />}
           {hud.step === 'corner' && hud.bags !== null && <p className="cy-bags">Bags last night: <b>{hud.bags}</b></p>}
         </section>
       )}

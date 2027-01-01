@@ -5,9 +5,10 @@
 // Owner 2026-12-30: no white, black or blue letters here.
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clsx } from 'clsx';
-import { ArrowLeft, Car, HandHeart, Lock, Play, Recycle, ShoppingBasket, Star, TrafficCone, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Car, HandHeart, Lock, Play, Recycle, ShoppingBasket, Star, TrafficCone, X, type LucideIcon } from 'lucide-react';
 import { usePreview } from '@/components/book/page-context';
 import { CIVIC, type CivicIcon } from '@/lib/civic-copy';
 import { StudentGate } from '@/components/sections/Gate';
@@ -71,13 +72,13 @@ export function CivicLeft() {
 /** The page of one game: its picture, Play, how to play and the keys. */
 function GamePage({ id }: { id: keyof typeof GAMES }) {
   const preview = usePreview(), auth = useAuth(), { playing, best, door, failed } = useStore(cellRescue), cover = useRef<HTMLImageElement>(null);
-  const ready = !auth.loading && !!auth.user && nextSetupStep(auth) === null && auth.profile?.role === 'student', canPlay = ready || forAll(id), uid = auth.user?.id, b = best[id], { words: game, cover: picture, How, Keys, Screen } = GAMES[id];
+  const ready = !auth.loading && !!auth.user && nextSetupStep(auth) === null && auth.profile?.role === 'student', canPlay = ready || forAll(id), uid = auth.user?.id, b = best[id], { words: game, cover: picture, How, Keys, Screen } = GAMES[id], [ask, setAsk] = useState(false);
   useEffect(() => { if (ready && uid) loadCellRescue(uid); }, [ready, uid]);
   // Play in the list: this page slides in, then the game opens through its picture, the same way as the Play button on the picture
   const { go } = useStore(civicPage);
   useEffect(() => {
     if (preview || !go || auth.loading) return;
-    if (!canPlay) { civicPage.set({ go: false }); return; }
+    if (!canPlay) { civicPage.set({ go: false }); setAsk(true); return; }
     let gone = false; const img = cover.current, pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
     img?.scrollIntoView({ block: 'nearest' });
     void Promise.all([pause(520), Promise.race([img?.decode().catch(() => {}), pause(1500)])]).then(() => { if (gone) return; civicPage.set({ go: false }); if (cover.current) openGame(doorFrom(cover.current)); });
@@ -90,14 +91,37 @@ function GamePage({ id }: { id: keyof typeof GAMES }) {
       <p className="cv-what">{game.story}</p>
       <div className="cr-cover cv-game">
         <Image ref={cover} src={picture} alt={game.alt} fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" />
-        {(canPlay || preview) && <button type="button" className="cr-play" onPointerEnter={() => { if (!preview) fetchGame(id).catch(() => {}); }} onClick={() => { if (!preview && cover.current) openGame(doorFrom(cover.current)); }}><Play aria-hidden /> Play</button>}
+        {(canPlay || preview || !auth.loading) && <button type="button" className="cr-play" onPointerEnter={() => { if (!preview && canPlay) fetchGame(id).catch(() => {}); }} onClick={() => { if (preview) return; if (!canPlay) setAsk(true); else if (cover.current) openGame(doorFrom(cover.current)); }}><Play aria-hidden /> Play</button>}
       </div>
       {failed && <p role="alert" className="cv-what">The game could not load. Check your internet and press Play again.</p>}
       {canPlay || preview ? <p>{game.facts} {b && <b className="cv-best">Your best: {b.stars} of 3 stars.</b>}</p> : <StudentGate what={`the game ${game.name}`}>{null}</StudentGate>}
       <section><h2 className="cv-head">How to play</h2><How /><Keys /></section>
+      {!preview && !canPlay && ask && <AskSignIn id={id} step={nextSetupStep(auth)} close={() => setAsk(false)} />}
       {!preview && canPlay && playing && <Screen />}
       {!preview && canPlay && door && <Doorway door={door} mission={id} picture={picture} />}
     </div>
+  );
+}
+
+/** Play without a sign-in (owner 2027-01-01): a pop-up over the page says what is missing. Games 1 and 2 never come here. */
+function AskSignIn({ id, step, close }: { id: keyof typeof GAMES; step: string | null; close: () => void }) {
+  const box = useRef<HTMLDialogElement>(null), { words, cover } = GAMES[id], colour = CIVIC.games.find((g) => g.mission === id)?.colour;
+  useEffect(() => { const d = box.current; if (d && !d.open) d.showModal(); }, []); // showModal: the page behind is asleep, Esc closes, the focus goes back
+  const [title, text] = step === '/sign-in' ? ['Sign in to play', `${words.name} is free. Sign in with your own account, and your stars are kept for you.`] : step === '/onboarding' ? ['One step is missing', 'First fill in your bookplate. Then the game is open for you.'] : ['For student accounts', `${words.name} can be played with a student account.`];
+  return (
+    <dialog ref={box} className="cv-ask" aria-labelledby="cv-ask-title" style={{ '--cv-c': colour } as CSSProperties} onClose={close} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+      <div className="cv-ask-in">
+        <div className="cv-ask-pic"><Image src={cover} alt="" fill sizes="(min-width: 1024px) 46rem, 100vw" className="object-cover" loading="eager" /><span className="cv-plate"><Lock aria-hidden /></span></div>
+        <h2 id="cv-ask-title">{title}</h2>
+        <p>{text}</p>
+        <div className="cv-ask-row">
+          {step === '/sign-in' && <><Link href="/sign-in" className="cv-ask-main">Sign in</Link><Link href="/sign-up" className="cv-ask-other">Create an account</Link></>}
+          {step === '/onboarding' && <Link href="/onboarding" className="cv-ask-main">Fill in my bookplate</Link>}
+        </div>
+        {step === '/sign-in' && <p className="cv-ask-free">No account yet? {CIVIC.city.name} and {CIVIC.road.name} open without a sign-in.</p>}
+        <button type="button" className="cv-ask-x" aria-label="Close" onClick={() => box.current?.close()}><X aria-hidden /></button>
+      </div>
+    </dialog>
   );
 }
 

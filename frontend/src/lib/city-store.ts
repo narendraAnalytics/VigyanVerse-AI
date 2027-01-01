@@ -82,7 +82,7 @@ export const CITY_LINE = {
   truck: 'The truck is here. Look how fast it goes when the waste is sorted.',
   watch: 'The lane is clean. But this corner gets dirty again and again. Hide with me tonight, and listen.',
   corner: 'You heard them. Now choose three things for the corner, and we will see what happens at night.',
-  again: 'Better, but some still came. Listen to them, and change what did not help.',
+  again: 'Some still came. What did not help stays where you put it. Listen to them, and add something else.',
   won: 'Not one bag! You did not only clean the corner, you changed the reasons.',
 };
 
@@ -93,7 +93,7 @@ export interface CityHud {
   line: string;
   collected: number; sorted: number; /** 0 to 1 */ wall: number; clumps: number;
   /** the thing in the hand */ item: string | null;
-  placed: FixId[]; night: number; bags: number | null;
+  placed: FixId[]; /** of these: what did not help last night. It stays in the corner and does not count any more */ spent: FixId[]; night: number; bags: number | null;
   tongs: boolean; /** the tool in the hand */ held: 'tongs' | 'brush' | 'hook' | null;
   prompt: string | null;
   /** 0 to 1 while Space is held for a pull */ pull: number;
@@ -101,7 +101,7 @@ export interface CityHud {
   seconds: number; wrong: number; stars: number; muted: boolean;
 }
 export const NEW_CITY: CityHud = {
-  phase: 'intro', step: 'collect', film: null, line: CITY_LINE.collect, collected: 0, sorted: 0, wall: 0, clumps: 0, item: null, placed: [], night: 0, bags: null,
+  phase: 'intro', step: 'collect', film: null, line: CITY_LINE.collect, collected: 0, sorted: 0, wall: 0, clumps: 0, item: null, placed: [], spent: [], night: 0, bags: null,
   tongs: false, held: null, prompt: null, pull: 0, note: null, seconds: 0, wrong: 0, stars: 0, muted: false,
 };
 export const cityHud = createStore<CityHud>(NEW_CITY);

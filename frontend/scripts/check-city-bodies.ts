@@ -60,8 +60,11 @@ for (const [tall, shorts] of [[1.58, true], [1.75, false]] as const) for (const 
 // 6. the bags of the night: with every choice of three things, no bag lies in a thing, on another bag or where the visitors walk
 {
   const eng = readFileSync('src/components/civic/city/engine.ts', 'utf8'), night = [...eng.match(/const NIGHT: Why\[\] = \[(.*?)\]/)![1].matchAll(/'(\w+)'/g)].map((m) => m[1] as Why), all: FixId[] = ['fine', 'lamp', 'bigbin', 'times', 'garden']; let n = 0; assert.equal(night.length, 6);
-  for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) for (let c = b + 1; c < 5; c++) {
-    const placed = [all[a], all[b], all[c]], things = thingsAt(placed), bags: { x: number; z: number }[] = []; let full = !placed.includes('bigbin');
+  // every choice of three, and the second night: what did not help stays in the corner beside two that do
+  const sets: FixId[][] = []; for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) for (let c = b + 1; c < 5; c++) sets.push([all[a], all[b], all[c]]); const good: FixId[] = ['lamp', 'times', 'garden']; for (const g of good) sets.push(['fine', 'bigbin', ...good.filter((q) => q !== g)]);
+  for (const w of ['dark', 'truck', 'ugly']) assert.ok(night.filter((q) => q === w).length > 1, `${w}: the big bin alone must not win`);
+  for (const placed of sets) {
+    const things = thingsAt(placed), bags: { x: number; z: number }[] = []; let full = !placed.includes('bigbin');
     night.forEach((w, i) => { if (placed.includes(WHY[w].by)) return; if (!full) { full = true; return; } const s = nightSpot(i, things, bags), name = `${placed.join(' + ')}, bag ${i}`; for (const t of things) assert.ok(Math.abs(s.x - t.x) >= t.w / 2 + BAG - 1e-6 || Math.abs(s.z - t.z) >= t.d / 2 + BAG - 1e-6, `${name} lies in a thing`); for (const o of bags) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) > BAG * 2 - 0.03, `${name} lies on a bag`); assert.ok(s.z + BAG <= -2.7 - BODY + 0.05, `${name} lies in the way`); bags.push(s); n++; });
   }
   console.log('bags of the night:', n, 'checked');

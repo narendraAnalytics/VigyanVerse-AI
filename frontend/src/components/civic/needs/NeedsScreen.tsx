@@ -46,7 +46,7 @@ function Round({ again }: { again: () => void }) {
       <div ref={host} className="cr-host" />
       <div className="cr-vignette" aria-hidden />
       {inPlay && <div key={hud.step} className="rd-cut" aria-hidden />}
-      <div ref={prompt} className={clsx('cr-prompt nw-prompt', hud.prompt && hud.phase === 'play' && 'is-on')} aria-hidden><kbd className={clsx('cr-cap', down.has('Space') && 'is-down')}>Space</kbd><span>{hud.prompt}</span>{hud.prompt2 && <><kbd className={clsx('cr-cap', down.has('KeyF') && 'is-down')}>F</kbd><span>{hud.prompt2}</span></>}</div>
+      <div ref={prompt} className={clsx('cr-prompt nw-prompt', hud.prompt && hud.phase === 'play' && 'is-on')} aria-hidden>{hud.done ? <i className="nw-done"><Check /></i> : <kbd className={clsx('cr-cap', down.has('Space') && 'is-down')}>Space</kbd>}<span>{hud.prompt}</span>{hud.prompt2 && <><kbd className={clsx('cr-cap', down.has('KeyF') && 'is-down')}>F</kbd><span>{hud.prompt2}</span></>}</div>
 
       {hud.phase === 'intro' && <div className="cr-title cy-title"><h2>Needs vs Wants</h2><p className="cr-title-line">School opens on Monday, and the purse is in your hand.</p><p className="cr-title-skip">Press any game key to begin</p></div>}
 
@@ -118,7 +118,7 @@ function Keys({ hud, down, press }: { hud: NeedsHud; down: ReadonlySet<string>; 
   return (
     <div className="cr-bottom cy-bottom rd-bottom nw-keys"><div className="cr-keys">
       <div className="cr-wasd" aria-label="W A S D or the arrow keys: walk">{[['W', 'KeyW', 'ArrowUp'], ['A', 'KeyA', 'ArrowLeft'], ['S', 'KeyS', 'ArrowDown'], ['D', 'KeyD', 'ArrowRight']].map(([k, a, b]) => <kbd key={k} className={clsx('cr-cap rd-key', `cr-${k.toLowerCase()}`, on(a, b) && 'is-down')} {...hold(a)}>{k}</kbd>)}</div><span className="cr-key-name">Walk</span>
-      <button type="button" className="cr-key rd-key" {...hold('Space')}><kbd className={clsx('cr-cap cr-cap-wide', on('Space') && 'is-down', hud.prompt && 'is-ready')}>Space</kbd><span>Do it</span></button>
+      <button type="button" className="cr-key rd-key" {...hold('Space')}><kbd className={clsx('cr-cap cr-cap-wide', on('Space') && 'is-down', hud.prompt && !hud.done && 'is-ready')}>Space</kbd><span>Do it</span></button>
       <button type="button" className="cr-key rd-key" {...hold('KeyF')}><kbd className={clsx('cr-cap', on('KeyF') && 'is-down', hud.prompt2 && 'is-ready')}>F</kbd><span>Later list</span></button>
     </div></div>
   );

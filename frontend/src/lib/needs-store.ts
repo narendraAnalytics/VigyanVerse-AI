@@ -51,10 +51,10 @@ export const MONDAY: Record<Need, { yes: string; no: string }> = {
   books: { yes: 'New notebooks, first page, first line. The year can begin.', no: 'The first lesson starts soon, and there is no empty page to write on.' },
 };
 export interface NeedsHud {
-  phase: 'intro' | 'play' | 'paused' | 'won' | 'broken'; step: NeedsStep; /** a little film: no walking, Enter skips it */ film: string | null; line: string; prompt: string | null; /** what F does here */ prompt2: string | null;
+  phase: 'intro' | 'play' | 'paused' | 'won' | 'broken'; step: NeedsStep; /** a little film: no walking, Enter skips it */ film: string | null; line: string; prompt: string | null; /** what F does here */ prompt2: string | null; /** `prompt` only tells him that this is done: no key */ done: boolean;
   note: { id: number; tone: 'good' | 'wrong' | 'info'; text: string; fact?: NeedsFact } | null; says: { who: string; text: string } | null;
   money: number; seen: LookId[]; bought: GoodId[]; later: GoodId[]; missing: Need[]; ready: boolean; wish: GoodId | null; seconds: number; stars: number; muted: boolean;
 }
-export const NEW_NEEDS: NeedsHud = { phase: 'intro', step: 'home', film: null, line: NEEDS_LINE.home, prompt: null, prompt2: null, note: null, says: null, money: PURSE, seen: [], bought: [], later: [], missing: [], ready: false, wish: null, seconds: 0, stars: 0, muted: false };
+export const NEW_NEEDS: NeedsHud = { phase: 'intro', step: 'home', film: null, line: NEEDS_LINE.home, prompt: null, prompt2: null, done: false, note: null, says: null, money: PURSE, seen: [], bought: [], later: [], missing: [], ready: false, wish: null, seconds: 0, stars: 0, muted: false };
 export const needsHud = createStore<NeedsHud>(NEW_NEEDS);
 onStudentChange(() => needsHud.reset());

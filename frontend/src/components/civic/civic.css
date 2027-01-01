@@ -54,6 +54,17 @@
   .cv-in > * { animation: cv-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both; } .cv-in > .cv-game { animation-name: cv-pic; } @keyframes cv-in { from { opacity: 0; transform: translateY(14px); } } @keyframes cv-pic { from { opacity: 0; transform: translateY(26px) scale(0.93); } }
   .cv-stars { display: inline-flex; gap: 2px; color: #b8791a; } .cv-stars svg { width: 15px; height: 15px; } .cv-stars .is-on { fill: #ffc21f; } .cv-back { justify-self: start; margin: 0; color: var(--cv-maroon); } .cv-game { background: #efab35; } .cv-game .cr-play { background: #ffd23e; color: #7a1734; } .cv-best { color: var(--cv-green); }
 
+  /* Play without a sign-in: the pop-up */
+  .cv-page > .cv-ask { position: fixed; inset: 0; margin: auto; width: min(430px, calc(100vw - 28px)); height: fit-content; max-height: calc(100dvh - 28px); padding: 0; border: 0; border-radius: 22px; overflow: hidden auto; background: #fff3d6; color: var(--cv-cocoa); box-shadow: 0 0 0 4px var(--cv-c), 0 0 0 7px #ffd968, 0 34px 60px -18px rgba(40, 18, 8, 0.8); animation: cv-ask 0.42s cubic-bezier(0.3, 1.45, 0.5, 1) both; }
+  .cv-ask::backdrop { background: rgba(62, 26, 12, 0.62); backdrop-filter: blur(3px); animation: cv-dim 0.25s ease-out both; } @keyframes cv-ask { from { opacity: 0; transform: translateY(26px) scale(0.92); } } @keyframes cv-dim { from { opacity: 0; } }
+  .cv-ask-in { position: relative; display: grid; justify-items: center; gap: 9px; padding-bottom: 22px; text-align: center; } .cv-ask-in > p, .cv-ask-in > h2 { padding: 0 26px; }
+  .cv-ask-pic { position: relative; width: 100%; aspect-ratio: 2.35 / 1; margin-bottom: 30px; background: #efab35; } .cv-ask-pic .cv-plate { position: absolute; left: 50%; bottom: -25px; margin-left: -25px; }
+  .cv-ask h2 { font-family: var(--cv-font), var(--font-display); font-weight: 400; font-size: 2.1rem; line-height: 1; color: var(--cv-maroon); }
+  .cv-ask-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 11px; padding: 6px 20px 3px; } .cv-ask-row a { padding: 9px 22px; border-radius: 99px; font-family: var(--font-display); font-weight: 600; font-size: 1.06rem; transition: transform 0.16s; } .cv-ask-row a:hover { transform: translateY(-2px); }
+  .cv-ask-main { background: var(--cv-c); color: #ffe9a8; box-shadow: 0 4px 0 color-mix(in srgb, var(--cv-c) 62%, #2a0c12); } .cv-ask-other { color: var(--cv-maroon); box-shadow: inset 0 0 0 2px var(--cv-maroon); }
+  .cv-ask-free { font-size: 0.89rem; color: var(--cv-green); } .cv-ask-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 99px; cursor: pointer; background: #ffe9a8; color: var(--cv-maroon); } .cv-ask-x svg { width: 19px; height: 19px; }
+  .cv-ask a:focus-visible, .cv-ask-x:focus-visible { outline: 3px solid #f4a620; outline-offset: 3px; } @media (prefers-reduced-motion: reduce) { .cv-page > .cv-ask, .cv-ask::backdrop { animation: none; } }
+
   @media (max-width: 640px) {
     .cv-cover { aspect-ratio: 1.6 / 1; } .cv-cover p { left: 15px; width: 62%; }
     .cv-games li { grid-template-columns: 46px 1fr; gap: 4px 12px; padding-right: 0; } .cv-plate { width: 46px; height: 46px; grid-row: 1 / span 2; } .cv-state, .cv-go { grid-column: 2; justify-self: start; } .cv-go { grid-auto-flow: column; align-items: center; gap: 12px; margin-top: 5px; }

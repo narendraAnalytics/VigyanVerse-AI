@@ -34,7 +34,7 @@ export class CityEngine {
   private lane!: Lane; private wall!: SchoolWall; private drain!: Drain; private me!: Person; private sackOn = true; private crowd!: Crowd; private shop!: Shop; private hint = false; private cawIn = 3; private truck!: Truck; private pup!: ReturnType<typeof dog>;
   private readonly people: Person[] = []; private readonly walkers: Person[] = []; private readonly crews: Person[] = []; private readonly night: Person[] = []; private readonly crows: Crow[] = []; private readonly bins: Bin[] = [];
   private readonly bits = new Map<LitterId, THREE.Mesh>(); private readonly gone = new Set<LitterId>(); private readonly tools = new Map<ToolId, THREE.Mesh>(); private held: ToolId | null = null;
-  private queue: Litter[] = []; private flying = false; private readonly fixes = new Map<FixId, THREE.Group>(); private carry: FixId | null = null; private clump = -1; private pulled = 0; private pull = 0; /** what lies on the cart, in the order it came */ private readonly load: number[] = []; private readonly loose: { i: number; t: number }[] = [];
+  private queue: Litter[] = []; private flying = false; private readonly fixes = new Map<FixId, THREE.Group>(); private carry: FixId | null = null; /** “It did not help” over a thing in the corner */ private readonly tags: THREE.Sprite[] = []; private clump = -1; private pulled = 0; private pull = 0; /** what lies on the cart, in the order it came */ private readonly load: number[] = []; private readonly loose: { i: number; t: number }[] = [];
   private readonly bubbles = new Map<string, THREE.SpriteMaterial>(); private heap: THREE.Mesh[] = []; private art!: THREE.Mesh; private readonly halo: THREE.Mesh; private readonly arrow: THREE.Mesh; private shadowMap!: THREE.Texture;
   private readonly pos = V(-7.4, 0, 1.6); private speed = 0; private readonly keys = new Set<string>(); private pointer: { x: number; y: number } | null = null; private readonly ray = new THREE.Raycaster();
   private readonly eye = V(-34, 32, 48); private readonly look = V(6, 7, -14); private shot: { eye: THREE.Vector3; look: THREE.Vector3; k?: number } | null = null; private intro = 0; private sway = V();
@@ -249,7 +249,7 @@ export class CityEngine {
     this.crews.forEach((c) => { c.root.visible = false; }); this.tween(1.5, (k) => { t.position.x = lerp(stop, -48, k * k); }); yield 1.55; t.visible = false; this.sound.near = 0;
   }
   private *nightFilm(first: boolean): Script {
-    const { placed, night } = cityHud.get(); cityHud.set({ film: first ? 'Night. Listen to them.' : `Night ${night + 1}`, step: 'corner', line: first ? CITY_LINE.watch : 'Shh. Let us see if it works.', bags: null, note: null, prompt: null }); this.clearHeap(); this.sound.morning = false;
+    const { placed, spent, night } = cityHud.get(); this.tags.forEach((s) => { s.visible = false; }); cityHud.set({ film: first ? 'Night. Listen to them.' : `Night ${night + 1}`, step: 'corner', line: first ? CITY_LINE.watch : 'Shh. Let us see if it works.', bags: null, note: null, prompt: null }); this.clearHeap(); this.sound.morning = false;
     this.pos.set(-15.4, 0, 3.4); this.me.root.rotation.y = -1.9; this.shot = { eye: V(-21.6, 3.1, 7.6), look: V(-22.4, 2, -4), k: 1.8 }; this.lane.mood('night', false, 2.4); yield 2.8;
     let bags = 0, inBin = 0; const ground: { x: number; z: number }[] = [], has = (id: FixId) => placed.includes(id);
     for (let i = 0; i < NIGHT.length; i++) {
@@ -263,10 +263,10 @@ export class CityEngine {
     }
     yield NIGHT_END - NIGHT_GAP + 0.4; this.lane.mood('morning', false, 2.2); this.sound.morning = true; yield 2.4; yield* this.fetchBags();
     if (first) { cityHud.set({ film: null, line: CITY_LINE.corner }); FIX_IDS.forEach((id, i) => { const g = this.fixes.get(id)!; g.visible = true; this.tween(0.35 + i * 0.12, (k) => g.scale.setScalar(Math.max(0.01, spring(k)))); }); this.shot = null; this.say('info', 'Six bags in one night, and each of them had a reason. The truck took them, but tonight they come back.'); return; }
-    const bad = placed.filter((id) => FIXES[id].useless); cityHud.set({ night: night + 1, bags });
+    const bad = placed.filter((id) => FIXES[id].useless && !spent.includes(id)); cityHud.set({ night: night + 1, bags });
     if (!bags) { yield* this.wonFilm(); return; }
-    this.sound.wrong(); this.say('wrong', bad.length ? bad.map((id) => FIXES[id].useless).join(' ') : 'Somebody still had a reason to come.'); cityHud.set((h) => ({ wrong: h.wrong + bad.length, film: null, line: CITY_LINE.again, placed: h.placed.filter((id) => !FIXES[id].useless) }));
-    for (const id of bad) { const g = this.fixes.get(id)!; this.tween(0.3, (k) => g.scale.setScalar(Math.max(0.01, 1 - k)), () => { g.position.set(-26.6 + FIX_IDS.indexOf(id) * 2.05, 0, 1.7); g.rotation.set(0, 0, 0); this.tween(0.4, (k) => g.scale.setScalar(Math.max(0.01, spring(k)))); }); } this.shot = null; this.renderer.shadowMap.needsUpdate = true;
+    this.sound.wrong(); this.say('wrong', bad.length ? bad.map((id) => FIXES[id].useless).join(' ') : 'Somebody still had a reason to come.'); cityHud.set((h) => ({ wrong: h.wrong + bad.length, film: null, line: CITY_LINE.again, spent: [...h.spent, ...bad] }));
+    for (const id of bad) { const s = new THREE.Sprite(this.bubble('It did not help', false)); s.renderOrder = 20; s.position.set(CORNER.x + PLACE[id][0], id === 'bigbin' ? 2.05 : 2.4, CORNER.z + PLACE[id][1]); this.lane.scene.add(s); this.tags.push(s); this.tween(0.5, (k) => { const q = Math.max(0.01, spring(k)); s.scale.set(1.9 * q, 0.654 * q, 1); }); } this.tags.forEach((s) => { s.visible = true; }); this.shot = null; this.renderer.shadowMap.needsUpdate = true;
   }
   private *wonFilm(): Script {
     cityHud.set({ film: 'Not one bag', line: CITY_LINE.won }); this.sound.win(); this.sound.near = 0.5; this.shot = { eye: V(-22, 3.4, 9), look: V(-22.6, 1.9, -4), k: 1.4 }; FIX_IDS.forEach((id) => { if (!cityHud.get().placed.includes(id)) this.fixes.get(id)!.visible = false; }); this.pos.set(-23.2, 0, -0.7); this.me.root.rotation.y = 0; this.pose = 'wave';
@@ -290,7 +290,7 @@ export class CityEngine {
       const k = smooth(j.t / 0.75); this.lift = j.put ? 1 - k : k; this.me.bend = bendAt(h, this.lift); if (k < 1) return; if (!j.put) { this.job = null; return; }
       const at = V(CORNER.x + PLACE[j.id][0], 0.2, CORNER.z + PLACE[j.id][1]); g.position.copy(at); g.rotation.set(0, 0, 0); this.carry = null; this.sound.thud(); this.burst(at.setY(0.3), ['#d9c39a', '#ffe27a', '#fff6d8'], 14, 1.6); this.renderer.shadowMap.needsUpdate = true; if (j.id === 'garden') { this.art.visible = true; this.tween(0.7, (q) => { (this.art.material as THREE.MeshLambertMaterial).opacity = q; }); } next('let go'); return;
     }
-    const k = smooth(j.t / 0.35); this.grip = 1 - k; this.me.bend = h.bend * (1 - k); if (k < 1) return; this.job = null; const placed = [...cityHud.get().placed, j.id]; cityHud.set({ placed }); if (placed.length === 3) { this.busy = 1; this.tween(0.6, () => {}, () => this.run(this.nightFilm(false))); }
+    const k = smooth(j.t / 0.35); this.grip = 1 - k; this.me.bend = h.bend * (1 - k); if (k < 1) return; this.job = null; const placed = [...cityHud.get().placed, j.id]; cityHud.set({ placed }); if (placed.length - cityHud.get().spent.length === 3) { this.busy = 1; this.tween(0.6, () => {}, () => this.run(this.nightFilm(false))); }
   }
   /** What he carries is in front of him, and his hands are on it. */
   private holding(dt: number): void {
