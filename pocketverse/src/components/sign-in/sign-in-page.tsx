@@ -10,7 +10,7 @@ import { Rings } from '@/components/cover/rings';
 import { Row } from '@/components/home/ruled';
 import { Bindu } from '@/components/mascot/bindu';
 import { BookColors, BookFonts } from '@/constants/book';
-import { nudge, tap } from '@/lib/feel';
+import { key, nudge, tap } from '@/lib/feel';
 import { signInWithGoogle } from '@/lib/google-sign-in';
 import { supabase } from '@/lib/supabase';
 
@@ -131,7 +131,7 @@ export function SignInPage() {
           <TextInput
             accessibilityLabel="Email"
             value={email}
-            onChangeText={(t) => { setEmail(t); setNote(null); }}
+            onChangeText={(t) => { key(); setEmail(t); setNote(null); }}
             placeholder="you@example.com"
             placeholderTextColor="rgba(90,52,18,0.4)"
             keyboardType="email-address"
@@ -150,7 +150,7 @@ export function SignInPage() {
             <TextInput
               accessibilityLabel="Password"
               value={password}
-              onChangeText={(t) => { setPassword(t); setNote(null); }}
+              onChangeText={(t) => { key(); setPassword(t); setNote(null); }}
               secureTextEntry={!shown}
               autoCapitalize="none"
               autoCorrect={false}
