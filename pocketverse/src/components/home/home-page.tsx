@@ -1,9 +1,13 @@
+import { router } from 'expo-router';
 import { Atom, FlaskConical, HeartHandshake, Leaf } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { Row } from '@/components/home/ruled';
 import { BookColors, BookFonts } from '@/constants/book';
+import { tap } from '@/lib/feel';
+import { supabase } from '@/lib/supabase';
+import { useFirstName, useSignedIn } from '@/lib/use-signed-in';
 
 const SUBJECTS = [
   { name: 'Physics', color: '#b85c12', Icon: Atom },
@@ -16,6 +20,8 @@ const SUBJECTS = [
 export function HomePage({ onBack }: { onBack: () => void }) {
   const { height, s, bottom, ringHeight } = usePageMetrics();
   const line = Math.round(38 * s);
+  const signedIn = useSignedIn();
+  const name = useFirstName();
   const top = ringHeight + 92;
   const text = { allowFontScaling: false, numberOfLines: 1, adjustsFontSizeToFit: true } as const;
   const hand = (size: number) => [styles.hand, { fontSize: size * s, lineHeight: line }];
@@ -32,7 +38,7 @@ export function HomePage({ onBack }: { onBack: () => void }) {
         </Text>
       </Pressable>
       <Row line={line}>
-        <Text {...text} style={[hand(27), styles.title]}>Welcome,</Text>
+        <Text {...text} style={[hand(27), styles.title]}>{signedIn ? (name ? `Welcome back ${name},` : 'Welcome back,') : 'Welcome,'}</Text>
       </Row>
       <Row line={line}>
         <Text {...text} style={[hand(27), styles.title]}>young scientist!</Text>
@@ -60,12 +66,22 @@ export function HomePage({ onBack }: { onBack: () => void }) {
       </Row>
       <Row line={line} />
       <Row line={line} rows={2}>
-        <View style={[styles.button, { height: line * 1.4, borderRadius: line, marginBottom: line * 0.3 }]}>
-          <Text {...text} style={hand(21)}><Text style={styles.buttonText}>Sign in</Text></Text>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          // This phone only: the website stays signed in.
+          onPress={() => {
+            tap();
+            if (signedIn) void supabase.auth.signOut({ scope: 'local' });
+            else router.push('/sign-in');
+          }}
+          style={[styles.button, { height: line * 1.4, borderRadius: line, marginBottom: line * 0.3 }]}>
+          <Text {...text} style={hand(21)}>
+            <Text style={styles.buttonText}>{signedIn ? 'Sign out' : 'Sign in'}</Text>
+          </Text>
+        </Pressable>
       </Row>
       <Row line={line}>
-        <Text {...text} style={[hand(19), styles.join]}>New here? Join us</Text>
+        <Text {...text} style={[hand(19), styles.join]}>{signedIn ? 'You are signed in' : 'New here? Join us'}</Text>
       </Row>
       <Row line={line} rows={spare || 1} />
       <View style={styles.margin} />

@@ -1,6 +1,6 @@
-import * as Haptics from 'expo-haptics';
+import { useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
@@ -10,16 +10,12 @@ import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { Cover } from '@/components/cover/cover';
 import { Rings } from '@/components/cover/rings';
 import { HomePage } from '@/components/home/home-page';
+import { tap } from '@/lib/feel';
 
 const FLICK = 800;
 // A whole turn takes this long; a cover let go part-way takes its share of it.
 const TURN_MS = 1300;
 const EDGE_SHADOW = 70;
-
-// The light tap felt when the board lands.
-const thud = () => {
-  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-};
 
 /** The top-hinged book: the cover lifts up from the rings to show the home page, and swipes back down. */
 export function Book() {
@@ -41,14 +37,20 @@ export function Book() {
       turn.set(
         withSequence(
           withTiming(0, { duration, easing: Easing.in(Easing.sin) }, (finished) => {
-            if (finished) scheduleOnRN(thud);
+            if (finished) scheduleOnRN(tap);
           }),
           withTiming(0.045, { duration: 140, easing: Easing.out(Easing.quad) }),
           withTiming(0, { duration: 160, easing: Easing.in(Easing.quad) }),
         ),
       );
     } else {
-      turn.set(withTiming(to, { duration, easing: Easing.inOut(Easing.sin) }));
+      // A tap when the cover has opened; none for a drag that only falls back.
+      const opening = to === 1 && !open;
+      turn.set(
+        withTiming(to, { duration, easing: Easing.inOut(Easing.sin) }, (finished) => {
+          if (finished && opening) scheduleOnRN(tap);
+        }),
+      );
     }
     scheduleOnRN(setOpen, to === 1);
   };
@@ -81,7 +83,8 @@ export function Book() {
   });
 
   // The phone's back button closes the page before it leaves the app.
-  useEffect(() => {
+  // Only while this screen is in front, so back on the sign-in page goes back to here.
+  useFocusEffect(() => {
     if (!open) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       settle(0);

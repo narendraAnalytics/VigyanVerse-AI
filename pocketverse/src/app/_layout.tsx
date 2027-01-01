@@ -4,15 +4,19 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { BookColors } from '@/constants/book';
+import { useImmersive } from '@/hooks/use-immersive';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ BodoniModa_500Medium_Italic, BodoniModa_600SemiBold, Kalam_400Regular, Kalam_700Bold });
   const ready = loaded || !!error;
+  const showBars = useImmersive();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -22,7 +26,14 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: BookColors.cloth } }} />
+      <KeyboardProvider>
+        <View style={{ flex: 1 }} onTouchStart={showBars}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: BookColors.cloth } }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="sign-in" options={{ animation: 'slide_from_right' }} />
+          </Stack>
+        </View>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }
