@@ -52,8 +52,7 @@ export function ForgotPage() {
       if (error && error.status !== 429) fail(noteFor(error));
       else {
         setStage('code');
-        setResent(again && !error);
-        if (error) setNote('Please wait a minute before asking for another code.');
+        setResent(again);
       }
     } catch {
       fail('Something went wrong. Please try again.');
@@ -177,7 +176,7 @@ export function ForgotPage() {
       <MainButton label="Change password" busy={busy} disabled={!ready} onPress={() => void change()} />
       <Row line={line}>
         <Pressable accessibilityRole="button" onPress={() => void send(true)}>
-          <Text allowFontScaling={false} style={[hand(16), form.link, form.centre]}>{resent ? 'Sent again' : 'Send the code again'}</Text>
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[hand(16), form.link, form.centre]}>{resent ? 'Asked again. Wait a minute.' : 'Send the code again'}</Text>
         </Pressable>
       </Row>
       <PrivacyLink />
