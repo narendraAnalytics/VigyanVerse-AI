@@ -75,7 +75,7 @@
 /* the index tabs on the book's edge (components/library/LibraryTab.tsx): small icon buttons (owner 2026-12-30: the long ones took too
    much room). The name slides out over the page on hover / focus, and once for all of them when the book opens (is-hello).
    The box itself lets clicks through to the page. */
-.lib-tabs { position: absolute; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; pointer-events: none; }
+.lib-tabs { position: absolute; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 1.1rem; margin-top: 55px; pointer-events: none; }
 .lib-tabs-out { transform: translateX(calc(42px - var(--lib-tab-pull, 0px))); }
 .lib-tab {
   --tab: #c4332b; --tab-hover: #a8261f; --tab-ink: #ede5cd; --tab-dot: #fbe6a2; --tab-dot-ink: #6b4a12;
