@@ -39,7 +39,7 @@ describe('decodeBase64', () => {
 
 describe('speakableText', () => {
   it('removes markdown and citation marks and collapses whitespace', () => {
-    expect(speakableText('**Ohm** law:\n V = I R [1, 2]  `ok`')).toBe('Ohm law: V = I R ok');
+    expect(speakableText('**Ohm** law:\n V = I R [1, 2]  `ok`')).toBe('Ohm law: V equals I R ok');
   });
   it('cuts long text at a sentence end', () => {
     const long = `${'This is a sentence. '.repeat(60)}`;
@@ -50,6 +50,27 @@ describe('speakableText', () => {
   it('cuts Telugu text at the Telugu full stop', () => {
     const t = `${'ఇది ఒక వాక్యం।'.repeat(50)}`;
     expect(speakableText(t, 100).endsWith('।')).toBe(true);
+  });
+});
+
+describe('speakableText: chemistry (owner test 2027-01-02)', () => {
+  it('says brackets in a formula, so 3 and 2 never run together as "32"', () => {
+    expect(speakableText('Put 2 in front of Pb(NO3)2.')).toBe('Put 2 in front of Pb N O 3 whole twice.');
+    expect(speakableText('2Pb(NO₃)₂')).toBe('2 Pb N O 3 whole twice');
+    expect(speakableText('Al2(SO4)3')).toBe('Al 2 S O 4 whole thrice');
+    expect(speakableText('Ca(OH)2 and (NH4)2SO4')).toBe('Ca O H whole twice and N H 4 whole twice S O 4');
+  });
+
+  it('leaves state marks and ordinary brackets alone', () => {
+    expect(speakableText('NaCl(aq) (see page 2) in part (a)')).toBe('NaCl(aq) (see page 2) in part (a)');
+  });
+
+  it('says N as nitrogen in a nitrogen formula answer', () => {
+    expect(speakableText('Pb(NO3)2: left has 1 Pb, 2 N, 6 O; 4N used.')).toContain('2 nitrogen, 6 O; 4 nitrogen used.');
+  });
+
+  it('keeps N as it is for a force', () => {
+    expect(speakableText('A force of 10 N acts on 2 kg.')).toBe('A force of 10 N acts on 2 kg.');
   });
 });
 

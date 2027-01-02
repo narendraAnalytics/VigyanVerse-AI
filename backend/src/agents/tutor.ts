@@ -31,6 +31,8 @@ export interface TutorInput {
   withExample?: boolean;
   /** "Explain more" in the app: numbered points that go further than the short answer. */
   explain?: boolean;
+  /** With explain: the answer on the screen is a worked sum, checked by code. */
+  sum?: boolean;
 }
 
 export const ModelOutput = z.object({
@@ -75,11 +77,13 @@ export const LANGUAGE_RULE: Record<Language, string> = {
 export const MAX_TOKENS = { short: 600, card: 800, detail: 1100 };
 
 const CARD_STYLE =
-  'Answer style: plain Class 10 language, key point first. Write 4 to 5 sentences (70 to 90 words) as two short paragraphs, with a blank line between them. ' +
+  'Answer style: plain Class 10 language, key point first. Write 3 to 5 sentences (at most 90 words) as one or two short paragraphs, with a blank line between paragraphs. ' +
+  'Every sentence must say something new: never say an idea again in other words and never write a summary such as "In short". ' +
   'Reply in the language the student used (English or Telugu).';
 const EXAMPLE_RULE =
   '"example": one real-life example from everyday life (home, kitchen, school, road) that shows the same idea, in 2 short sentences (25 to 35 words), in your own words. ' +
-  'It must be scientifically correct, safe for a child to see, and must not be repeated inside "answer". Use null if the question is not about science.';
+  'The example must be about the SAME idea as this question, never about another topic. Do not just reuse the objects named in the question under other names, and never pick the same kind of thing. First note the object in the question, then choose an example that is neither that object nor another word for it: vessel, pot, utensil, pan and container are all ONE kind of thing, so pick something like a roof, a statue, a gate, a coin, a plant or a playground instead, whichever truly shows the effect. ' +
+  'It must happen because of exactly the same scientific effect (a look-alike with another cause is wrong; if unsure, choose the most common textbook-style case). It must be scientifically correct, safe for a child to see, and must not be repeated inside "answer". Use null if the question is not about science.';
 const PASSAGE_CHARS = 1500;
 
 export function citationOf(h: ChunkHit): Citation {
@@ -99,8 +103,12 @@ export function formatPassages(passages: readonly ChunkHit[]): string {
 function buildSystem(input: TutorInput): string {
   return [
     'You are a friendly science tutor for a Class 10 student (CBSE / Andhra Pradesh, NCERT Science textbook).',
-    input.explain
-      ? 'The student read a short answer and tapped "Explain more": give 5 to 8 numbered points, one per line, in plain Class 10 language, that go further than a short answer: why and how it happens, step by step, and any equation or term the passages give.'
+    input.explain && input.sum
+      ? 'The student already has the worked answer to this sum on the screen and tapped "Explain more". Do not repeat its steps or work it out again. Give exactly 3 numbered points, one per line, short, in plain Class 10 language: 1. why this formula or rule is the one to use here; 2. the mistake students often make in this kind of question; 3. "Try this:" one similar question with different values, WITHOUT its answer or any working, ending with "Type it here and I will check it.". ' +
+        'These points are your own teaching, so the rule below about answering only from the passages does not limit them; set "inTextbook": true and list in "sources" the passages that give the formula or rule, if any do.'
+      : input.explain
+      ? 'The student already has a short answer on the screen (your last message in the earlier conversation) and tapped "Explain more". Every point must tell the student something that message did NOT say; a point that repeats it in other words is wrong. ' +
+        'Give 2 to 4 numbered points, one per line, each one short sentence of at most 20 words, in plain Class 10 language. Choose them from what the passages hold and that message did not say, in this order of use: a similar or opposite case; how it is stopped, controlled or used in daily life; the equation, rule or term to write in an exam; a deeper cause. Never restate the fact or reaction the student already read. Fewer points are better than a repeated one. Use only facts, rules and terms that the passages give; never add a term or a fact from memory.'
       : input.wantsDetail
       ? 'The student asked for more detail: explain step by step in up to 8 short sentences or points, still in plain Class 10 language.'
       : input.withExample ? CARD_STYLE : STYLE_RULE,
@@ -162,8 +170,17 @@ function paragraphs(text: string): string {
   return `${sentences.slice(0, half).join(' ')}\n\n${sentences.slice(half).join(' ')}`;
 }
 
+/** The student never sees the passages, but Haiku sometimes talks about them (3 of 13 answers, 2027-01-02). */
+function noPassageTalk(text: string): string {
+  const cleaned = text
+    .replace(/\b(?:according to|as (?:given |stated |shown )?in) the (?:given |provided |textbook )?passages?,?\s*(\w)/gi, (_, next: string) => next.toUpperCase())
+    .replace(/(?:\d\. )?[^.!?\n]*\b(?:the|these) (?:given |provided |textbook )?passages\b[^.!?\n]*[.!?]/gi, '')
+    .replace(/[^\S\n]{2,}/g, ' ').trim();
+  return cleaned || text;
+}
+
 /** Deterministic post-processing: citations from our passages only, label, related topic. */
-export function finalize(out: ModelOutput, input: Pick<TutorInput, 'passages' | 'language' | 'withExample'>): TutorOutput {
+export function finalize(out: ModelOutput, input: Pick<TutorInput, 'passages' | 'language' | 'withExample' | 'explain'>): TutorOutput {
   const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= input.passages.length;
   const sources = [...new Set(out.sources)];
   const kept = sources.filter(valid);
@@ -172,12 +189,15 @@ export function finalize(out: ModelOutput, input: Pick<TutorInput, 'passages' | 
   const related = !inTextbook && out.relatedPassage !== null && valid(out.relatedPassage)
     ? citationOf(input.passages[out.relatedPassage - 1]) : null;
   // Passage markers like "[1]" or "[1, 2]" are removed; the app shows citations itself.
-  const unmarked = (text: string) => text.replace(/\s*\[\s*\d+(\s*,\s*\d+)*\s*\]/g, '');
-  const answer = input.withExample ? paragraphs(unmarked(out.answer)) : unmarked(out.answer);
+  const plain = (text: string) => text.replace(/\s*\[\s*\d+(\s*,\s*\d+)*\s*\]/g, '');
+  const unmarked = input.withExample || input.explain ? (text: string) => noPassageTalk(plain(text)) : plain;
+  // "Explain more" points sometimes arrive on one line.
+  const raw = input.explain ? unmarked(out.answer).replace(/(?<=[.!?])[ \t]+(?=[2-8]\.\s)/g, '\n') : unmarked(out.answer);
+  const answer = (input.withExample ? paragraphs(raw) : raw).replace(/ \(\d{1,2}\.\d{1,2}\)/g, '');
   const example = input.withExample && out.example ? unmarked(out.example).replace(/\s+/g, ' ').trim() : '';
   return {
     // The app's card keeps the blank line between its two paragraphs.
-    answer: (input.withExample ? answer.replace(/[^\S\n]{2,}/g, ' ').replace(/\n\s*\n/g, '\n\n') : answer.replace(/\s{2,}/g, ' ')).trim(),
+    answer: (input.withExample || input.explain ? answer.replace(/[^\S\n]{2,}/g, ' ').replace(/\n\s*\n/g, '\n\n') : answer.replace(/\s{2,}/g, ' ')).trim(),
     ...(example ? { example } : {}),
     inTextbook,
     citations: inTextbook ? kept.map((n) => citationOf(input.passages[n - 1])) : [],

@@ -10,3 +10,14 @@ export function markImportant(answer: string, question: string): string {
   const pattern = new RegExp(`\\b(${words.map((w) => w.replace(/s$/, '')).join('|')})(s|es)?\\b`, 'gi');
   return answer.replace(pattern, '**$&**');
 }
+
+const ELEMENTS = '(?:He|Li|Be|Ne|Na|Mg|Al|Si|Cl|Ar|Ca|Mn|Fe|Ni|Cu|Zn|Br|Ag|Sn|Ba|Au|Hg|Pb|Cr|H|B|C|N|O|F|P|S|K|I)';
+const GROUP = `(?:${ELEMENTS}\\d*|\\((?:${ELEMENTS}\\d*)+\\)\\d*)`;
+const FORMULA = new RegExp(`(?<![A-Za-z])(\\d*)(${GROUP}+)(?![A-Za-z\\d])`, 'g');
+
+/** "4H2O" is shown as 4H₂O: the numbers inside a formula go small, the number in front stays. "R1" is left alone. */
+export const formulas = (text: string) =>
+  text.replace(FORMULA, (_, front: string, formula: string) => front + formula.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]));
+
+/** Markdown joins single lines, so maths working keeps its lines here, and "*" is written as the times sign. */
+export const written = (text: string) => formulas(text).replace(/ \* /g, ' × ').replace(/(?<!\n)\n(?!\n|\s*(?:\d+\.|-) )/g, '\n\n');

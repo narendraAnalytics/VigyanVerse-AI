@@ -1,12 +1,12 @@
 import { BookCheck, ChevronDown, ChevronUp, Flag, Lightbulb, ListPlus, Square, Volume2 } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { EnrichedMarkdownText } from 'react-native-enriched-markdown';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { BookColors, BookFonts } from '@/constants/book';
 import { tap } from '@/lib/feel';
-import { markImportant } from '@/lib/important';
+import { formulas, markImportant, written } from '@/lib/important';
 import { ncertBadges } from '@/lib/ncert-badge';
 import { listen, stopListening, useListen } from '@/lib/listen';
 import { explainMore, Message, reportAnswer, rupees, useTutor } from '@/lib/tutor';
@@ -37,8 +37,13 @@ export function Question({ text, onClose }: { text: string; onClose?: () => void
   return (
     <Animated.View entering={FadeInDown.duration(260)} style={styles.question}>
       <Pressable accessibilityRole={onClose ? 'button' : undefined} accessibilityLabel={onClose ? `Close the answer to: ${text}` : undefined} disabled={!onClose} onPress={onClose} style={styles.asked}>
-        <Text style={styles.questionText}>{text}</Text>
-        {onClose ? <ChevronUp size={16} color={QUESTION} /> : null}
+        <Text style={styles.questionText}>{formulas(text)}</Text>
+        {onClose ? (
+          <View style={styles.fold}>
+            <ChevronUp size={16} color={QUESTION} />
+            <Text style={styles.foldText}>fold</Text>
+          </View>
+        ) : null}
       </Pressable>
     </Animated.View>
   );
@@ -49,13 +54,15 @@ export function Closed({ question, answer, onOpen }: { question: string; answer:
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Open the answer to: ${question}`} onPress={onOpen} style={styles.closed}>
       <ChevronDown size={16} color={QUESTION} />
-      <Text numberOfLines={1} style={styles.closedText}>{question}</Text>
+      <Text numberOfLines={1} style={styles.closedText}>{formulas(question)}</Text>
       {ncertBadges(answer.citations).length > 0 && <BookCheck size={16} color="#2f6b2f" />}
     </Pressable>
   );
 }
 
-export function Answer({ message, question }: { message: Message; question: string }) {
+type Show = (view: ViewInstance) => void;
+
+export function Answer({ message, question, onClose, onMore }: { message: Message; question: string; onClose?: () => void; onMore: Show }) {
   const [report, setReport] = useState<'closed' | 'choose' | 'sending' | 'sent' | 'failed'>('closed');
   const badges = ncertBadges(message.citations);
 
@@ -70,7 +77,7 @@ export function Answer({ message, question }: { message: Message; question: stri
       <View style={styles.margin} />
       {message.label ? <Text style={styles.label}>{message.label}</Text> : null}
       {badges.length > 0 && <Text style={styles.heading}>From your textbook</Text>}
-      <EnrichedMarkdownText markdown={markImportant(message.text, question)} markdownStyle={MARKDOWN} selectable />
+      <EnrichedMarkdownText markdown={markImportant(written(message.text), question)} markdownStyle={MARKDOWN} selectable />
       {message.diagram ? <Text style={styles.label}>The drawing for this one is not in the app yet.</Text> : null}
       {badges.map((badge) => (
         <View key={badge} style={styles.badge}>
@@ -88,9 +95,16 @@ export function Answer({ message, question }: { message: Message; question: stri
           <Text selectable style={styles.exampleText}>{message.example}</Text>
         </View>
       ) : null}
-      <More message={message} question={question} />
+      {/* Each Listen sits under the words it reads. */}
+      <Listen message={message} />
+      <More message={message} question={question} onMore={onMore} />
       <View style={styles.foot}>
-        <Listen message={message} />
+        {onClose ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Fold this answer" hitSlop={10} onPress={onClose} style={styles.footFold}>
+            <ChevronUp size={14} color={QUESTION} />
+            <Text style={styles.flagText}>fold</Text>
+          </Pressable>
+        ) : null}
         {report === 'sent' ? (
           <Text style={styles.thanks}>Thank you, we will check it.</Text>
         ) : report === 'closed' || report === 'failed' ? (
@@ -111,20 +125,43 @@ export function Answer({ message, question }: { message: Message; question: stri
 }
 
 /** "Explain more": up to 8 points on the same card, for the price of one question. */
-function More({ message, question }: { message: Message; question: string }) {
+function More({ message, question, onMore }: { message: Message; question: string; onMore: Show }) {
   const { busy, explaining, price, balance } = useTutor();
   const [problem, setProblem] = useState<string | null>(null);
+  const [folded, setFolded] = useState(false);
+  // Only points that have just arrived move the page to themselves.
+  const arrived = useRef(false);
+  const heading = useRef<ViewInstance>(null);
   if (message.more) {
+    const badges = ncertBadges(message.more.citations);
+    const Chevron = folded ? ChevronDown : ChevronUp;
     return (
-      <View style={styles.more}>
-        <Text style={styles.heading}>Explained more</Text>
-        <EnrichedMarkdownText markdown={markImportant(message.more.text, question)} markdownStyle={MARKDOWN} selectable />
-        {ncertBadges(message.more.citations).map((badge) => (
-          <View key={badge} style={styles.badge}>
-            <BookCheck size={15} color="#2f6b2f" />
-            <Text style={styles.badgeText}>{badge}</Text>
-          </View>
-        ))}
+      <View
+        ref={heading}
+        style={styles.more}
+        onLayout={() => {
+          if (!arrived.current || !heading.current) return;
+          arrived.current = false;
+          onMore(heading.current);
+        }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={folded ? 'Open Explained more' : 'Fold Explained more'} onPress={() => { tap(); setFolded(!folded); }} style={styles.moreHead}>
+          <Chevron size={16} color={QUESTION} />
+          <Text style={styles.heading}>Explained more</Text>
+          {badges.length > 0 && !message.sum && <Text style={styles.fromBook}>From your textbook</Text>}
+        </Pressable>
+        {!folded && (
+          <Animated.View entering={FadeInDown.duration(220)} style={styles.moreBody}>
+            <EnrichedMarkdownText markdown={markImportant(written(message.more.text), question)} markdownStyle={MARKDOWN} selectable />
+            {badges.map((badge) => (
+              <View key={badge} style={styles.badge}>
+                <BookCheck size={15} color="#2f6b2f" />
+                <Text style={styles.badgeText}>{badge}</Text>
+              </View>
+            ))}
+            {/* Its own voice: its own id, so it is paid for and saved apart from the short answer. */}
+            <Listen message={{ id: `${message.id}-more`, role: 'tutor', text: message.more.text }} />
+          </Animated.View>
+        )}
       </View>
     );
   }
@@ -139,7 +176,10 @@ function More({ message, question }: { message: Message; question: string }) {
         onPress={async () => {
           tap();
           setProblem(null);
-          setProblem(await explainMore(message, question));
+          arrived.current = true;
+          const failed = await explainMore(message, question);
+          if (failed) arrived.current = false;
+          setProblem(failed);
         }}
         style={[styles.listen, styles.ask, off && !waiting && styles.off]}>
         <ListPlus size={15} color={BookColors.emerald} />
@@ -187,8 +227,14 @@ const styles = StyleSheet.create({
   exampleHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   ours: { marginLeft: 'auto', fontFamily: BookFonts.handLight, fontSize: 12, color: '#8a6200' },
   exampleText: { fontFamily: BookFonts.handLight, fontSize: 17, lineHeight: 28, color: '#5a3412' },
-  more: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(122,74,33,0.15)' },
+  more: { alignItems: 'stretch', gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(122,74,33,0.15)' },
   ask: { alignSelf: 'flex-start', marginRight: 0 },
+  moreHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  moreBody: { gap: 6 },
+  fromBook: { marginLeft: 'auto', fontFamily: BookFonts.hand, fontSize: 13, color: '#2f6b2f' },
+  footFold: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 'auto' },
+  fold: { alignItems: 'center' },
+  foldText: { fontFamily: BookFonts.handLight, fontSize: 11, color: QUESTION },
   off: { opacity: 0.45 },
   problem: { fontFamily: BookFonts.hand, fontSize: 14, color: '#a3362b' },
   questionText: { flexShrink: 1, fontFamily: BookFonts.hand, fontSize: 18, lineHeight: 28, color: QUESTION },
@@ -198,7 +244,7 @@ const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, backgroundColor: '#e3f0d5', borderWidth: 1, borderColor: 'rgba(61,122,69,0.5)' },
   badgeText: { fontFamily: BookFonts.hand, fontSize: 13, color: '#2f6b2f' },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: 'rgba(122,74,33,0.15)', paddingTop: 8 },
-  listen: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 'auto', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(31,95,91,0.45)', backgroundColor: '#fffaf0' },
+  listen: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginRight: 'auto', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(31,95,91,0.45)', backgroundColor: '#fffaf0' },
   listenText: { fontFamily: BookFonts.hand, fontSize: 14, color: BookColors.emerald },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   flagText: { fontFamily: BookFonts.handLight, fontSize: 14, color: '#7a4a21' },

@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 
 // A tutor message is one answer card: the textbook answer, then the real-life example (never from the textbook) and,
 // if asked for, "Explain more".
-export type Message = { id: string; role: 'student' | 'tutor'; text: string; citations?: Citation[]; label?: string | null; diagram?: boolean; example?: string | null; canExplain?: boolean; more?: { text: string; citations?: Citation[] } };
+export type Message = { id: string; role: 'student' | 'tutor'; text: string; citations?: Citation[]; label?: string | null; diagram?: boolean; example?: string | null; canExplain?: boolean; sum?: boolean; more?: { text: string; citations?: Citation[] } };
 export type Chat = { id: string; title: string | null };
 
 const start = {
@@ -52,10 +52,13 @@ const clean = (text: string) => text.replace(/[\uE000-\uF8FF]/g, '').replace(/[ 
 const shownLabel = (label?: string | null) => (label && !/not from your class 10/i.test(label) ? label : null);
 let local = 0;
 
-type Meta = { diagram?: unknown; label?: string; example?: string; inTextbook?: boolean; explain?: boolean };
+type Meta = { type?: string; diagram?: unknown; label?: string; example?: string; inTextbook?: boolean; explain?: boolean };
 type Reply = { messageId?: number; reply: string; citations?: Citation[]; label?: string; meta?: Meta; conversationId?: string };
-// Only an answer from the AI tutor says whether it was in the textbook: greetings and numericals cannot be explained more.
-const extras = (meta?: Meta | null) => ({ diagram: !!meta?.diagram, example: meta?.example ? clean(meta.example) : null, canExplain: typeof meta?.inTextbook === 'boolean' });
+// A tutor answer says whether it was in the textbook; a sum says its type. Greetings have neither: nothing to explain.
+const extras = (meta?: Meta | null) => {
+  const sum = meta?.type === 'numeric' || meta?.type === 'balance';
+  return { diagram: !!meta?.diagram, example: meta?.example ? clean(meta.example) : null, sum, canExplain: sum || typeof meta?.inTextbook === 'boolean' };
+};
 
 const FAILED = 'No answer. Check your internet and try again.';
 

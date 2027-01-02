@@ -73,9 +73,57 @@ export function decodeBase64(b64: string): Uint8Array | null {
   }
 }
 
+const ELEMENT = '(?:He|Li|Be|Ne|Na|Mg|Al|Si|Cl|Ar|Ca|Mn|Fe|Ni|Cu|Zn|Br|Ag|Sn|Ba|Au|Hg|Pb|Cr|H|B|C|N|O|F|P|S|K|I)';
+const COUNT = '[0-9₀-₉]';
+const PART = `${ELEMENT}${COUNT}*`;
+/** A formula with a counted bracket: Pb(NO3)2, Al2(SO4)3, (NH4)2SO4. */
+const BRACKETED = new RegExp(`(?<![A-Za-z])(\\d*)((?:${PART})*(?:\\((?:${PART})+\\)[2-9₂-₉](?:${PART})*)+)(?![A-Za-z])`, 'g');
+const TIMES = ['', '', 'twice', 'thrice', 'four times', 'five times', 'six times', 'seven times', 'eight times', 'nine times'];
+const digit = (d: string) => String(d.charCodeAt(0) >= 0x2080 ? d.charCodeAt(0) - 0x2080 : Number(d));
+/** N2, NO3, NH3 ...: the answer is about nitrogen, so "2 N" is not 2 newton. */
+const NITROGEN_FORMULA = /N[OH]?[234₂₃₄](?![A-Za-z])/;
+
+/** The voice drops brackets (it read "NO3)2" as "NO thirty two") and reads "2 N" as "2 Newton" (owner 2027-01-02). */
+function sayChemistry(text: string): string {
+  const said = NITROGEN_FORMULA.test(text) ? text.replace(/(\d) ?N(?![A-Za-z\d₀-₉(])/g, '$1 nitrogen') : text;
+  return said.replace(BRACKETED, (_, front: string, formula: string) => {
+    const words = formula
+      .replace(/\)([2-9₂-₉])/g, (_m, n: string) => ` whole ${TIMES[Number(digit(n))]} `)
+      .replace(/\(/g, ' ')
+      .replace(new RegExp(`(${ELEMENT})(${COUNT}*)`, 'g'), (_m, el: string, n: string) => `${el} ${[...n].map(digit).join('')} `);
+    return `${front} ${words}`.replace(/\s+/g, ' ').trim();
+  });
+}
+
+/**
+ * Maths and science signs as words, so the voice never skips them (owner 2027-01-02). A "-" is read as "minus" only
+ * between numbers or single letters, so a dash or a hyphen in a sentence stays; "Na+" keeps its charge sign.
+ */
+function sayMaths(text: string): string {
+  return text
+    .replace(/ \* | ?× ?/g, " multiplied by ")
+    .replace(/ ?÷ ?|(?<=[\dA-Za-z)]) \/ (?=[\dA-Za-z(])/g, " divided by ")
+    .replace(/ \+ |(?<=\d)\+(?=\d)/g, " plus ")
+    .replace(/(?<=\d|\b[A-Za-z]\b|\)) [-−–] (?=\d|[A-Za-z]\b|\()|−(?=\d)/g, " minus ")
+    .replace(/ ?= ?/g, " equals ")
+    .replace(/ ?(?:→|->) ?/g, " gives ")
+    .replace(/ ?≈ ?/g, " is about ")
+    .replace(/ ?< ?(?=\d)/g, " less than ")
+    .replace(/ ?> ?(?=\d)/g, " greater than ")
+    .replace(/ ?%/g, " percent")
+    .replace(/ ?° ?C\b/g, " degrees Celsius")
+    .replace(/°/g, " degrees")
+    .replace(/ ?Ω/g, " ohm")
+    .replace(/\^2\b|²/g, " squared")
+    .replace(/\^3\b|³(?![+\-⁺⁻])/g, " cubed")
+    .replace(/ ?@ ?/g, " at ");
+}
+
 /** Text for the speaker: no markdown or citation marks, one line, cut at a sentence end if too long. */
 export function speakableText(text: string, max = MAX_SPEAK_CHARS): string {
-  const clean = text
+  // Each line of working ends with a pause.
+  const clean = sayMaths(sayChemistry(text))
+    .replace(/([^.!?:,;\s])[ \t]*\n+(?=\s*\S)/g, '$1. ')
     .replace(/[`*_#>]+/g, '')
     .replace(/\[\s*\d+(?:\s*,\s*\d+)*\s*\]/g, '')
     .replace(/\s+/g, ' ')

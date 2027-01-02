@@ -36,6 +36,8 @@ export interface TurnInput {
 
 export interface TurnDeps {
   chat?: ChatFn;
+  /** Writes the Android app's answer card and "Explain more" (agents/card-writer.ts); without it `chat` does. */
+  cardChat?: ChatFn;
   /** Sarvam Prism decision call: when set, Prism routes first and the DeepSeek router is the backup (prism-router.ts). */
   decide?: DecideFn;
   retrieve(input: RetrievalInput): Promise<RetrievalOutput>;
@@ -180,11 +182,13 @@ const tutor = async (s: S, config: Config): Promise<Partial<S>> => {
   // labels a textbook topic "not from your textbook" (known 3d issue; turn eval 2026-11-14).
   const previous = lastQuestion(s.input.history);
   const question = s.routed.intent === 'follow_up' && previous ? `${s.input.message} (about: ${previous})` : s.input.message;
+  const card = s.input.example || s.input.explain;
+  const { cardChat } = depsOf(config);
   const run = await runTutor({
     question, language: s.routed.language, wantsDetail: s.input.explain || s.routed.wantsDetail,
-    withExample: s.input.example && !s.input.explain, explain: s.input.explain,
+    withExample: s.input.example && !s.input.explain, explain: s.input.explain, sum: s.routed.intent === 'numerical',
     passages: s.retrieval.hits, status: s.retrieval.status, history: s.input.history,
-  }, agentCtx(config));
+  }, card && cardChat ? { ...agentCtx(config), chat: cardChat } : agentCtx(config));
   const o: TutorOutput = run.output;
   return {
     usage: usageOf('tutor', run),
@@ -239,7 +243,7 @@ export const turnGraph = new StateGraph(State, Context)
     .addNode('math', math)
     .addEdge(START, 'route')
     .addConditionalEdges('route', (s: S) => (FIXED_INTENTS.has(s.routed.intent) ? 'reply' : 'retrieve'), ['reply', 'retrieve'])
-    .addConditionalEdges('retrieve', (s: S) => (socraticTurn(s) ? 'socratic' : s.routed.intent === 'numerical' ? 'math' : 'tutor'), ['socratic', 'math', 'tutor'])
+    .addConditionalEdges('retrieve', (s: S) => (socraticTurn(s) ? 'socratic' : s.routed.intent === 'numerical' && !s.input.explain ? 'math' : 'tutor'), ['socratic', 'math', 'tutor'])
     .addEdge('reply', END)
     .addEdge('tutor', END)
     .addEdge('socratic', END)

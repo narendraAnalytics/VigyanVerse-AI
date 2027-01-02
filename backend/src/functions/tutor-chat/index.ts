@@ -9,6 +9,7 @@
 // Everything runs AS THE STUDENT (user-scoped client): RLS keeps each student's chats private.
 // The student's identity comes only from the session token, never from the body.
 import { z } from 'zod';
+import { haikuFirst } from '../../agents/card-writer.ts';
 import { runTurn, type UsageRow } from '../../agents/graph.ts';
 import { retrieveContext } from '../../agents/retrieval.ts';
 import { stripPrivateUse } from '../../shared/text.ts';
@@ -125,7 +126,7 @@ export default withCors(async function (req: Request): Promise<Response> {
     turn = await runTurn(
       { message: body.message, mode, subject: body.subject ?? (conversation.subject_code as (typeof SUBJECTS)[number] | null) ?? undefined, history, socratic, example: body.example, explain: body.explain },
       // decide: Sarvam Prism routes first (fast); the DeepSeek router is the backup (agents/prism-router.ts).
-      { retrieve: (input) => retrieveContext(user.client, input), timeLeft: () => TURN_BUDGET_MS - (Date.now() - started), decide: prismDecide },
+      { retrieve: (input) => retrieveContext(user.client, input), timeLeft: () => TURN_BUDGET_MS - (Date.now() - started), decide: prismDecide, cardChat: haikuFirst() },
     );
   } catch (e) {
     console.error(`${FUNCTION_SLUG}: turn failed: ${e instanceof Error ? e.message.slice(0, 200) : 'unknown'}`);

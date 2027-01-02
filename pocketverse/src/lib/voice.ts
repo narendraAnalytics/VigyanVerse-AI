@@ -14,7 +14,7 @@ import { callServer, NO_CREDITS, PROBLEMS, serverPrices, studentNumber } from '@
 
 export const MAX_SECONDS = 30;
 // Small and clear enough for speech: about 120 KB for 30 seconds (the server takes 1 MB).
-const SPEECH = { ...RecordingPresets.HIGH_QUALITY, sampleRate: 22_050, numberOfChannels: 1, bitRate: 32_000 };
+const SPEECH = { ...RecordingPresets.HIGH_QUALITY, sampleRate: 22_050, numberOfChannels: 1, bitRate: 32_000, isMeteringEnabled: true };
 
 const drop = (uri: string | null) => {
   if (!uri) return;
@@ -135,5 +135,8 @@ export function useMic(onWords: (words: string) => void) {
     return () => clearInterval(tick);
   }, [state, stop]);
 
-  return { state, seconds, problem, start, stop, cancel };
+  // How loud the student is right now (dB), for the moving bars.
+  const loudness = useCallback(() => (live.current ? recorder.getStatus().metering : undefined), [recorder]);
+
+  return { state, seconds, problem, start, stop, cancel, loudness };
 }

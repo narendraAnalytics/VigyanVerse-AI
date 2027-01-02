@@ -1,3 +1,5 @@
+import { speakableText } from '../src/shared/speech.ts';
+import { haikuFirst } from '../src/agents/card-writer.ts';
 import { describe, expect, it } from 'vitest';
 import { DATA_RULE, STYLE_RULE, type ChatFn } from '../src/agents/kit.ts';
 import { extractiveAnswer, finalize, MAX_TOKENS, runTutor, type TutorInput } from '../src/agents/tutor.ts';
@@ -111,5 +113,46 @@ describe('the app answer card', () => {
     const o = finalize(out, { passages: [passage], language: 'en' });
     expect(o.answer).toBe('First part. Second part.');
     expect(o.example).toBeUndefined();
+  });
+});
+
+describe('"Explain more" points', () => {
+  it('puts each numbered point on its own line', () => {
+    const o = finalize({ answer: '1. One. 2. Two is 3.5 cm. 3. Three.', inTextbook: false, sources: [], relatedPassage: null }, { passages: [], language: 'en', explain: true });
+    expect(o.answer).toBe('1. One.\n2. Two is 3.5 cm.\n3. Three.');
+  });
+});
+
+describe('the app card writer', () => {
+  const reply = (content: string, model: string) => ({ content, model, inputTokens: 1, outputTokens: 1, costInr: 0.1, latencyMs: 1 });
+  const good = '{"answer":"Yes.","inTextbook":false,"sources":[]}';
+  const backup = async () => ({ ...reply(good, 'sarvam'), usedFallback: false });
+
+  it('uses Haiku when its reply is readable', async () => {
+    const r = await haikuFirst(async () => reply(good, 'haiku'), backup)('tutor', [], { budgetMs: 20_000 });
+    expect(r.model).toBe('haiku');
+  });
+
+  it('hands over to Sarvam on a failure or an unreadable reply', async () => {
+    const down = await haikuFirst(async () => { throw new Error('HTTP 402'); }, backup)('tutor', [], {});
+    const junk = await haikuFirst(async () => reply('no json', 'haiku'), backup)('tutor', [], {});
+    expect([down.model, junk.model]).toEqual(['sarvam', 'sarvam']);
+    expect(junk.costInr).toBeCloseTo(0.2);
+  });
+
+  it('never shows the student talk about the passages', () => {
+    const o = finalize({ answer: 'According to the passages, light bends. The passages do not give numbers. Air passages carry air.', inTextbook: false, sources: [], relatedPassage: null }, { passages: [], language: 'en', explain: true });
+    expect(o.answer).toBe('Light bends. Air passages carry air.');
+  });
+});
+
+describe('the voice and maths working', () => {
+  it('says the multiply sign and pauses between lines', () => {
+    expect(speakableText('P = V * I\nP = 220 * 0.5\n\nAnswer: 110 W')).toBe('P equals V multiplied by I. P equals 220 multiplied by 0.5. Answer: 110 W');
+  });
+
+  it("says the other signs and leaves ordinary dashes alone", () => {
+    expect(speakableText("10 + 5 - 3 = 12, 40% @ 25 °C")).toBe("10 plus 5 minus 3 equals 12, 40 percent at 25 degrees Celsius");
+    expect(speakableText("A well-known case - rusting - uses Na+ and 2H2 + O2 → water.")).toBe("A well-known case - rusting - uses Na+ and 2H2 plus O2 gives water.");
   });
 });

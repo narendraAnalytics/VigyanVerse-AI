@@ -2,10 +2,12 @@ import { type Href, router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { History, House, Lock, Mic, Plus, SendHorizontal, Square, X } from 'lucide-react-native';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
+import Animated, { FadeIn, FadeOutUp, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { Answer, Closed, Question } from '@/components/ask/answer';
+import { Bars, InkDots, Rings as MicRings } from '@/components/ask/mic-motion';
 import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { Rings } from '@/components/cover/rings';
 import { Bindu } from '@/components/mascot/bindu';
@@ -47,6 +49,19 @@ function AskPage() {
   const toTop = () => {
     if (follow.current && top.current !== null) page.current?.scrollTo({ y: Math.max(0, top.current - 8), animated: true });
   };
+  // The open answers fold as soon as a new question is sent (and open again if it could not be answered).
+  const asking = chat.messages.at(-1)?.role === 'student';
+  // "Explain more" arrived: bring its heading to the top, after the card has finished growing.
+  const frame = useRef<ViewInstance>(null);
+  const scrolled = useRef(0);
+  const showMore = (view: ViewInstance) => {
+    follow.current = false;
+    setTimeout(() => {
+      frame.current?.measureInWindow((_x, top0) => {
+        view.measureInWindow((_left, y) => page.current?.scrollTo({ y: Math.max(0, scrolled.current + y - top0 - 8), animated: true }));
+      });
+    }, 350);
+  };
   const toggle = (id: string, open: boolean) => {
     tap();
     follow.current = false;
@@ -55,7 +70,14 @@ function AskPage() {
 
   const sound = useListen();
   // Spoken words are added to what is already typed, never sent by themselves.
-  const addWords = useCallback((words: string) => setText((now) => (now.trim() ? `${now.trim()} ${words}` : words).slice(0, 1000)), []);
+  // The box rises a little and settles when the spoken words arrive, so that the student reads them before sending.
+  const lift = useSharedValue(0);
+  const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: lift.get() }] }));
+  const addWords = useCallback((words: string) => {
+    setText((now) => (now.trim() ? `${now.trim()} ${words}` : words).slice(0, 1000));
+    tap();
+    lift.set(withSequence(withTiming(-10, { duration: 140 }), withSpring(0, { damping: 9, stiffness: 180 })));
+  }, [lift]);
   const mic = useMic(addWords);
   const { cancel } = mic;
 
@@ -104,10 +126,13 @@ function AskPage() {
           </View>
         </View>
 
+        <View ref={frame} style={styles.fill} collapsable={false}>
         <ScrollView
           ref={page}
           style={styles.fill}
           contentContainerStyle={styles.chat}
+          scrollEventThrottle={32}
+          onScroll={(event) => { scrolled.current = event.nativeEvent.contentOffset.y; }}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={() => { follow.current = false; }}
           onContentSizeChange={() => {
@@ -130,21 +155,25 @@ function AskPage() {
               // A question is drawn with its answer; alone only while the answer is on its way.
               if (m.role === 'student') return chat.messages[i + 1]?.role === 'tutor' ? null : <Question key={m.id} text={m.text} />;
               const question = chat.messages[i - 1]?.role === 'student' ? chat.messages[i - 1].text : '';
-              const open = opened[m.id] ?? m.id === newest;
+              const open = opened[m.id] ?? (m.id === newest && !asking);
+              // Folding: the answer lifts into its question line and the cards below move up with it.
               return (
-                <View
+                <Animated.View
                   key={m.id}
+                  layout={LinearTransition.duration(300)}
                   style={styles.card}
                   onLayout={m.id === newest ? (event) => { top.current = event.nativeEvent.layout.y; toTop(); } : undefined}>
                   {open ? (
-                    <>
+                    <Animated.View key="open" exiting={FadeOutUp.duration(250)} style={styles.card}>
                       {question ? <Question text={question} onClose={() => toggle(m.id, false)} /> : null}
-                      <Answer message={m} question={question} />
-                    </>
+                      <Answer message={m} question={question} onClose={question ? () => toggle(m.id, false) : undefined} onMore={showMore} />
+                    </Animated.View>
                   ) : (
-                    <Closed question={question || m.text} answer={m} onOpen={() => toggle(m.id, true)} />
+                    <Animated.View key="closed" entering={FadeIn.delay(150).duration(200)}>
+                      <Closed question={question || m.text} answer={m} onOpen={() => toggle(m.id, true)} />
+                    </Animated.View>
                   )}
-                </View>
+                </Animated.View>
               );
             })
           )}
@@ -157,6 +186,7 @@ function AskPage() {
           {chat.error ? <Text style={styles.error}>{chat.error}</Text> : null}
           {sound.problem ? <Text style={styles.error}>{sound.problem}</Text> : null}
         </ScrollView>
+        </View>
 
         <View style={[styles.dock, { paddingBottom: typing ? 8 : bottom + 8 }]}>
           {locked ? (
@@ -172,15 +202,19 @@ function AskPage() {
                 </Pressable>
               )}
               <View style={styles.hearing}>
-                {mic.state === 'recording' && <View style={styles.dot} />}
+                {mic.state === 'recording' ? <Bars loudness={mic.loudness} /> : <InkDots />}
                 <Text allowFontScaling={false} style={styles.hearingText}>
                   {mic.state === 'recording' ? `Listening… 0:${String(mic.seconds).padStart(2, '0')} / 0:${MAX_SECONDS}` : 'Writing your words…'}
                 </Text>
               </View>
-              {mic.state === 'recording' && <RoundButton label="I have finished speaking" Icon={Square} onPress={() => { tap(); void mic.stop(); }} />}
+              {mic.state === 'recording' && (
+                <MicRings>
+                  <RoundButton label="I have finished speaking" Icon={Square} onPress={() => { tap(); void mic.stop(); }} />
+                </MicRings>
+              )}
             </View>
           ) : (
-            <View style={styles.row}>
+            <Animated.View style={[styles.row, lifted]}>
               <TextInput
                 value={text}
                 onChangeText={(next) => { key(); setText(next); }}
@@ -195,7 +229,7 @@ function AskPage() {
               ) : (
                 <RoundButton label={`Speak your question, ${rupees(chat.micPrice)}`} Icon={Mic} off={chat.busy} onPress={() => { tap(); void mic.start(); }} />
               )}
-            </View>
+            </Animated.View>
           )}
           {!locked && (
             <>
@@ -265,7 +299,6 @@ const styles = StyleSheet.create({
   drop: { marginBottom: 7 },
   hearing: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 25, borderWidth: 1.5, borderColor: 'rgba(201,162,74,0.85)', backgroundColor: '#fffaf0' },
   hearingText: { fontFamily: BookFonts.hand, fontSize: 16, color: '#8a2f3b' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#c0392b' },
   costs: { textAlign: 'center', marginTop: 6, fontFamily: BookFonts.handLight, fontSize: 13, color: '#7a5a30' },
   lock: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: '#b98a3a', backgroundColor: '#fff4c7' },
   lockText: { flex: 1, fontFamily: BookFonts.hand, fontSize: 15, color: '#5a3412' },
