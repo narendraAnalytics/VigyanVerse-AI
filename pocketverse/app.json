@@ -43,6 +43,15 @@
         {
           "hidden": true
         }
+      ],
+      "expo-sharing",
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#1f5f5b"
+        }
       ]
     ],
     "experiments": {
