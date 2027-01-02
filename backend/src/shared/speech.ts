@@ -18,6 +18,8 @@ export const MAX_AUDIO_SECONDS = 30;
 export const MAX_AUDIO_BYTES = 1_000_000;
 /** One spoken tutor answer. 600 chars is about Rs 0.60: answers are short by the owner's rule. */
 export const MAX_SPEAK_CHARS = 600;
+/** The app's answer card: the fuller answer and its real-life example in one Listen (same price). */
+export const MAX_CARD_SPEAK_CHARS = 900;
 export const MAX_TRANSCRIPT_CHARS = 600;
 /** "Bindu explains" (Rs 2): Bindu's welcome + the whole answer, at most about Rs 0.90 of voice. */
 export const MAX_LESSON_SPEAK_CHARS = 900;

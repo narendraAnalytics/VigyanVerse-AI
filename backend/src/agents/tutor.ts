@@ -27,6 +27,10 @@ export interface TutorInput {
   status: ContextAssessment['status'];
   /** Last turns of this conversation, oldest first (for follow-ups). */
   history?: Turn[];
+  /** The Android app's answer card (2027-01-02): a fuller textbook answer plus a real-life example. The website does not send it. */
+  withExample?: boolean;
+  /** "Explain more" in the app: numbered points that go further than the short answer. */
+  explain?: boolean;
 }
 
 export const ModelOutput = z.object({
@@ -34,6 +38,8 @@ export const ModelOutput = z.object({
   inTextbook: z.boolean(),
   sources: z.array(z.number().int()).max(5).default([]),
   relatedPassage: z.number().int().nullable().default(null),
+  /** Only asked for with withExample; a bad one is dropped, never a reason to lose the answer. */
+  example: z.string().max(600).nullish().catch(null),
 });
 export type ModelOutput = z.infer<typeof ModelOutput>;
 
@@ -56,6 +62,8 @@ export interface TutorOutput {
   related: Citation | null;
   /** How many source numbers the model gave that did not exist (logged, then dropped). */
   droppedSources: number;
+  /** An everyday example in the AI's own words: it is NOT from the textbook and never carries its badge. */
+  example?: string;
 }
 
 export const LANGUAGE_RULE: Record<Language, string> = {
@@ -64,7 +72,14 @@ export const LANGUAGE_RULE: Record<Language, string> = {
   te_latn: 'The student writes Telugu in English letters. Answer the same way: simple Telugu written in English letters, with science terms in English.',
 };
 
-export const MAX_TOKENS = { short: 600, detail: 1100 };
+export const MAX_TOKENS = { short: 600, card: 800, detail: 1100 };
+
+const CARD_STYLE =
+  'Answer style: plain Class 10 language, key point first. Write 4 to 5 sentences (70 to 90 words) as two short paragraphs, with a blank line between them. ' +
+  'Reply in the language the student used (English or Telugu).';
+const EXAMPLE_RULE =
+  '"example": one real-life example from everyday life (home, kitchen, school, road) that shows the same idea, in 2 short sentences (25 to 35 words), in your own words. ' +
+  'It must be scientifically correct, safe for a child to see, and must not be repeated inside "answer". Use null if the question is not about science.';
 const PASSAGE_CHARS = 1500;
 
 export function citationOf(h: ChunkHit): Citation {
@@ -84,19 +99,22 @@ export function formatPassages(passages: readonly ChunkHit[]): string {
 function buildSystem(input: TutorInput): string {
   return [
     'You are a friendly science tutor for a Class 10 student (CBSE / Andhra Pradesh, NCERT Science textbook).',
-    input.wantsDetail
+    input.explain
+      ? 'The student read a short answer and tapped "Explain more": give 5 to 8 numbered points, one per line, in plain Class 10 language, that go further than a short answer: why and how it happens, step by step, and any equation or term the passages give.'
+      : input.wantsDetail
       ? 'The student asked for more detail: explain step by step in up to 8 short sentences or points, still in plain Class 10 language.'
-      : STYLE_RULE,
+      : input.withExample ? CARD_STYLE : STYLE_RULE,
     LANGUAGE_RULE[input.language],
     'You get numbered passages from the student\'s textbook.',
     'If the passages answer the question: answer ONLY from them, set "inTextbook": true and list the passage numbers you used in "sources". Copy formulas, signs and units exactly as the passages write them (e.g. m = -v/u, not v/u).',
+    input.withExample ? EXAMPLE_RULE : '',
     'If the passages do not answer it: still answer the question, in 1 or 2 simple sentences from general science knowledge, set "inTextbook": false and "sources": []. Never pretend it is in the textbook. Never invent page numbers or chapter names.',
     'Never talk about "the passages" in the answer (do not write "the passages do not contain..."): the student does not see them.',
     '"relatedPassage": the number of one passage on a closely related textbook topic the student could study next, or null if none is really related.',
     input.status === 'none' ? 'Note: the textbook search found no passage that matches this question well, so it is probably not in the textbook.' : '',
     input.history?.length ? 'The question may continue the earlier conversation (e.g. "give an example", "explain again"): answer it about that topic, and it counts as in the textbook if the passages cover that topic.' : '',
     'Do not write citations, passage numbers or page numbers inside "answer": the app shows them.',
-    'Return only JSON: {"answer": "...", "inTextbook": true, "sources": [1], "relatedPassage": null}',
+    `Return only JSON: {"answer": "...", "inTextbook": true, "sources": [1], "relatedPassage": null${input.withExample ? ', "example": "..."' : ''}}`,
     DATA_RULE,
   ].filter(Boolean).join('\n');
 }
@@ -135,8 +153,17 @@ export const FALLBACK_TEXT: Record<Language, { quote: string; none: string }> = 
   te_latn: { quote: 'Mee textbook ila chebutondi:', none: 'Sorry, ippudu answer ivvalekapotunnanu. Okka nimisham tarvata malli try cheyandi.' },
 };
 
+/** The card shows two short paragraphs; the model often sends one block, so code splits it. */
+function paragraphs(text: string): string {
+  if (/\n/.test(text.trim())) return text;
+  const sentences = text.trim().split(/(?<=[.!?])\s+(?=[A-Z])/);
+  if (sentences.length < 4) return text;
+  const half = Math.ceil(sentences.length / 2);
+  return `${sentences.slice(0, half).join(' ')}\n\n${sentences.slice(half).join(' ')}`;
+}
+
 /** Deterministic post-processing: citations from our passages only, label, related topic. */
-export function finalize(out: ModelOutput, input: Pick<TutorInput, 'passages' | 'language'>): TutorOutput {
+export function finalize(out: ModelOutput, input: Pick<TutorInput, 'passages' | 'language' | 'withExample'>): TutorOutput {
   const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= input.passages.length;
   const sources = [...new Set(out.sources)];
   const kept = sources.filter(valid);
@@ -144,9 +171,14 @@ export function finalize(out: ModelOutput, input: Pick<TutorInput, 'passages' | 
   const inTextbook = out.inTextbook && kept.length > 0;
   const related = !inTextbook && out.relatedPassage !== null && valid(out.relatedPassage)
     ? citationOf(input.passages[out.relatedPassage - 1]) : null;
+  // Passage markers like "[1]" or "[1, 2]" are removed; the app shows citations itself.
+  const unmarked = (text: string) => text.replace(/\s*\[\s*\d+(\s*,\s*\d+)*\s*\]/g, '');
+  const answer = input.withExample ? paragraphs(unmarked(out.answer)) : unmarked(out.answer);
+  const example = input.withExample && out.example ? unmarked(out.example).replace(/\s+/g, ' ').trim() : '';
   return {
-    // Passage markers like "[1]" or "[1, 2]" are removed; the app shows citations itself.
-    answer: out.answer.replace(/\s*\[\s*\d+(\s*,\s*\d+)*\s*\]/g, '').replace(/\s{2,}/g, ' ').trim(),
+    // The app's card keeps the blank line between its two paragraphs.
+    answer: (input.withExample ? answer.replace(/[^\S\n]{2,}/g, ' ').replace(/\n\s*\n/g, '\n\n') : answer.replace(/\s{2,}/g, ' ')).trim(),
+    ...(example ? { example } : {}),
     inTextbook,
     citations: inTextbook ? kept.map((n) => citationOf(input.passages[n - 1])) : [],
     label: null,
@@ -163,7 +195,7 @@ const tutorSpec: JsonAgentSpec<TutorInput, TutorOutput, ModelOutput> = {
     { role: 'system', content: buildSystem(input) },
     { role: 'user', content: buildUser(input) },
   ],
-  callOverrides: (input) => ({ maxTokens: input.wantsDetail ? MAX_TOKENS.detail : MAX_TOKENS.short }),
+  callOverrides: (input) => ({ maxTokens: input.wantsDetail ? MAX_TOKENS.detail : input.withExample ? MAX_TOKENS.card : MAX_TOKENS.short }),
   postProcess: finalize,
   fallback: (input) => {
     const top = input.passages[0];

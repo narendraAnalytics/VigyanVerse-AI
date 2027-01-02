@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DATA_RULE, STYLE_RULE, type ChatFn } from '../src/agents/kit.ts';
-import { extractiveAnswer, MAX_TOKENS, runTutor, type TutorInput } from '../src/agents/tutor.ts';
+import { extractiveAnswer, finalize, MAX_TOKENS, runTutor, type TutorInput } from '../src/agents/tutor.ts';
 import type { ChatOverrides, ChatResult } from '../src/shared/llm.ts';
 import type { ChunkHit } from '../src/shared/retrieval.ts';
 
@@ -93,5 +93,23 @@ describe('tutor fallback', () => {
     expect(run.source).toBe('fallback');
     expect(run.output.answer).toContain('క్షమించండి');
     expect(run.output.citations).toEqual([]);
+  });
+});
+
+describe('the app answer card', () => {
+  const passage = { chunk_id: 'c1', chapter_number: 5, chapter_title_en: 'Life Processes', section_path: '5.2', page_start: 86, page_end: 86, content: 'x', matched_lexemes: [] } as unknown as ChunkHit;
+  const out = { answer: 'First part. [1]\n\n\nSecond part.', inTextbook: true, sources: [1], relatedPassage: null, example: 'A lamp at home [1] shows it.' };
+
+  it('keeps two paragraphs, cleans the example and leaves the NCERT citation on the textbook answer', () => {
+    const o = finalize(out, { passages: [passage], language: 'en', withExample: true });
+    expect(o.answer).toBe('First part.\n\nSecond part.');
+    expect(o.example).toBe('A lamp at home shows it.');
+    expect(o.citations).toHaveLength(1);
+  });
+
+  it('gives the website neither the example nor a changed answer', () => {
+    const o = finalize(out, { passages: [passage], language: 'en' });
+    expect(o.answer).toBe('First part. Second part.');
+    expect(o.example).toBeUndefined();
   });
 });

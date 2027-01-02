@@ -6,7 +6,9 @@ import { supabase } from '@/lib/supabase';
 // The AI Tutor, the same server function, history and credits as the website. The chat lives here, so it stays
 // while the student looks at another tab.
 
-export type Message = { id: string; role: 'student' | 'tutor'; text: string; citations?: Citation[]; label?: string | null; diagram?: boolean };
+// A tutor message is one answer card: the textbook answer, then the real-life example (never from the textbook) and,
+// if asked for, "Explain more".
+export type Message = { id: string; role: 'student' | 'tutor'; text: string; citations?: Citation[]; label?: string | null; diagram?: boolean; example?: string | null; canExplain?: boolean; more?: { text: string; citations?: Citation[] } };
 export type Chat = { id: string; title: string | null };
 
 const start = {
@@ -14,6 +16,7 @@ const start = {
   messages: [] as Message[],
   conversationId: null as string | null,
   busy: false,
+  explaining: null as string | null, // the card whose "Explain more" is on its way
   error: null as string | null,
   balance: null as number | null, // paise
   price: 50, // paise a question, until the server's price is read
@@ -48,6 +51,13 @@ supabase.auth.onAuthStateChange((_event, session) => {
 const clean = (text: string) => text.replace(/[\uE000-\uF8FF]/g, '').replace(/[ \t]{2,}/g, ' ');
 const shownLabel = (label?: string | null) => (label && !/not from your class 10/i.test(label) ? label : null);
 let local = 0;
+
+type Meta = { diagram?: unknown; label?: string; example?: string; inTextbook?: boolean; explain?: boolean };
+type Reply = { messageId?: number; reply: string; citations?: Citation[]; label?: string; meta?: Meta; conversationId?: string };
+// Only an answer from the AI tutor says whether it was in the textbook: greetings and numericals cannot be explained more.
+const extras = (meta?: Meta | null) => ({ diagram: !!meta?.diagram, example: meta?.example ? clean(meta.example) : null, canExplain: typeof meta?.inTextbook === 'boolean' });
+
+const FAILED = 'No answer. Check your internet and try again.';
 
 export async function loadWallet() {
   const g = generation;
@@ -107,10 +117,7 @@ export async function ask(question: string): Promise<boolean> {
   const mine: Message = { id: `l${++local}`, role: 'student', text: message };
   set({ busy: true, error: null, messages: [...state.messages, mine] });
 
-  const result = await callServer<{ messageId?: number; reply: string; citations?: Citation[]; label?: string; meta?: { diagram?: unknown }; conversationId?: string }>(
-    'tutor-chat',
-    { message, mode: 'tutor', conversationId: state.conversationId ?? undefined },
-  );
+  const result = await callServer<Reply>('tutor-chat', { message, mode: 'tutor', conversationId: state.conversationId ?? undefined, example: true });
   if (g !== generation) return false;
 
   if ('code' in result) {
@@ -118,7 +125,7 @@ export async function ask(question: string): Promise<boolean> {
       busy: false,
       messages: state.messages.filter((m) => m.id !== mine.id),
       // Out of credits: the locked box says so.
-      error: result.code === 'no_credits' ? null : (PROBLEMS[result.code] ?? 'No answer. Check your internet and try again.'),
+      error: result.code === 'no_credits' ? null : (PROBLEMS[result.code] ?? FAILED),
     });
     return false;
   }
@@ -130,7 +137,7 @@ export async function ask(question: string): Promise<boolean> {
     text: clean(data.reply),
     citations: data.citations,
     label: shownLabel(data.label),
-    diagram: !!data.meta?.diagram,
+    ...extras(data.meta),
   };
   set({
     busy: false,
@@ -138,6 +145,22 @@ export async function ask(question: string): Promise<boolean> {
     conversationId: data.conversationId ?? state.conversationId,
   });
   return true;
+}
+
+/** More about one answer, shown on its own card. Returns what to tell the student if it did not work. */
+export async function explainMore(card: Message, question: string): Promise<string | null> {
+  if (state.busy) return null;
+  const g = generation;
+  set({ busy: true, explaining: card.id, error: null });
+  const result = await callServer<Reply>('tutor-chat', { message: question, mode: 'tutor', conversationId: state.conversationId ?? undefined, explain: true });
+  if (g !== generation) return null;
+  if ('code' in result) {
+    set({ busy: false, explaining: null });
+    return result.code === 'no_credits' ? NO_CREDITS : (PROBLEMS[result.code] ?? FAILED);
+  }
+  const more = { text: clean(result.data.reply), citations: result.data.citations };
+  set({ busy: false, explaining: null, messages: state.messages.map((m) => (m.id === card.id ? { ...m, more } : m)) });
+  return null;
 }
 
 export function newChat() {
@@ -160,25 +183,33 @@ export async function openChat(id: string) {
     set({ busy: false, error: 'Could not open that chat. Check your internet.' });
     return;
   }
-  set({
-    busy: false,
-    conversationId: id,
-    messages: data.map((m) => ({
-      id: String(m.id),
-      role: m.role,
-      text: clean(m.content),
-      citations: m.citations ?? [],
-      label: shownLabel(m.meta?.label),
-      diagram: !!m.meta?.diagram,
-    })),
-  });
+  // A saved "Explain more" (its two rows are marked) goes back onto the card of the same question.
+  const messages: Message[] = [];
+  let asked = '';
+  for (const m of data) {
+    const meta = m.meta as Meta | null;
+    if (m.role === 'student') {
+      asked = m.content;
+      if (!meta?.explain) messages.push({ id: String(m.id), role: 'student', text: clean(m.content) });
+      continue;
+    }
+    if (meta?.explain) {
+      const at = messages.findLastIndex((card, i) => card.role === 'tutor' && !card.more && messages[i - 1]?.text === clean(asked));
+      if (at >= 0) {
+        messages[at] = { ...messages[at], more: { text: clean(m.content), citations: m.citations ?? [] } };
+        continue;
+      }
+    }
+    messages.push({ id: String(m.id), role: 'tutor', text: clean(m.content), citations: m.citations ?? [], label: shownLabel(meta?.label), ...extras(meta) });
+  }
+  set({ busy: false, conversationId: id, messages });
 }
 
 /** A student says an answer is wrong or not right for them (Google Play asks for this). */
 export async function reportAnswer(message: Message, reason: 'wrong' | 'unclear' | 'unsafe') {
   const { error } = await supabase.from('answer_reports').insert({
     message_id: /^\d+$/.test(message.id) ? Number(message.id) : null,
-    answer: message.text.slice(0, 4000),
+    answer: [message.text, message.example, message.more?.text].filter(Boolean).join('\n\n').slice(0, 4000),
     reason,
   });
   return !error;

@@ -47,6 +47,10 @@ const Body = z.object({
   title: z.string().trim().min(1).max(80).optional(),
   /** The uploaded image this question was solved from (its conversation is used, or created). */
   documentId: z.string().uuid().optional(),
+  /** The Android app's answer card (fuller answer + real-life example). */
+  example: z.boolean().optional(),
+  /** "Explain more" on an earlier answer: `message` is that question again. */
+  explain: z.boolean().optional(),
 });
 
 
@@ -119,7 +123,7 @@ export default withCors(async function (req: Request): Promise<Response> {
   let turn: Awaited<ReturnType<typeof runTurn>>;
   try {
     turn = await runTurn(
-      { message: body.message, mode, subject: body.subject ?? (conversation.subject_code as (typeof SUBJECTS)[number] | null) ?? undefined, history, socratic },
+      { message: body.message, mode, subject: body.subject ?? (conversation.subject_code as (typeof SUBJECTS)[number] | null) ?? undefined, history, socratic, example: body.example, explain: body.explain },
       // decide: Sarvam Prism routes first (fast); the DeepSeek router is the backup (agents/prism-router.ts).
       { retrieve: (input) => retrieveContext(user.client, input), timeLeft: () => TURN_BUDGET_MS - (Date.now() - started), decide: prismDecide },
     );
@@ -136,10 +140,12 @@ export default withCors(async function (req: Request): Promise<Response> {
     cost_inr: Number((u.costInr ?? 0).toFixed(5)), latency_ms: Math.round(u.latencyMs ?? 0), used_fallback: u.usedFallback,
     error: u.error ?? null,
   }));
+  // Marked on both rows, so the app can put a reopened "Explain more" back on its own answer card.
+  const explained = body.explain ? { explain: true } : {};
   const writes = await Promise.all([
     db.from('messages').insert([
-      { conversation_id: conversation.id, role: 'student', content: body.message, citations: [], meta: {} },
-      { conversation_id: conversation.id, role: 'tutor', content: stripPrivateUse(turn.reply).slice(0, 6000), agent: turn.agent, citations: turn.citations, meta: { ...turn.meta, label: turn.label, related: turn.related } },
+      { conversation_id: conversation.id, role: 'student', content: body.message, citations: [], meta: explained },
+      { conversation_id: conversation.id, role: 'tutor', content: stripPrivateUse(turn.reply).slice(0, 6000), agent: turn.agent, citations: turn.citations, meta: { ...turn.meta, ...explained, label: turn.label, related: turn.related } },
     ]).select('id, role'),
     db.from('conversations').update({ mode, language: turn.language, socratic_topic: turn.socratic.topic, socratic_hints: turn.socratic.hints }).eq('id', conversation.id),
     usageRows.length ? db.from('model_usage').insert(usageRows) : Promise.resolve({ error: null }),

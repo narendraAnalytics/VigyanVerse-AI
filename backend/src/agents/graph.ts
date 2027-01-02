@@ -28,6 +28,10 @@ export interface TurnInput {
   history: Turn[];
   /** Open Socratic thread (from the conversation row): its question and hints given so far. */
   socratic: { topic: string | null; hints: number };
+  /** The Android app's answer card: a fuller answer with a real-life example (tutor answers only). */
+  example?: boolean;
+  /** "Explain more" under an answer: the detailed style, whatever the router says. */
+  explain?: boolean;
 }
 
 export interface TurnDeps {
@@ -177,7 +181,8 @@ const tutor = async (s: S, config: Config): Promise<Partial<S>> => {
   const previous = lastQuestion(s.input.history);
   const question = s.routed.intent === 'follow_up' && previous ? `${s.input.message} (about: ${previous})` : s.input.message;
   const run = await runTutor({
-    question, language: s.routed.language, wantsDetail: s.routed.wantsDetail,
+    question, language: s.routed.language, wantsDetail: s.input.explain || s.routed.wantsDetail,
+    withExample: s.input.example && !s.input.explain, explain: s.input.explain,
     passages: s.retrieval.hits, status: s.retrieval.status, history: s.input.history,
   }, agentCtx(config));
   const o: TutorOutput = run.output;
@@ -185,7 +190,7 @@ const tutor = async (s: S, config: Config): Promise<Partial<S>> => {
     usage: usageOf('tutor', run),
     result: {
       agent: 'tutor', reply: o.answer, language: s.routed.language, citations: o.citations, label: o.label, related: o.related,
-      meta: { intent: s.routed.intent, inTextbook: o.inTextbook, retrieval: s.retrieval.status, source: run.source },
+      meta: { intent: s.routed.intent, inTextbook: o.inTextbook, retrieval: s.retrieval.status, source: run.source, ...(o.example ? { example: o.example } : {}) },
       socratic: { topic: null, hints: 0 },
     },
   };

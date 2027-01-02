@@ -1,11 +1,11 @@
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { History, House, Lock, Mic, Plus, SendHorizontal, Square, X } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 
-import { Answer, Question } from '@/components/ask/answer';
+import { Answer, Closed, Question } from '@/components/ask/answer';
 import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { Rings } from '@/components/cover/rings';
 import { Bindu } from '@/components/mascot/bindu';
@@ -32,6 +32,26 @@ function AskPage() {
   const page = useRef<ScrollViewInstance>(null);
   const empty = chat.messages.length === 0;
   const locked = chat.balance !== null && chat.balance < chat.price;
+
+  // Only the newest answer is open; older ones are one line until the student opens them.
+  const newest = chat.messages.findLast((m) => m.role === 'tutor')?.id;
+  const [toggled, setToggled] = useState<{ newest?: string; open: Record<string, boolean> }>({ open: {} });
+  const opened = toggled.newest === newest ? toggled.open : {};
+  // A new answer is shown from its TOP, until the student moves the page.
+  const follow = useRef(false);
+  const top = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    follow.current = true;
+    top.current = null;
+  }, [newest]);
+  const toTop = () => {
+    if (follow.current && top.current !== null) page.current?.scrollTo({ y: Math.max(0, top.current - 8), animated: true });
+  };
+  const toggle = (id: string, open: boolean) => {
+    tap();
+    follow.current = false;
+    setToggled({ newest, open: { ...opened, [id]: open } });
+  };
 
   const sound = useListen();
   // Spoken words are added to what is already typed, never sent by themselves.
@@ -89,7 +109,12 @@ function AskPage() {
           style={styles.fill}
           contentContainerStyle={styles.chat}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => !empty && page.current?.scrollToEnd({ animated: true })}>
+          onScrollBeginDrag={() => { follow.current = false; }}
+          onContentSizeChange={() => {
+            if (empty) return;
+            if (chat.busy && !chat.explaining) page.current?.scrollToEnd({ animated: true });
+            else toTop();
+          }}>
           {empty && !chat.busy ? (
             <View style={styles.welcome}>
               <Bindu size={96} />
@@ -101,11 +126,29 @@ function AskPage() {
               ))}
             </View>
           ) : (
-            chat.messages.map((m, i) =>
-              m.role === 'student' ? <Question key={m.id} text={m.text} /> : <Answer key={m.id} message={m} question={chat.messages[i - 1]?.text ?? ''} />,
-            )
+            chat.messages.map((m, i) => {
+              // A question is drawn with its answer; alone only while the answer is on its way.
+              if (m.role === 'student') return chat.messages[i + 1]?.role === 'tutor' ? null : <Question key={m.id} text={m.text} />;
+              const question = chat.messages[i - 1]?.role === 'student' ? chat.messages[i - 1].text : '';
+              const open = opened[m.id] ?? m.id === newest;
+              return (
+                <View
+                  key={m.id}
+                  style={styles.card}
+                  onLayout={m.id === newest ? (event) => { top.current = event.nativeEvent.layout.y; toTop(); } : undefined}>
+                  {open ? (
+                    <>
+                      {question ? <Question text={question} onClose={() => toggle(m.id, false)} /> : null}
+                      <Answer message={m} question={question} />
+                    </>
+                  ) : (
+                    <Closed question={question || m.text} answer={m} onOpen={() => toggle(m.id, true)} />
+                  )}
+                </View>
+              );
+            })
           )}
-          {chat.busy && (
+          {chat.busy && !chat.explaining && (
             <View style={styles.thinking}>
               <Bindu size={48} thinking />
               <Text style={styles.thinkingText}>Reading your textbook…</Text>
@@ -206,6 +249,7 @@ const styles = StyleSheet.create({
   credits: { height: 36, minWidth: 82, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: BookColors.emerald, borderWidth: 1.5, borderColor: BookColors.gold },
   creditsText: { textAlign: 'center', fontFamily: BookFonts.hand, fontSize: 15, color: '#ffd95a' },
   chat: { padding: 16, gap: 14, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  card: { gap: 14 },
   welcome: { alignItems: 'center', gap: 12, paddingTop: 12 },
   hello: { alignSelf: 'stretch', textAlign: 'center', fontFamily: BookFonts.hand, fontSize: 24, color: '#8a2f3b' },
   starter: { alignSelf: 'stretch', paddingHorizontal: 18, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(138,106,36,0.6)', backgroundColor: '#fbf4e2' },

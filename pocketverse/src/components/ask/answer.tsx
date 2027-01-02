@@ -1,4 +1,4 @@
-import { BookCheck, Flag, Square, Volume2 } from 'lucide-react-native';
+import { BookCheck, ChevronDown, ChevronUp, Flag, Lightbulb, ListPlus, Square, Volume2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EnrichedMarkdownText } from 'react-native-enriched-markdown';
@@ -9,7 +9,7 @@ import { tap } from '@/lib/feel';
 import { markImportant } from '@/lib/important';
 import { ncertBadges } from '@/lib/ncert-badge';
 import { listen, stopListening, useListen } from '@/lib/listen';
-import { Message, reportAnswer, rupees, useTutor } from '@/lib/tutor';
+import { explainMore, Message, reportAnswer, rupees, useTutor } from '@/lib/tutor';
 
 // Everything in the chat looks written in a student's notebook: maroon ink for the question, green for the answer,
 // orange on a highlighter for the important words.
@@ -32,11 +32,26 @@ const REASONS = [
   ['unsafe', 'Not nice or not safe'],
 ] as const;
 
-export function Question({ text }: { text: string }) {
+/** `onClose` is there once the question has its answer: tapping it shrinks the two to one line. */
+export function Question({ text, onClose }: { text: string; onClose?: () => void }) {
   return (
     <Animated.View entering={FadeInDown.duration(260)} style={styles.question}>
-      <Text style={styles.questionText}>{text}</Text>
+      <Pressable accessibilityRole={onClose ? 'button' : undefined} accessibilityLabel={onClose ? `Close the answer to: ${text}` : undefined} disabled={!onClose} onPress={onClose} style={styles.asked}>
+        <Text style={styles.questionText}>{text}</Text>
+        {onClose ? <ChevronUp size={16} color={QUESTION} /> : null}
+      </Pressable>
     </Animated.View>
+  );
+}
+
+/** An older question and answer on one line. Opening it is free; the book mark says the answer has an NCERT page. */
+export function Closed({ question, answer, onOpen }: { question: string; answer: Message; onOpen: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Open the answer to: ${question}`} onPress={onOpen} style={styles.closed}>
+      <ChevronDown size={16} color={QUESTION} />
+      <Text numberOfLines={1} style={styles.closedText}>{question}</Text>
+      {ncertBadges(answer.citations).length > 0 && <BookCheck size={16} color="#2f6b2f" />}
+    </Pressable>
   );
 }
 
@@ -54,6 +69,7 @@ export function Answer({ message, question }: { message: Message; question: stri
     <Animated.View entering={FadeInDown.duration(320)} style={styles.answer}>
       <View style={styles.margin} />
       {message.label ? <Text style={styles.label}>{message.label}</Text> : null}
+      {badges.length > 0 && <Text style={styles.heading}>From your textbook</Text>}
       <EnrichedMarkdownText markdown={markImportant(message.text, question)} markdownStyle={MARKDOWN} selectable />
       {message.diagram ? <Text style={styles.label}>The drawing for this one is not in the app yet.</Text> : null}
       {badges.map((badge) => (
@@ -62,6 +78,17 @@ export function Answer({ message, question }: { message: Message; question: stri
           <Text style={styles.badgeText}>{badge}</Text>
         </View>
       ))}
+      {message.example ? (
+        <View style={styles.example}>
+          <View style={styles.exampleHead}>
+            <Lightbulb size={15} color="#8a6200" />
+            <Text style={styles.heading}>For example</Text>
+            <Text style={styles.ours}>VigyanVerse AI</Text>
+          </View>
+          <Text selectable style={styles.exampleText}>{message.example}</Text>
+        </View>
+      ) : null}
+      <More message={message} question={question} />
       <View style={styles.foot}>
         <Listen message={message} />
         {report === 'sent' ? (
@@ -80,6 +107,46 @@ export function Answer({ message, question }: { message: Message; question: stri
         )}
       </View>
     </Animated.View>
+  );
+}
+
+/** "Explain more": up to 8 points on the same card, for the price of one question. */
+function More({ message, question }: { message: Message; question: string }) {
+  const { busy, explaining, price, balance } = useTutor();
+  const [problem, setProblem] = useState<string | null>(null);
+  if (message.more) {
+    return (
+      <View style={styles.more}>
+        <Text style={styles.heading}>Explained more</Text>
+        <EnrichedMarkdownText markdown={markImportant(message.more.text, question)} markdownStyle={MARKDOWN} selectable />
+        {ncertBadges(message.more.citations).map((badge) => (
+          <View key={badge} style={styles.badge}>
+            <BookCheck size={15} color="#2f6b2f" />
+            <Text style={styles.badgeText}>{badge}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  }
+  if (!message.canExplain || !question) return null;
+  const waiting = explaining === message.id;
+  const off = busy || (balance !== null && balance < price);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        disabled={off}
+        onPress={async () => {
+          tap();
+          setProblem(null);
+          setProblem(await explainMore(message, question));
+        }}
+        style={[styles.listen, styles.ask, off && !waiting && styles.off]}>
+        <ListPlus size={15} color={BookColors.emerald} />
+        <Text style={styles.listenText}>{waiting ? 'Explaining…' : `Explain more ${rupees(price)}`}</Text>
+      </Pressable>
+      {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+    </>
   );
 }
 
@@ -112,7 +179,19 @@ function Listen({ message }: { message: Message }) {
 
 const styles = StyleSheet.create({
   question: { alignSelf: 'flex-end', maxWidth: '86%', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, borderBottomRightRadius: 4, backgroundColor: '#fde9a8', borderWidth: 1, borderColor: 'rgba(201,162,74,0.7)', elevation: 2 },
-  questionText: { fontFamily: BookFonts.hand, fontSize: 18, lineHeight: 28, color: QUESTION },
+  asked: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  closed: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(201,162,74,0.6)', backgroundColor: '#fbf4e2' },
+  closedText: { flex: 1, fontFamily: BookFonts.hand, fontSize: 16, color: QUESTION },
+  heading: { fontFamily: BookFonts.hand, fontSize: 15, color: '#7a4a21' },
+  example: { gap: 2, padding: 10, borderRadius: 12, backgroundColor: '#fff4c7', borderWidth: 1, borderStyle: 'dashed', borderColor: '#b98a3a' },
+  exampleHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  ours: { marginLeft: 'auto', fontFamily: BookFonts.handLight, fontSize: 12, color: '#8a6200' },
+  exampleText: { fontFamily: BookFonts.handLight, fontSize: 17, lineHeight: 28, color: '#5a3412' },
+  more: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(122,74,33,0.15)' },
+  ask: { alignSelf: 'flex-start', marginRight: 0 },
+  off: { opacity: 0.45 },
+  problem: { fontFamily: BookFonts.hand, fontSize: 14, color: '#a3362b' },
+  questionText: { flexShrink: 1, fontFamily: BookFonts.hand, fontSize: 18, lineHeight: 28, color: QUESTION },
   answer: { paddingVertical: 14, paddingRight: 14, paddingLeft: 26, borderRadius: 18, backgroundColor: '#fbf4e2', borderWidth: 1, borderColor: 'rgba(201,162,74,0.45)', elevation: 2, gap: 6 },
   margin: { position: 'absolute', left: 14, top: 0, bottom: 0, width: 1.5, backgroundColor: 'rgba(176,69,58,0.5)' },
   label: { fontFamily: BookFonts.handLight, fontSize: 14, color: '#8a6200' },

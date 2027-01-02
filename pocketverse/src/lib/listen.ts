@@ -67,7 +67,12 @@ export async function listen(message: Message) {
   const student = studentNumber();
   set({ id: message.id, playing: false, problem: null });
   asked.add(message.id);
-  const result = await callServer<{ audioBase64: string }>('voice-speak', { text: message.text.slice(0, 2000), language: 'en' });
+  const result = await callServer<{ audioBase64: string }>('voice-speak', {
+    // The answer and its example, not "Explain more". `card` lets the server read up to 900 characters.
+    text: (message.example ? `${message.text}\n\nFor example. ${message.example}` : message.text).slice(0, 2000),
+    language: 'en',
+    card: true,
+  });
   asked.delete(message.id);
   if (student !== studentNumber()) return;
   if ('code' in result) {

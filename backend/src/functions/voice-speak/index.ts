@@ -1,6 +1,7 @@
 // Edge Function: text to speech (Phase 6d). Bulbul v4 Flash.
 // POST { text, language: 'en' | 'te', purpose?: 'listen' | 'bindu' }
-//   listen (default): Listen, charges voice_read, spoken text <= 600 characters (one short answer).
+//   listen (default): Listen, charges voice_read, spoken text <= 600 characters (one short answer);
+//   with `card` (the Android app's answer + real-life example) <= 900.
 //   bindu: "Bindu explains" (the app writes the answer on a whiteboard while this audio plays), charges
 //   bindu_explain, spoken text <= 900 characters (Bindu's welcome + the answer). Same voice and limits.
 //   With `lesson` ({ messageId, title, greeting }: the saved tutor answer it explains) the audio is SAVED
@@ -17,7 +18,7 @@ import { closedBook } from '../../shared/closed-book.ts';
 import { chargeFailed, chargeTask, refundCharge } from '../../shared/wallet.ts';
 import { adminBackend } from '../../shared/backend.ts';
 import { checkLessonTarget, saveLesson, type LessonDb, type LessonStorage } from '../../shared/lesson-audio.ts';
-import { MAX_LESSON_SPEAK_CHARS, MAX_SPEAK_CHARS, speak, speakableText, speakTask, TTS_MODEL } from '../../shared/speech.ts';
+import { MAX_CARD_SPEAK_CHARS, MAX_LESSON_SPEAK_CHARS, MAX_SPEAK_CHARS, speak, speakableText, speakTask, TTS_MODEL } from '../../shared/speech.ts';
 
 const FUNCTION_SLUG = 'voice-speak';
 const MAX_PER_MINUTE = 6;
@@ -28,6 +29,7 @@ const Body = z.object({
   text: z.string().trim().min(2).max(2000),
   language: z.enum(['en', 'te']),
   purpose: z.enum(['listen', 'bindu']).default('listen'),
+  card: z.boolean().optional(),
   lesson: z.object({
     messageId: z.number().int().positive(),
     title: z.string().trim().min(1).max(120),
@@ -57,7 +59,7 @@ export default withCors(async function (req: Request): Promise<Response> {
   if (consent.error) return json({ error: 'consent_check_failed' }, 500);
   if (consent.data !== true) return json({ error: 'consent_required' }, 403);
 
-  const text = speakableText(body.text, body.purpose === 'bindu' ? MAX_LESSON_SPEAK_CHARS : MAX_SPEAK_CHARS);
+  const text = speakableText(body.text, body.purpose === 'bindu' ? MAX_LESSON_SPEAK_CHARS : body.card ? MAX_CARD_SPEAK_CHARS : MAX_SPEAK_CHARS);
   if (text.length < 2) return json({ error: 'Invalid request', message: 'nothing to speak' }, 400);
 
   // A lesson to save: the caller's own tutor answer, not saved yet (never charge twice for one answer).
