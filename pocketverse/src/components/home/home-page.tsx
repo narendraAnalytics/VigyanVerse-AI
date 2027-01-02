@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { Row } from '@/components/home/ruled';
+import { BAR_HEIGHT } from '@/components/tabs/tabs';
 import { BookColors, BookFonts } from '@/constants/book';
 import { tap } from '@/lib/feel';
 import { supabase } from '@/lib/supabase';
@@ -29,7 +30,7 @@ export function HomePage({ onBack }: { onBack: () => void }) {
 
   // Rows written below, and empty ruled rows to fill the rest of the phone.
   const written = 15;
-  const spare = Math.max(Math.ceil((height - top - bottom) / line) - written, 0);
+  const spare = Math.max(Math.ceil((height - top - bottom - BAR_HEIGHT) / line) - written, 0);
 
   return (
     <View style={[styles.page, { paddingTop: top }]}>

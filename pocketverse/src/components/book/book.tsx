@@ -10,6 +10,7 @@ import { usePageMetrics } from '@/components/book/use-page-metrics';
 import { Cover } from '@/components/cover/cover';
 import { Rings } from '@/components/cover/rings';
 import { HomePage } from '@/components/home/home-page';
+import { setBookOpen } from '@/lib/book-open';
 import { tap } from '@/lib/feel';
 
 const FLICK = 800;
@@ -53,6 +54,7 @@ export function Book() {
       );
     }
     scheduleOnRN(setOpen, to === 1);
+    scheduleOnRN(setBookOpen, to === 1);
   };
 
   const lift = usePanGesture({
@@ -71,6 +73,11 @@ export function Book() {
   // A swipe down anywhere on the page brings the cover back.
   const lower = usePanGesture({
     activeOffsetY: 12,
+    // The bar leaves as the cover starts down, so it never lies on the cover.
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(setBookOpen, false);
+    },
     onUpdate: (e) => {
       'worklet';
       turn.set(Math.min(Math.max(1 - e.translationY / reach, 0), 1));
