@@ -1,6 +1,7 @@
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { getRecordingPermissionsAsync, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { stopListening } from '@/lib/listen';
 import { callServer, NO_CREDITS, PROBLEMS, serverPrices, studentNumber } from '@/lib/tutor';
@@ -31,6 +32,7 @@ export function useMic(onWords: (words: string) => void) {
   const started = useRef(0);
   const live = useRef(false); // recording now
   const starting = useRef(false);
+  const runs = useRef(0); // every cancel adds one: a start that was on its way then gives up
 
   const end = useCallback(async () => {
     live.current = false;
@@ -49,15 +51,25 @@ export function useMic(onWords: (words: string) => void) {
     }
     if (starting.current || live.current) return;
     starting.current = true;
+    const mine = runs.current;
+    const left = () => runs.current !== mine || AppState.currentState !== 'active';
+    const giveUp = async () => {
+      await recorder.stop().catch(() => {});
+      await setAudioModeAsync({ allowsRecording: false });
+      drop(recorder.uri);
+    };
     try {
-      const { granted } = await requestRecordingPermissionsAsync();
-      if (!granted) {
-        setProblem('To speak, allow the microphone for VigyanVerse in your phone settings.');
+      // The phone's question covers the app, so the first tap only asks: the next tap records.
+      if (!(await getRecordingPermissionsAsync()).granted) {
+        const { granted } = await requestRecordingPermissionsAsync();
+        setProblem(granted ? 'The microphone is ready. Tap it again and speak.' : 'To speak, allow the microphone for VigyanVerse in your phone settings.');
         return;
       }
       stopListening();
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      if (left()) return await giveUp();
       await recorder.prepareToRecordAsync();
+      if (left()) return await giveUp();
       recorder.record();
       started.current = Date.now();
       live.current = true;
@@ -99,10 +111,19 @@ export function useMic(onWords: (words: string) => void) {
 
   /** Throws the recording away: nothing is sent or charged. */
   const cancel = useCallback(() => {
+    runs.current += 1;
     if (!live.current) return;
     setState('idle');
     void end().then(drop).catch(() => {});
   }, [end]);
+
+  // Leaving the app throws a recording away too.
+  useEffect(() => {
+    const app = AppState.addEventListener('change', (next) => {
+      if (next === 'background') cancel();
+    });
+    return () => app.remove();
+  }, [cancel]);
 
   // The clock, and the stop at 30 seconds.
   useEffect(() => {
