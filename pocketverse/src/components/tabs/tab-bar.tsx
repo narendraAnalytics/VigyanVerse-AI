@@ -36,8 +36,9 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const current = state.routes[state.index].name;
   const index = Math.max(TABS.findIndex((t) => t.name === current), 0);
   const slot = (Math.min(width, 520) - SIDE * 2 - INSIDE * 2) / TABS.length;
-  // Only for a signed-in student; out of the way under the shut cover and while the keyboard is up.
-  const hidden = !signedIn || typing || (current === 'index' && !bookOpen);
+  // Only for a signed-in student; out of the way under the shut cover, while the keyboard is up, and on Ask (the chat
+  // gets the whole page; its heading has a Home button).
+  const hidden = !signedIn || typing || current === 'ask' || (current === 'index' && !bookOpen);
 
   // Signing out on another tab goes back to the book: without the bar there is no other way there.
   const home = state.routes.find((r) => r.name === 'index')?.key;

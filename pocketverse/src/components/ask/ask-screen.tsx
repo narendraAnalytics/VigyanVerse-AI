@@ -1,0 +1,173 @@
+import { type Href, router, useFocusEffect } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { History, House, Lock, Plus, SendHorizontal } from 'lucide-react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
+
+import { Answer, Question } from '@/components/ask/answer';
+import { usePageMetrics } from '@/components/book/use-page-metrics';
+import { Rings } from '@/components/cover/rings';
+import { Bindu } from '@/components/mascot/bindu';
+import { BookColors, BookFonts } from '@/constants/book';
+import { key, nudge, tap } from '@/lib/feel';
+import { ask, loadChats, loadWallet, newChat, openChat, useTutor } from '@/lib/tutor';
+
+const STARTERS = ['Why is the sky blue?', 'What is a redox reaction?', 'How do we breathe?'];
+
+export function AskScreen() {
+  const { bottom, ringHeight } = usePageMetrics();
+  const chat = useTutor();
+  const typing = useKeyboardState((keyboard) => keyboard.isVisible);
+  const [text, setText] = useState('');
+  const [past, setPast] = useState(false);
+  const page = useRef<ScrollViewInstance>(null);
+  const empty = chat.messages.length === 0;
+  const locked = chat.balance !== null && chat.balance < chat.price;
+
+  // The balance may have changed on the website.
+  useFocusEffect(useCallback(() => {
+    void loadWallet();
+  }, []));
+
+  const send = async (question: string) => {
+    if (locked || chat.busy || !question.trim()) return;
+    tap();
+    setText('');
+    // A question that was not answered goes back into the box.
+    if (!(await ask(question))) {
+      nudge();
+      setText((now) => now || question);
+    }
+  };
+
+  return (
+    <View style={styles.page}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        <View style={[styles.head, { paddingTop: ringHeight + 18 }]}>
+          <View style={styles.tools}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Home" onPress={() => { tap(); router.navigate('/' as Href); }} style={styles.tool}>
+              <House size={18} color={BookColors.emerald} />
+            </Pressable>
+            <Text allowFontScaling={false} style={styles.title}>Ask</Text>
+          </View>
+          <View style={styles.tools}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Past chats" onPress={() => { tap(); void loadChats(); setPast(true); }} style={styles.tool}>
+              <History size={18} color={BookColors.emerald} />
+            </Pressable>
+            {!empty && (
+              <Pressable accessibilityRole="button" accessibilityLabel="New chat" onPress={() => { tap(); newChat(); }} style={styles.tool}>
+                <Plus size={18} color={BookColors.emerald} />
+              </Pressable>
+            )}
+            <View style={styles.credits}>
+              <Text allowFontScaling={false} style={styles.creditsText}>{chat.balance === null ? '₹ …' : `₹ ${(chat.balance / 100).toFixed(2)}`}</Text>
+            </View>
+          </View>
+        </View>
+
+        <ScrollView
+          ref={page}
+          style={styles.fill}
+          contentContainerStyle={styles.chat}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => !empty && page.current?.scrollToEnd({ animated: true })}>
+          {empty && !chat.busy ? (
+            <View style={styles.welcome}>
+              <Bindu size={96} />
+              <Text style={styles.hello}>What is puzzling you?</Text>
+              {STARTERS.map((starter) => (
+                <Pressable key={starter} accessibilityRole="button" disabled={locked} onPress={() => send(starter)} style={styles.starter}>
+                  <Text style={styles.starterText}>{starter}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            chat.messages.map((m, i) =>
+              m.role === 'student' ? <Question key={m.id} text={m.text} /> : <Answer key={m.id} message={m} question={chat.messages[i - 1]?.text ?? ''} />,
+            )
+          )}
+          {chat.busy && (
+            <View style={styles.thinking}>
+              <Bindu size={48} thinking />
+              <Text style={styles.thinkingText}>Reading your textbook…</Text>
+            </View>
+          )}
+          {chat.error ? <Text style={styles.error}>{chat.error}</Text> : null}
+        </ScrollView>
+
+        <View style={[styles.dock, { paddingBottom: typing ? 8 : bottom + 8 }]}>
+          {locked ? (
+            <View style={styles.lock}>
+              <Lock size={18} color="#7a4a21" />
+              <Text style={styles.lockText}>{"You're out of credits. You can add more credits on the VigyanVerse website."}</Text>
+            </View>
+          ) : (
+            <View style={styles.row}>
+              <TextInput
+                value={text}
+                onChangeText={(next) => { key(); setText(next); }}
+                placeholder="Write your doubt…"
+                placeholderTextColor="#9a815c"
+                multiline
+                maxLength={1000}
+                style={styles.input}
+              />
+              <Pressable accessibilityRole="button" accessibilityLabel="Ask" disabled={chat.busy || !text.trim()} onPress={() => send(text)}>
+                <LinearGradient colors={[BookColors.clothLight, BookColors.clothDark]} style={[styles.send, (chat.busy || !text.trim()) && styles.sendOff]}>
+                  <SendHorizontal size={22} color={BookColors.goldLight} />
+                </LinearGradient>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+      <Rings height={ringHeight} />
+
+      <Modal visible={past} transparent animationType="slide" onRequestClose={() => setPast(false)}>
+        <Pressable style={styles.shade} onPress={() => setPast(false)} />
+        <View style={[styles.sheet, { paddingBottom: bottom + 12 }]}>
+          <Text style={styles.sheetTitle}>Your chats</Text>
+          <ScrollView>
+            {chat.chats.length === 0 && <Text style={styles.starterText}>No saved chats yet.</Text>}
+            {chat.chats.map((c) => (
+              <Pressable key={c.id} accessibilityRole="button" onPress={() => { tap(); setPast(false); void openChat(c.id); }} style={styles.pastRow}>
+                <Text numberOfLines={1} style={styles.starterText}>{c.title || 'A chat'}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: BookColors.paper },
+  fill: { flex: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(201,162,74,0.45)' },
+  title: { fontFamily: BookFonts.title, fontSize: 30, color: BookColors.emerald, includeFontPadding: false },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tool: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fbf4e2', borderWidth: 1, borderColor: 'rgba(201,162,74,0.6)' },
+  credits: { height: 36, minWidth: 82, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: BookColors.emerald, borderWidth: 1.5, borderColor: BookColors.gold },
+  creditsText: { textAlign: 'center', fontFamily: BookFonts.hand, fontSize: 15, color: '#ffd95a' },
+  chat: { padding: 16, gap: 14, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  welcome: { alignItems: 'center', gap: 12, paddingTop: 12 },
+  hello: { alignSelf: 'stretch', textAlign: 'center', fontFamily: BookFonts.hand, fontSize: 24, color: '#8a2f3b' },
+  starter: { alignSelf: 'stretch', paddingHorizontal: 18, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(138,106,36,0.6)', backgroundColor: '#fbf4e2' },
+  starterText: { fontFamily: BookFonts.handLight, fontSize: 17, color: '#5a3412' },
+  thinking: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  thinkingText: { flex: 1, fontFamily: BookFonts.handLight, fontSize: 16, color: '#5a3412' },
+  error: { textAlign: 'center', fontFamily: BookFonts.hand, fontSize: 15, color: '#a3362b' },
+  dock: { paddingHorizontal: 12, paddingTop: 8, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  input: { flex: 1, maxHeight: 130, minHeight: 50, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 25, borderWidth: 1.5, borderColor: 'rgba(201,162,74,0.85)', backgroundColor: '#fffaf0', fontFamily: BookFonts.handLight, fontSize: 17, color: '#8a2f3b' },
+  send: { width: 50, height: 50, borderRadius: 25, borderWidth: 2, borderColor: BookColors.gold, alignItems: 'center', justifyContent: 'center' },
+  sendOff: { opacity: 0.45 },
+  lock: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: '#b98a3a', backgroundColor: '#fff4c7' },
+  lockText: { flex: 1, fontFamily: BookFonts.hand, fontSize: 15, color: '#5a3412' },
+  shade: { flex: 1, backgroundColor: 'rgba(20,14,4,0.45)' },
+  sheet: { maxHeight: '65%', paddingHorizontal: 20, paddingTop: 16, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: BookColors.paper, borderTopWidth: 2, borderColor: BookColors.gold },
+  sheetTitle: { fontFamily: BookFonts.title, fontSize: 22, color: BookColors.emerald, marginBottom: 8 },
+  pastRow: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(122,74,33,0.18)' },
+});
