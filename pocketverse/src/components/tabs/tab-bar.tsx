@@ -18,6 +18,7 @@ import { BAR_HEIGHT, BAR_RAISE, TABS } from '@/components/tabs/tabs';
 import { BookColors } from '@/constants/book';
 import { useBookOpen } from '@/lib/book-open';
 import { tap } from '@/lib/feel';
+import { useSignedIn } from '@/lib/use-signed-in';
 
 const SIDE = 14;
 const INSIDE = 6;
@@ -29,13 +30,20 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { width } = useWindowDimensions();
   const { bottom } = usePageMetrics();
   const bookOpen = useBookOpen();
+  const signedIn = useSignedIn();
   const typing = useKeyboardState((keyboard) => keyboard.isVisible);
 
   const current = state.routes[state.index].name;
   const index = Math.max(TABS.findIndex((t) => t.name === current), 0);
   const slot = (Math.min(width, 520) - SIDE * 2 - INSIDE * 2) / TABS.length;
-  // Out of the way under the shut cover, and while the keyboard is up.
-  const hidden = typing || (current === 'index' && !bookOpen);
+  // Only for a signed-in student; out of the way under the shut cover and while the keyboard is up.
+  const hidden = !signedIn || typing || (current === 'index' && !bookOpen);
+
+  // Signing out on another tab goes back to the book: without the bar there is no other way there.
+  const home = state.routes.find((r) => r.name === 'index')?.key;
+  useEffect(() => {
+    if (!signedIn && current !== 'index' && home) navigateToTab(home);
+  }, [signedIn, current, home, navigateToTab]);
 
   const away = useSharedValue(hidden ? 1 : 0);
   const pill = useSharedValue(index);
