@@ -1,4 +1,4 @@
-import { BookCheck, Flag } from 'lucide-react-native';
+import { BookCheck, Flag, Square, Volume2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EnrichedMarkdownText } from 'react-native-enriched-markdown';
@@ -8,7 +8,8 @@ import { BookColors, BookFonts } from '@/constants/book';
 import { tap } from '@/lib/feel';
 import { markImportant } from '@/lib/important';
 import { ncertBadges } from '@/lib/ncert-badge';
-import { Message, reportAnswer } from '@/lib/tutor';
+import { listen, stopListening, useListen } from '@/lib/listen';
+import { Message, reportAnswer, rupees, useTutor } from '@/lib/tutor';
 
 // Everything in the chat looks written in a student's notebook: maroon ink for the question, green for the answer,
 // orange on a highlighter for the important words.
@@ -62,6 +63,7 @@ export function Answer({ message, question }: { message: Message; question: stri
         </View>
       ))}
       <View style={styles.foot}>
+        <Listen message={message} />
         {report === 'sent' ? (
           <Text style={styles.thanks}>Thank you, we will check it.</Text>
         ) : report === 'closed' || report === 'failed' ? (
@@ -81,6 +83,33 @@ export function Answer({ message, question }: { message: Message; question: stri
   );
 }
 
+/** The cost is on the button; an answer already read once plays again for free. */
+function Listen({ message }: { message: Message }) {
+  const sound = useListen();
+  const { listenPrice } = useTutor();
+  const mine = sound.id === message.id;
+  const words = mine
+    ? sound.playing ? 'Stop' : 'Getting the voice…'
+    : sound.saved.includes(message.id) ? 'Listen again (free)' : `Listen ${rupees(listenPrice)}`;
+  const Icon = mine && sound.playing ? Square : Volume2;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={words}
+      disabled={mine && !sound.playing}
+      onPress={() => {
+        tap();
+        if (mine) stopListening();
+        else void listen(message);
+      }}
+      style={styles.listen}>
+      <Icon size={15} color={BookColors.emerald} />
+      <Text style={styles.listenText}>{words}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   question: { alignSelf: 'flex-end', maxWidth: '86%', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, borderBottomRightRadius: 4, backgroundColor: '#fde9a8', borderWidth: 1, borderColor: 'rgba(201,162,74,0.7)', elevation: 2 },
   questionText: { fontFamily: BookFonts.hand, fontSize: 18, lineHeight: 28, color: QUESTION },
@@ -89,7 +118,9 @@ const styles = StyleSheet.create({
   label: { fontFamily: BookFonts.handLight, fontSize: 14, color: '#8a6200' },
   badge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, backgroundColor: '#e3f0d5', borderWidth: 1, borderColor: 'rgba(61,122,69,0.5)' },
   badgeText: { fontFamily: BookFonts.hand, fontSize: 13, color: '#2f6b2f' },
-  foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: 'rgba(122,74,33,0.15)', paddingTop: 8 },
+  foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: 'rgba(122,74,33,0.15)', paddingTop: 8 },
+  listen: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 'auto', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(31,95,91,0.45)', backgroundColor: '#fffaf0' },
+  listenText: { fontFamily: BookFonts.hand, fontSize: 14, color: BookColors.emerald },
   flag: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   flagText: { fontFamily: BookFonts.handLight, fontSize: 14, color: '#7a4a21' },
   reason: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(122,74,33,0.35)', backgroundColor: BookColors.paper },

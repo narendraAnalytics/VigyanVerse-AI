@@ -1,6 +1,6 @@
 import { type Href, router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { History, House, Lock, Plus, SendHorizontal } from 'lucide-react-native';
+import { History, House, Lock, Mic, Plus, SendHorizontal, Square, X } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
@@ -11,7 +11,9 @@ import { Rings } from '@/components/cover/rings';
 import { Bindu } from '@/components/mascot/bindu';
 import { BookColors, BookFonts } from '@/constants/book';
 import { key, nudge, tap } from '@/lib/feel';
-import { ask, loadChats, loadWallet, newChat, openChat, useTutor } from '@/lib/tutor';
+import { stopListening, useListen } from '@/lib/listen';
+import { ask, loadChats, loadWallet, newChat, NO_CREDITS, openChat, rupees, useTutor } from '@/lib/tutor';
+import { MAX_SECONDS, useMic } from '@/lib/voice';
 
 const STARTERS = ['Why is the sky blue?', 'What is a redox reaction?', 'How do we breathe?'];
 
@@ -31,10 +33,20 @@ function AskPage() {
   const empty = chat.messages.length === 0;
   const locked = chat.balance !== null && chat.balance < chat.price;
 
-  // The balance may have changed on the website.
+  const sound = useListen();
+  // Spoken words are added to what is already typed, never sent by themselves.
+  const addWords = useCallback((words: string) => setText((now) => (now.trim() ? `${now.trim()} ${words}` : words).slice(0, 1000)), []);
+  const mic = useMic(addWords);
+  const { cancel } = mic;
+
+  // The balance may have changed on the website. Leaving the page stops the microphone and the voice.
   useFocusEffect(useCallback(() => {
     void loadWallet();
-  }, []));
+    return () => {
+      cancel();
+      stopListening();
+    };
+  }, [cancel]));
 
   const send = async (question: string) => {
     if (locked || chat.busy || !question.trim()) return;
@@ -62,7 +74,7 @@ function AskPage() {
               <History size={18} color={BookColors.emerald} />
             </Pressable>
             {!empty && (
-              <Pressable accessibilityRole="button" accessibilityLabel="New chat" onPress={() => { tap(); newChat(); }} style={styles.tool}>
+              <Pressable accessibilityRole="button" accessibilityLabel="New chat" onPress={() => { tap(); stopListening(); newChat(); }} style={styles.tool}>
                 <Plus size={18} color={BookColors.emerald} />
               </Pressable>
             )}
@@ -100,13 +112,29 @@ function AskPage() {
             </View>
           )}
           {chat.error ? <Text style={styles.error}>{chat.error}</Text> : null}
+          {sound.problem ? <Text style={styles.error}>{sound.problem}</Text> : null}
         </ScrollView>
 
         <View style={[styles.dock, { paddingBottom: typing ? 8 : bottom + 8 }]}>
           {locked ? (
             <View style={styles.lock}>
               <Lock size={18} color="#7a4a21" />
-              <Text style={styles.lockText}>{"You're out of credits. You can add more credits on the VigyanVerse website."}</Text>
+              <Text style={styles.lockText}>{NO_CREDITS}</Text>
+            </View>
+          ) : mic.state !== 'idle' ? (
+            <View style={styles.row}>
+              {mic.state === 'recording' && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Throw this recording away" onPress={() => { tap(); mic.cancel(); }} style={[styles.tool, styles.drop]}>
+                  <X size={18} color="#a3362b" />
+                </Pressable>
+              )}
+              <View style={styles.hearing}>
+                {mic.state === 'recording' && <View style={styles.dot} />}
+                <Text allowFontScaling={false} style={styles.hearingText}>
+                  {mic.state === 'recording' ? `Listening… 0:${String(mic.seconds).padStart(2, '0')} / 0:${MAX_SECONDS}` : 'Writing your words…'}
+                </Text>
+              </View>
+              {mic.state === 'recording' && <RoundButton label="I have finished speaking" Icon={Square} onPress={() => { tap(); void mic.stop(); }} />}
             </View>
           ) : (
             <View style={styles.row}>
@@ -119,12 +147,22 @@ function AskPage() {
                 maxLength={1000}
                 style={styles.input}
               />
-              <Pressable accessibilityRole="button" accessibilityLabel="Ask" disabled={chat.busy || !text.trim()} onPress={() => send(text)}>
-                <LinearGradient colors={[BookColors.clothLight, BookColors.clothDark]} style={[styles.send, (chat.busy || !text.trim()) && styles.sendOff]}>
-                  <SendHorizontal size={22} color={BookColors.goldLight} />
-                </LinearGradient>
-              </Pressable>
+              {text.trim() ? (
+                <RoundButton label="Ask" Icon={SendHorizontal} off={chat.busy} onPress={() => send(text)} />
+              ) : (
+                <RoundButton label={`Speak your question, ${rupees(chat.micPrice)}`} Icon={Mic} off={chat.busy} onPress={() => { tap(); void mic.start(); }} />
+              )}
             </View>
+          )}
+          {!locked && (
+            <>
+              {mic.problem ? <Text style={styles.error}>{mic.problem}</Text> : null}
+              <Text allowFontScaling={false} style={styles.costs}>
+                {mic.state === 'idle'
+                  ? `Type: ${rupees(chat.price)} a question · Speak: ${rupees(chat.micPrice)} more`
+                  : `Speaking costs ${rupees(chat.micPrice)}. Your voice is not stored.`}
+              </Text>
+            </>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -137,7 +175,7 @@ function AskPage() {
           <ScrollView>
             {chat.chats.length === 0 && <Text style={styles.starterText}>No saved chats yet.</Text>}
             {chat.chats.map((c) => (
-              <Pressable key={c.id} accessibilityRole="button" onPress={() => { tap(); setPast(false); void openChat(c.id); }} style={styles.pastRow}>
+              <Pressable key={c.id} accessibilityRole="button" onPress={() => { tap(); setPast(false); stopListening(); void openChat(c.id); }} style={styles.pastRow}>
                 <Text numberOfLines={1} style={styles.starterText}>{c.title || 'A chat'}</Text>
               </Pressable>
             ))}
@@ -145,6 +183,16 @@ function AskPage() {
         </View>
       </Modal>
     </View>
+  );
+}
+
+function RoundButton({ label, Icon, off, onPress }: { label: string; Icon: typeof Mic; off?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={off} onPress={onPress}>
+      <LinearGradient colors={[BookColors.clothLight, BookColors.clothDark]} style={[styles.send, off && styles.sendOff]}>
+        <Icon size={22} color={BookColors.goldLight} />
+      </LinearGradient>
+    </Pressable>
   );
 }
 
@@ -170,6 +218,11 @@ const styles = StyleSheet.create({
   input: { flex: 1, maxHeight: 130, minHeight: 50, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 25, borderWidth: 1.5, borderColor: 'rgba(201,162,74,0.85)', backgroundColor: '#fffaf0', fontFamily: BookFonts.handLight, fontSize: 17, color: '#8a2f3b' },
   send: { width: 50, height: 50, borderRadius: 25, borderWidth: 2, borderColor: BookColors.gold, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.45 },
+  drop: { marginBottom: 7 },
+  hearing: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 25, borderWidth: 1.5, borderColor: 'rgba(201,162,74,0.85)', backgroundColor: '#fffaf0' },
+  hearingText: { fontFamily: BookFonts.hand, fontSize: 16, color: '#8a2f3b' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#c0392b' },
+  costs: { textAlign: 'center', marginTop: 6, fontFamily: BookFonts.handLight, fontSize: 13, color: '#7a5a30' },
   lock: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: '#b98a3a', backgroundColor: '#fff4c7' },
   lockText: { flex: 1, fontFamily: BookFonts.hand, fontSize: 15, color: '#5a3412' },
   shade: { flex: 1, backgroundColor: 'rgba(20,14,4,0.45)' },

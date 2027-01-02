@@ -17,6 +17,8 @@ const start = {
   error: null as string | null,
   balance: null as number | null, // paise
   price: 50, // paise a question, until the server's price is read
+  micPrice: 50, // turning speech into words
+  listenPrice: 100, // reading one answer aloud
   chats: [] as Chat[],
 };
 let state = start;
@@ -51,18 +53,51 @@ export async function loadWallet() {
   const g = generation;
   const [wallet, price] = await Promise.all([
     supabase.from('wallets').select('balance_paise').limit(1),
-    supabase.from('task_prices').select('price_paise').eq('task', 'tutor_turn').maybeSingle(),
+    supabase.from('task_prices').select('task, price_paise').in('task', ['tutor_turn', 'voice_input', 'voice_read']),
   ]);
   if (g !== generation || wallet.error) return;
-  set({ balance: wallet.data?.[0]?.balance_paise ?? 0, price: price.data?.price_paise ?? state.price });
+  const of = (task: string, now: number) => price.data?.find((p) => p.task === task)?.price_paise ?? now;
+  set({
+    balance: wallet.data?.[0]?.balance_paise ?? 0,
+    price: of('tutor_turn', state.price),
+    micPrice: of('voice_input', state.micPrice),
+    listenPrice: of('voice_read', state.listenPrice),
+  });
 }
 
-const PROBLEMS: Record<string, string> = {
+/** 50 -> "₹0.50", 100 -> "₹1". */
+export const rupees = (paise: number) => `₹${paise % 100 ? (paise / 100).toFixed(2) : paise / 100}`;
+
+// For the voice calls (lib/voice.ts, lib/listen.ts): whose screen this is, and the balance the server sends back.
+export const studentNumber = () => generation;
+export function setBalance(paise: unknown) {
+  if (typeof paise === 'number') set({ balance: paise });
+}
+export const serverPrices = () => state;
+
+export const NO_CREDITS = "You're out of credits. You can add more credits on the VigyanVerse website.";
+
+export const PROBLEMS: Record<string, string> = {
   slow_down: 'One moment! Wait a few seconds and ask again.',
   daily_limit: 'That is enough questions for today. Come back tomorrow.',
   try_again: 'The tutor could not answer just now. You were not charged. Try again.',
   consent_required: 'Fill your bookplate first (the Me tab).',
+  test_in_progress: 'Finish your chapter check first, then come back.',
 };
+
+/** Calls a server function; a failure comes back as its short code ('' = no reply at all). */
+export async function callServer<T>(name: string, body: object): Promise<{ data: T } | { code: string }> {
+  const g = generation;
+  const { data, error } = await supabase.functions.invoke(name, { body, timeout: 40_000 });
+  if (!error) {
+    if (g === generation) setBalance((data as { balancePaise?: unknown }).balancePaise);
+    return { data: data as T };
+  }
+  const context = (error as { context?: unknown }).context;
+  const reply = context instanceof Response ? await context.clone().json().catch(() => ({})) : {};
+  if (g === generation) setBalance(reply.balancePaise);
+  return { code: reply.error ?? reply.code ?? '' };
+}
 
 /** False when the question was not answered, so the typing box can keep it. */
 export async function ask(question: string): Promise<boolean> {
@@ -72,26 +107,22 @@ export async function ask(question: string): Promise<boolean> {
   const mine: Message = { id: `l${++local}`, role: 'student', text: message };
   set({ busy: true, error: null, messages: [...state.messages, mine] });
 
-  const { data, error } = await supabase.functions.invoke('tutor-chat', {
-    body: { message, mode: 'tutor', conversationId: state.conversationId ?? undefined },
-    timeout: 40_000,
-  });
+  const result = await callServer<{ messageId?: number; reply: string; citations?: Citation[]; label?: string; meta?: { diagram?: unknown }; conversationId?: string }>(
+    'tutor-chat',
+    { message, mode: 'tutor', conversationId: state.conversationId ?? undefined },
+  );
   if (g !== generation) return false;
 
-  if (error) {
-    const context = (error as { context?: unknown }).context;
-    const body = context instanceof Response ? await context.clone().json().catch(() => ({})) : {};
-    const code: string = body.error ?? body.code ?? '';
-    if (g !== generation) return false;
+  if ('code' in result) {
     set({
       busy: false,
       messages: state.messages.filter((m) => m.id !== mine.id),
-      balance: typeof body.balancePaise === 'number' ? body.balancePaise : state.balance,
       // Out of credits: the locked box says so.
-      error: code === 'no_credits' ? null : (PROBLEMS[code] ?? 'No answer. Check your internet and try again.'),
+      error: result.code === 'no_credits' ? null : (PROBLEMS[result.code] ?? 'No answer. Check your internet and try again.'),
     });
     return false;
   }
+  const { data } = result;
 
   const reply: Message = {
     id: data.messageId ? String(data.messageId) : `l${++local}`,
@@ -105,7 +136,6 @@ export async function ask(question: string): Promise<boolean> {
     busy: false,
     messages: [...state.messages, reply],
     conversationId: data.conversationId ?? state.conversationId,
-    balance: typeof data.balancePaise === 'number' ? data.balancePaise : state.balance,
   });
   return true;
 }
