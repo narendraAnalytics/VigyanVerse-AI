@@ -16,6 +16,12 @@ import { ask, loadChats, loadWallet, newChat, openChat, useTutor } from '@/lib/t
 const STARTERS = ['Why is the sky blue?', 'What is a redox reaction?', 'How do we breathe?'];
 
 export function AskScreen() {
+  // Shared family phones: a new key throws away the typed words and the open list of the last student.
+  const { session } = useTutor();
+  return <AskPage key={session} />;
+}
+
+function AskPage() {
   const { bottom, ringHeight } = usePageMetrics();
   const chat = useTutor();
   const typing = useKeyboardState((keyboard) => keyboard.isVisible);

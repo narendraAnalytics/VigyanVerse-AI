@@ -10,6 +10,7 @@ export type Message = { id: string; role: 'student' | 'tutor'; text: string; cit
 export type Chat = { id: string; title: string | null };
 
 const start = {
+  session: 0, // changes with the student: the screen starts again, so nothing typed stays
   messages: [] as Message[],
   conversationId: null as string | null,
   busy: false,
@@ -38,7 +39,7 @@ supabase.auth.onAuthStateChange((_event, session) => {
   if (next === student) return;
   student = next;
   generation += 1;
-  set(start);
+  set({ ...start, session: generation });
 });
 
 // Private-use characters come from arrows in the textbook PDFs; the old out-of-book title is never shown.
