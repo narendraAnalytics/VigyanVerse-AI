@@ -1,4 +1,4 @@
-import { getRecordingPermissionsAsync, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { getRecordingPermissionsAsync, RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -6,6 +6,9 @@ import { AppState } from 'react-native';
 import { stopListening } from '@/lib/listen';
 import { callServer, NO_CREDITS, PROBLEMS, serverPrices, studentNumber } from '@/lib/tutor';
 
+// Android only: never call setAudioModeAsync here. It is not needed to record on Android, and it changes the phone's
+// speaker routing: Listen then "played" with no sound (owner's phone, 2027-01-02).
+//
 // A spoken question: at most 30 seconds, turned into words by voice-transcribe. The words land in the typing box for
 // the student to correct. The recording is deleted from the phone at once and the server never stores it.
 
@@ -37,7 +40,6 @@ export function useMic(onWords: (words: string) => void) {
   const end = useCallback(async () => {
     live.current = false;
     await recorder.stop();
-    await setAudioModeAsync({ allowsRecording: false });
     return recorder.uri;
   }, [recorder]);
 
@@ -55,7 +57,6 @@ export function useMic(onWords: (words: string) => void) {
     const left = () => runs.current !== mine || AppState.currentState !== 'active';
     const giveUp = async () => {
       await recorder.stop().catch(() => {});
-      await setAudioModeAsync({ allowsRecording: false });
       drop(recorder.uri);
     };
     try {
@@ -66,8 +67,6 @@ export function useMic(onWords: (words: string) => void) {
         return;
       }
       stopListening();
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      if (left()) return await giveUp();
       await recorder.prepareToRecordAsync();
       if (left()) return await giveUp();
       recorder.record();
