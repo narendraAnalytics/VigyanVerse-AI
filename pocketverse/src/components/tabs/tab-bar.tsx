@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import Animated, {
@@ -8,12 +8,12 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
 import { usePageMetrics } from '@/components/book/use-page-metrics';
+import { TabIcon } from '@/components/tabs/tab-icon';
 import { BAR_HEIGHT, BAR_RAISE, TABS } from '@/components/tabs/tabs';
 import { BookColors } from '@/constants/book';
 import { useBookOpen } from '@/lib/book-open';
@@ -95,18 +95,17 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 }
 
 function TabButton({ item, focused, onPress }: { item: (typeof TABS)[number]; focused: boolean; onPress: () => void }) {
-  const lift = useSharedValue(1);
-  useEffect(() => {
-    if (focused) lift.set(withSequence(withTiming(1.18, { duration: 130 }), withSpring(1, GLIDE)));
-  }, [focused, lift]);
-  const icon = useAnimatedStyle(() => ({ transform: [{ scale: lift.get() }] }));
+  // Counts the taps: each one plays the icon's movement once.
+  const [play, setPlay] = useState(0);
   const color = focused ? item.color : '#8c7a5e';
 
   return (
-    <Pressable accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: focused }} onPress={onPress} style={styles.button}>
-      <Animated.View style={icon}>
-        <item.Icon size={24} color={color} strokeWidth={focused ? 2.2 : 1.8} fill={focused ? item.color : 'none'} fillOpacity={0.16} />
-      </Animated.View>
+    <Pressable accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: focused }} onPress={() => {
+        setPlay((n) => n + 1);
+        onPress();
+      }}
+      style={styles.button}>
+      <TabIcon name={item.name} size={26} color={color} fill={focused ? item.color : 'none'} stroke={focused ? 2.2 : 1.8} play={play} />
       <Text allowFontScaling={false} style={[styles.label, focused && styles.labelOn, { color }]}>
         {item.label}
       </Text>
@@ -119,6 +118,7 @@ function AskButton({ focused, onPress }: { focused: boolean; onPress: () => void
   // One slow gold glow when the bar first appears, then still.
   const glow = useSharedValue(0);
   const press = useSharedValue(1);
+  const [play, setPlay] = useState(0);
   useEffect(() => {
     glow.set(withDelay(900, withTiming(1, { duration: 1600 })));
   }, [glow]);
@@ -134,14 +134,17 @@ function AskButton({ focused, onPress }: { focused: boolean; onPress: () => void
         accessibilityRole="tab"
         accessibilityLabel="Ask the AI tutor"
         accessibilityState={{ selected: focused }}
-        onPress={onPress}
+        onPress={() => {
+          setPlay((n) => n + 1);
+          onPress();
+        }}
         onPressIn={() => press.set(withTiming(0.92, { duration: 90 }))}
         onPressOut={() => press.set(withSpring(1, GLIDE))}
         style={styles.askTouch}>
         <Animated.View style={[styles.halo, halo]} />
         <Animated.View style={[styles.medallion, pressed]}>
           <LinearGradient colors={[BookColors.clothLight, BookColors.clothDark]} style={[styles.medallionFace, focused && styles.medallionOn]}>
-            <item.Icon size={28} color={BookColors.goldLight} strokeWidth={2} fill={focused ? BookColors.goldLight : 'none'} fillOpacity={0.35} />
+            <TabIcon name="ask" size={28} color={BookColors.goldLight} fill={focused ? BookColors.goldLight : 'none'} stroke={2} play={play} />
           </LinearGradient>
         </Animated.View>
         <Text allowFontScaling={false} style={[styles.label, styles.askLabel, focused && styles.labelOn]}>
